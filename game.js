@@ -103,13 +103,32 @@ function place(bi, ti) {
     if (!wordFull(b, wi)) return;
     const ks = wordCells(wi).map(c => key(c.r, c.c));
     if (wordRight(b, wi)) fx.pop.push(...ks);
-    else { fx.bad.push(...ks); b.mistakes++; if (who >= 0) g.miss[who]++; }
+    else { fx.bad.push(...ks); b.mistakes++; if (who >= 0) g.miss[who]++; returnLater(bi, wi); }
   });
   b.sel = nextEmpty(b, k);
   if (!g.online && g.mode === 'coop' && S.auto) g.turn = (g.turn + 1) % S.count;
   checkFinish(bi);
   if (g.online) pushPresence();
   render(fx);
+}
+
+// 틀린 낱말은 빨갛게 잠깐 보여 준 뒤 넣은 글자를 블록 자리로 돌려 보낸다
+function returnLater(bi, wi) {
+  const g0 = S.game;
+  setTimeout(() => {
+    const g = S.game;
+    if (g !== g0 || g.end) return;
+    const b = g.boards[bi];
+    if (!wordFull(b, wi) || wordRight(b, wi)) return;
+    let first = null;
+    wordCells(wi).forEach(c => {
+      const k = key(c.r, c.c), e = entry(b, k);
+      if (e && !isLocked(b, c)) { b.cells[k] = { ti: -1, p: e.p, t: Date.now() }; first = first || k; }
+    });
+    if (first) b.sel = first;
+    if (g.online) pushPresence();
+    render();
+  }, 700);
 }
 
 // 넣은 글자를 다시 누르면 빼서 블록 자리로 돌려 보낸다
@@ -425,18 +444,18 @@ function renderGame() {
   const n = g.online ? players().length : S.count;
   const label = (coop ? (n === 1 ? '혼자 풀기' : '함께 풀기') : (n === 1 ? '시간 재기' : '먼저 풀기'));
   let bottom = '';
-  if (coop && g.online) {
+  if (false) {
     const b = g.boards[0];
     bottom = `<div class="players">${players().map(p => { const s = p.presence.s; const sc = scoreOf(b, s); return `<div class="chip" aria-pressed="${p.sameTab}" style="--pc:${COLORS[s]}"><i></i><span>${esc(nameOf(s))}${p.sameTab ? ' (나)' : ''}</span><em>${sc}</em></div>`; }).join('')}</div>`;
-  } else if (coop && S.count > 1) {
+  } else if (coop && !g.online && S.count > 1) {
     bottom = `<div class="players">${S.names.slice(0, S.count).map((nm, i) => `<button class="chip" data-turn="${i}" aria-pressed="${g.turn === i}" style="--pc:${COLORS[i]}"><i></i><span>${esc(nm)}</span><em>${scoreOf(g.boards[0], i)}</em></button>`).join('')}
       <label class="turnopt"><input type="checkbox" id="auto2" ${S.auto ? 'checked' : ''}>차례대로</label></div>`;
   }
-  const strip = g.online && !coop ? `<div class="strip">${raceRows().map(r => `<div class="st" style="--pc:${COLORS[r.slot]}"><span>${esc(r.name)}${r.me ? ' (나)' : ''}</span><div class="tr"><div style="width:${(1 - r.left / Math.max(1, blankTotal())) * 100}%"></div></div><b>${r.ms ? fmt(r.ms) : r.left}</b></div>`).join('')}</div>` : '';
+  const strip = false ? `<div class="strip">${raceRows().map(r => `<div class="st" style="--pc:${COLORS[r.slot]}"><span>${esc(r.name)}${r.me ? ' (나)' : ''}</span><div class="tr"><div style="width:${(1 - r.left / Math.max(1, blankTotal())) * 100}%"></div></div><b>${r.ms ? fmt(r.ms) : r.left}</b></div>`).join('')}</div>` : '';
   app.innerHTML = `<div class="top"><button class="home" id="home" aria-label="${g.online ? '대기실로' : '처음 화면'}"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linejoin="round"><path d="M3 11 12 3l9 8v10h-6v-6H9v6H3z"/></svg></button>
     <h1>${g.level}단계<span class="lbl"> · ${label}</span> · ${g.end ? ((g.clearNo || 1) - 1) % 10 + 1 : ((S.clears && S.clears[g.level]) || 0) % 10 + 1}/10판</h1><span class="time" id="time">${fmt((g.end || Date.now()) - g.start)}</span></div>
     ${strip}
-    <div class="stage" id="stage" style="grid-template-columns:repeat(${cols},minmax(0,1fr));grid-template-rows:repeat(${rows},minmax(0,1fr))">
+    <div class="stage${g.online ? ' compact' : ''}" id="stage" style="grid-template-columns:repeat(${cols},minmax(0,1fr));grid-template-rows:repeat(${rows},minmax(0,1fr))">
       ${g.boards.map((b, bi) => panelHTML(b, bi, S.flip && !single && rows > 1 && bi < cols)).join('')}
     </div>
     ${bottom}`;
@@ -477,21 +496,41 @@ function panelHTML(b, bi, flip) {
   const hl = hintsLeft(b);
   return `<section class="panel${flip ? ' flip' : ''}" data-panel="${bi}" style="--pc:${pc};--sc:${pc}">
     <div class="ph"><span class="who">${name}</span><span class="prog">남은 칸 ${leftCount(b)} · 실수 ${coopOnline() ? b.mistakes + gamePeers().reduce((a, p) => a + (+p.presence.m || 0), 0) : b.mistakes}</span><button class="hint" data-hint="${bi}" ${hl && !b.doneAt ? '' : 'disabled'}>힌트 ${hl}</button></div>
+    ${g.online ? infoHTML(b) : ''}
     <div class="gridwrap"><div class="grid" style="grid-template-columns:repeat(${P.cols},var(--cell))">${cells}</div></div>
     <div class="tray">${P.tray.map((ch, i) => `<button class="tile${used.has(i) ? ' used' : ''}" data-tile="${i}" data-b="${bi}">${esc(ch)}</button>`).join('')}</div>
     ${finish}
   </section>`;
 }
 
+// 온라인: 위쪽에 "이름(나) : 숫자" 목록과 최근 채팅 2줄
+function infoHTML(b) {
+  const g = S.game;
+  const rows = g.mode === 'coop'
+    ? players().map(p => ({ slot: p.presence.s, me: p.sameTab, v: scoreOf(b, p.presence.s) }))
+    : raceRows().map(r => ({ slot: r.slot, me: r.me, v: r.ms ? fmt(r.ms) + ' 완료' : '남은 칸 ' + r.left }));
+  rows.sort((a, z) => (z.me ? 1 : 0) - (a.me ? 1 : 0));
+  const last = O ? O.chat.slice(-2) : [];
+  return `<div class="info">
+    <div class="scores">${rows.map(r => `<div style="--pc:${COLORS[r.slot]}"><i></i><span>${esc(nameOf(r.slot))}${r.me ? '(나)' : ''}</span> : <b>${esc(r.v)}</b></div>`).join('')}</div>
+    <button class="chatline" id="chatOpen2">${last.length ? last.map(m => `<div style="--pc:${m.slot >= 0 ? COLORS[m.slot] : 'var(--muted)'}"><b>${esc(m.me ? '나' : m.name)}</b> ${esc(m.text)}</div>`).join('') : '<div class="dim">채팅을 누르면 메시지를 보낼 수 있어요</div>'}</button>
+  </div>`;
+}
+
 function layout() {
   document.querySelectorAll('.panel').forEach(p => {
-    const W = p.clientWidth, H = p.clientHeight, n = P.tray.length;
+    const online = S.game && S.game.online;
+    const W = p.clientWidth, H = online ? p.parentElement.clientHeight : p.clientHeight, n = P.tray.length;
     let t = Math.min(60, Math.max(30, Math.floor(W / 7) - 6));
     const trayH = t => Math.ceil(n / Math.max(1, Math.floor((W - 16) / (t + 6)))) * (t + 6) + 22;
     while (t > 28 && trayH(t) > H * 0.36) t -= 2;
-    const gh = H - 44 - trayH(t) - 12, gw = W - 12;
+    const info = p.querySelector('.info');
+    let gh = H - 44 - (info ? info.offsetHeight : 0) - trayH(t) - 12;
+    if (S.game && S.game.online) gh = Math.min(gh, innerHeight * 0.5);
+    const gw = W - 12;
     const cell = Math.max(18, Math.min(80, Math.floor(Math.min(gw / (P.cols * 1.07), gh / (P.rows * 1.07)))));
     p.style.setProperty('--cell', cell + 'px');
+    if (online) p.querySelector('.gridwrap').style.height = Math.ceil(cell * P.rows * 1.07 + 12) + 'px';
     p.style.setProperty('--tile', t + 'px');
   });
 }
@@ -577,7 +616,7 @@ function readChat() {
       if (!O.open) O.unread++;
     }
   }
-  if (added) { O.chat = O.chat.slice(-60); renderChat(); }
+  if (added) { O.chat = O.chat.slice(-60); if (S.screen === 'play' && !O.open) O.unread = 0; renderChat(); if (S.screen === 'play') render(); }
 }
 
 function sendChat(text) {
@@ -589,6 +628,7 @@ function sendChat(text) {
   O.chat = O.chat.slice(-60);
   pushPresence();
   renderChat(true);
+  if (S.screen === 'play') render();
 }
 
 function renderChat(focus) {
@@ -648,6 +688,7 @@ app.addEventListener('click', e => {
   else if (id === 'mkRoom') { let c = ''; for (let i = 0; i < 4; i++) c += CODE_CH[Math.floor(Math.random() * CODE_CH.length)]; enterRoom(c, true); }
   else if (id === 'joinRoom') enterRoom(document.getElementById('code').value, false);
   else if (id === 'leave') leaveRoom();
+  else if (id === 'chatOpen2' && O) { O.open = true; O.unread = 0; renderChat(true); }
   else if (id === 'copyLink') { const url = location.origin + location.pathname + '#' + O.code; navigator.clipboard?.writeText(url).then(() => { t.textContent = '복사했어요!'; }, () => { t.textContent = url; }); }
   else if (id === 'copy') { navigator.clipboard?.writeText(O.code.toUpperCase()).then(() => { t.textContent = '복사됨'; }, () => {}); }
   else if (id === 'hostGo') hostStart(S.level);
