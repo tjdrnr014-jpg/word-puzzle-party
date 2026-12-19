@@ -291,7 +291,7 @@ async function enterRoom(code, create, kind, rname) {
   try { room = await roomNS.join('np-' + code); } catch (e) { S.err = '방에 들어가지 못했어요. 잠시 뒤 다시 해 주세요.'; render(); return; }
   if (STANDALONE) try { history.replaceState(null, '', '#' + code); } catch {}
   O = { room, code, st: 0, slot: -1, host: create, name: nick || '플레이어', peers: [], ready: false, chat: [], mine: [], seen: {}, open: false, unread: 0,
-    kind: MG.games[kind] ? kind : 'word', rname: String(rname || '').slice(0, 20), mg: null, round: 0, skip: '', metaStr: '' };
+    kind: MG.games[kind] ? kind : 'word', joinAt: Date.now(), typing: false, rname: String(rname || '').slice(0, 20), mg: null, round: 0, skip: '', metaStr: '' };
   S.err = ''; S.code = code; S.screen = 'lobby'; S.game = null; S.joinCode = '';
   room.onPeers(ch => { if (O && O.room === room) { O.peers = ch.peers.filter(p => p.kind === 'viewer'); onPeersUpdate(); } }, () => { if (O && O.room === room) { S.err = '연결이 끊겼어요.'; leaveRoom(); } });
   pushPresence();
@@ -584,7 +584,7 @@ function renderMini() {
     // 카드 게임: 테이블 화면을 통째로 그린다
     const lc = O.chat[O.chat.length - 1];
     app.innerHTML = `<div class="top slim"><button class="home" id="home" aria-label="대기실로"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linejoin="round"><path d="M3 11 12 3l9 8v10h-6v-6H9v6H3z"/></svg></button>
-      <h1>${G.name}</h1><button class="chatmini" id="chatOpen2">${lc ? `<b style="color:${lc.slot >= 0 ? COLORS[lc.slot] : 'inherit'}">${esc(lc.me ? '나' : lc.name)}</b> ${esc(lc.text)}` : '채팅'}</button></div>
+      <h1>${G.name}</h1><button class="chatmini" id="chatOpen2">${lc ? `<b style="color:${lc.slot >= 0 ? COLORS[lc.slot] : 'inherit'}">${esc(lc.me ? '나' : lc.name)}</b> ${esc(chatText(lc.text))}` : '채팅'}</button></div>
       <div class="tbl tbl-${m.spec.kind}">${G.table(st, m.spec, mySide, { nameOf, colorOf, msg })}</div>`;
   } else app.innerHTML = `<div class="top"><button class="home" id="home" aria-label="대기실로"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linejoin="round"><path d="M3 11 12 3l9 8v10h-6v-6H9v6H3z"/></svg></button>
     <h1>${G.name}${m.spec.kind === 'bingo' ? ' · ' + st.goal + '줄' : ''}</h1>${m.spec.kind === 'bingo' && st.last ? `<span class="time">${st.last}</span>` : ''}</div>
@@ -593,7 +593,7 @@ function renderMini() {
       <p class="mgmsg${turnSlot === O.slot ? ' mine' : ''}">${esc(msg)}</p>
       <div class="mgbox" id="mgbox">${G.view(st, m.spec, mySide, nameOf, colorOf)}</div>
       ${m.spec.kind === 'bingo' && st.called.size ? `<p class="called">부른 숫자: ${[...st.called].join(', ')}</p>` : ''}
-      <button class="chatline" id="chatOpen2">${last.length ? last.map(x => `<div style="--pc:${x.slot >= 0 ? COLORS[x.slot] : 'var(--muted)'}"><b>${esc(x.me ? '나' : x.name)}</b> ${esc(x.text)}</div>`).join('') : '<div class="dim">채팅을 누르면 메시지를 보낼 수 있어요</div>'}</button>
+      <button class="chatline" id="chatOpen2">${last.length ? last.map(x => `<div style="--pc:${x.slot >= 0 ? COLORS[x.slot] : 'var(--muted)'}"><b>${esc(x.me ? '나' : x.name)}</b> ${esc(chatText(x.text))}</div>`).join('') : '<div class="dim">채팅을 누르면 메시지를 보낼 수 있어요</div>'}</button>
     </div></div>`;
   const box = document.getElementById('mgbox');
   if (box) {
@@ -606,8 +606,9 @@ function renderMini() {
   if (m.shown && !m.dismissed) {
     const isHost = O.host;
     const sub = G.resultSub ? G.resultSub(st, m.spec, nameOf) : m.spec.kind === 'othello' ? `흑 ${st.count[0]} : 백 ${st.count[1]}` : m.spec.kind === 'bingo' ? `${st.called.size}개 불렀어요` : `${st.n}수`;
-    app.insertAdjacentHTML('beforeend', `<div class="modal"><div class="res"><h2>${esc(msg)}</h2><p class="sub">${sub}</p>
-      ${pl.includes(O.slot) ? `<div class="stars" style="letter-spacing:0">${st.winners.includes(O.slot) ? '🎉' : st.winners.length ? '😢' : '🤝'}</div>` : ''}
+    app.insertAdjacentHTML('beforeend', `<div class="modal"><div class="res">${pl.includes(O.slot) ? banner(st.winners.includes(O.slot) ? 'win' : st.winners.length ? 'lose' : 'draw') : ''}
+      ${typeof G.table === 'function' && mySide >= 0 && st.delta ? (d => `<p class="amt ${d >= 0 ? 'plus' : 'minus'}">${d >= 0 ? '+' : '-'}${Math.abs(d).toLocaleString('ko-KR')}${m.spec.kind === 'gostop' ? '원' : '칩'}</p>`)(st.delta[mySide]) : ''}<h2>${esc(msg)}</h2><p class="sub">${sub}</p>
+
       ${isHost ? '' : '<p class="sub">방장이 한 판 더를 누르면 바로 시작해요.</p>'}
       <div class="btns" style="margin-top:14px"><button class="btn ghost" id="home">대기실</button>${isHost ? '<button class="btn" id="hostGo">한 판 더</button>' : '<button class="btn ghost" id="seeBoard">판 보기</button>'}</div></div></div>`);
   }
@@ -640,7 +641,7 @@ function renderGame() {
   app.innerHTML = `<div class="top"><button class="home" id="home" aria-label="${g.online ? '대기실로' : '처음 화면'}"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linejoin="round"><path d="M3 11 12 3l9 8v10h-6v-6H9v6H3z"/></svg></button>
     <h1>${label} · ${g.end ? (g.clearNo || 1) : ((S.clears && S.clears[g.level]) || 0) + 1}판째</h1><span class="time" id="time">${fmt((g.end || Date.now()) - g.start)}</span></div>
     ${strip}
-    <div class="stage${g.online ? ' compact' : ''}" id="stage" style="grid-template-columns:repeat(${cols},minmax(0,1fr));grid-template-rows:repeat(${rows},minmax(0,1fr))">
+    <div class="stage" id="stage" style="grid-template-columns:repeat(${cols},minmax(0,1fr));grid-template-rows:repeat(${rows},minmax(0,1fr))">
       ${g.boards.map((b, bi) => panelHTML(b, bi, S.flip && !single && rows > 1 && bi < cols)).join('')}
     </div>
     ${bottom}`;
@@ -680,8 +681,7 @@ function panelHTML(b, bi, flip) {
   }
   const hl = hintsLeft(b);
   return `<section class="panel${flip ? ' flip' : ''}" data-panel="${bi}" style="--pc:${pc};--sc:${pc}">
-    <div class="ph"><span class="who">${name}</span><span class="prog">남은 칸 ${leftCount(b)} · 실수 ${coopOnline() ? b.mistakes + gamePeers().reduce((a, p) => a + (+p.presence.m || 0), 0) : b.mistakes}</span><button class="hint" data-hint="${bi}" ${hl && !b.doneAt ? '' : 'disabled'}>힌트 ${hl}</button></div>
-    ${g.online ? infoHTML(b) : ''}
+    <div class="ph">${g.online ? `<span class="who ppl">${players().map(p => `<span class="pp1${p.sameTab ? ' me' : ''}" style="--pc:${COLORS[p.presence.s]}"><i></i>${esc(nameOf(p.presence.s))}</span>`).join('')}${O.slot < 0 ? '<span class="pp1">구경 중</span>' : ''}</span>` : `<span class="who">${name}</span>`}<button class="hint" data-hint="${bi}" ${hl && !b.doneAt ? '' : 'disabled'}>힌트 ${hl}</button></div>
     <div class="gridwrap"><div class="grid" style="grid-template-columns:repeat(${P.cols},var(--cell))">${cells}</div></div>
     <div class="tray">${P.tray.map((ch, i) => `<button class="tile${used.has(i) ? ' used' : ''}" data-tile="${i}" data-b="${bi}">${esc(ch)}</button>`).join('')}</div>
     ${finish}
@@ -704,18 +704,14 @@ function infoHTML(b) {
 
 function layout() {
   document.querySelectorAll('.panel').forEach(p => {
-    const online = S.game && S.game.online;
-    const W = p.clientWidth, H = online ? p.parentElement.clientHeight : p.clientHeight, n = P.tray.length;
+    const W = p.clientWidth, H = p.clientHeight, n = P.tray.length;
     let t = Math.min(60, Math.max(30, Math.floor(W / 7) - 6));
     const trayH = t => Math.ceil(n / Math.max(1, Math.floor((W - 16) / (t + 6)))) * (t + 6) + 22;
     while (t > 28 && trayH(t) > H * 0.36) t -= 2;
-    const info = p.querySelector('.info');
-    let gh = H - 44 - (info ? info.offsetHeight : 0) - trayH(t) - 12;
-    if (S.game && S.game.online) gh = Math.min(gh, innerHeight * 0.5);
+    const gh = H - 44 - trayH(t) - 12;
     const gw = W - 12;
     const cell = Math.max(18, Math.min(80, Math.floor(Math.min(gw / (P.cols * 1.07), gh / (P.rows * 1.07)))));
     p.style.setProperty('--cell', cell + 'px');
-    if (online) p.querySelector('.gridwrap').style.height = Math.ceil(cell * P.rows * 1.07 + 12) + 'px';
     p.style.setProperty('--tile', t + 'px');
   });
 }
@@ -772,9 +768,21 @@ function renderResult() {
   const btns = !isHost ? home : home + '<button class="btn" id="fresh">다음 문제</button>';
   const wait = isHost ? '' : '<p class="sub">방장이 다음 판을 고르면 바로 시작해요.</p>';
   body += prog;
+  if (g.online && O.slot >= 0) {
+    let k = 'win';
+    if (g.mode !== 'coop') { const rows = raceRows(); k = rows[0] && rows[0].me ? 'win' : 'lose'; }
+    body = banner(k) + body;
+  }
   app.insertAdjacentHTML('beforeend', `<div class="modal"><div class="res">${body}${wait}<div class="btns" style="margin-top:14px">${btns}</div></div></div>`);
 }
 
+
+// ---------- 승리 / 패배 문구 ----------
+function banner(kind) {
+  if (kind === 'win') return `<div class="ban win" aria-label="승리"><div class="rays"></div>${Array.from({ length: 14 }, (_, i) => `<i class="cf" style="--a:${i * 26}deg;--d:${(i % 4) * 0.08}s;--c:${['#ffd23f', '#ff6b6b', '#4dabf7', '#69db7c', '#e599f7'][i % 5]}"></i>`).join('')}<b>승리!</b><em>VICTORY</em></div>`;
+  if (kind === 'lose') return `<div class="ban lose" aria-label="패배">${Array.from({ length: 10 }, (_, i) => `<i class="rd" style="--x:${8 + i * 9}%;--d:${(i % 5) * 0.25}s"></i>`).join('')}<b>패배…</b><em>DEFEAT</em></div>`;
+  return `<div class="ban draw"><b>무승부</b><em>DRAW</em></div>`;
+}
 
 // ---------- 채팅 (온라인 방) ----------
 // 각자 최근 메시지 5개를 자기 상태에 실어 보내고, 받은 쪽에서 모아 보여 준다.
@@ -782,6 +790,55 @@ const chatBox = document.createElement('div');
 chatBox.id = 'chat';
 document.body.appendChild(chatBox);
 const QUICK = ['좋아요!', '잠깐만요', '한 판 더!', '어려워요 ㅠㅠ'];
+// 이모티콘 (직접 그린 동그란 얼굴 6개 + 토끼 6개). 메시지로는 "::e번호" 를 보낸다
+const EMO = [
+  { b: 'f', e: 'arc', m: 'smile', l: '좋아' }, { b: 'f', e: 'x', m: 'open', l: '웃겨' }, { b: 'f', e: 'dot', m: 'flat', brow: 1, l: '화나' },
+  { b: 'f', e: 'dot', m: 'o', l: '놀람' }, { b: 'f', e: 'closed', m: 'wave', x: 'tears', l: '슬퍼' }, { b: 'f', e: 'closed', m: 'smile', x: 'zz', l: '편안' },
+  { b: 'r', e: 'heart', m: 'cat', l: '사랑' }, { b: 'r', e: 'wink', m: 'cat', x: 'heart', l: '찡긋' }, { b: 'r', e: 'star', m: 'open', x: '!', l: '우와' },
+  { b: 'r', e: 'dot', m: 'flat', x: '?', l: '뭐지?' }, { b: 'r', e: 'closed', m: 'open', x: 'tears', l: '엉엉' }, { b: 'r', e: 'arc', m: 'cat', l: '헤헤' }];
+function emoSVG(i) {
+  const d = EMO[i], rb = d.b === 'r', ey = rb ? 60 : 46, my = rb ? 73 : 68, L = 37, R = 63, k = 'stroke="#2b2b2b" stroke-width="3" fill="none" stroke-linecap="round"';
+  let s = rb
+    ? `<ellipse cx="37" cy="24" rx="9" ry="22" fill="#fff" stroke="#4a4a4a" stroke-width="2.5"/><ellipse cx="37" cy="27" rx="4" ry="14" fill="#ffd6de"/><ellipse cx="63" cy="24" rx="9" ry="22" fill="#fff" stroke="#4a4a4a" stroke-width="2.5"/><ellipse cx="63" cy="27" rx="4" ry="14" fill="#ffd6de"/><ellipse cx="50" cy="64" rx="35" ry="30" fill="#fff" stroke="#4a4a4a" stroke-width="2.5"/>`
+    : `<circle cx="50" cy="52" r="42" fill="#fff" stroke="#2b2b2b" stroke-width="3"/>`;
+  s += `<circle cx="${rb ? 27 : 24}" cy="${ey + 11}" r="7.5" fill="#ffc2cf"/><circle cx="${rb ? 73 : 76}" cy="${ey + 11}" r="7.5" fill="#ffc2cf"/>`;
+  const eye = (x, side) => {
+    if (d.e === 'dot') return `<circle cx="${x}" cy="${ey}" r="3.6" fill="#2b2b2b"/>`;
+    if (d.e === 'arc') return `<path d="M${x - 7} ${ey + 2} Q${x} ${ey - 7} ${x + 7} ${ey + 2}" ${k}/>`;
+    if (d.e === 'closed') return `<path d="M${x - 7} ${ey - 1} Q${x} ${ey + 6} ${x + 7} ${ey - 1}" ${k}/>`;
+    if (d.e === 'x') return side < 0 ? `<path d="M${x - 6} ${ey - 6} L${x + 5} ${ey} L${x - 6} ${ey + 6}" ${k}/>` : `<path d="M${x + 6} ${ey - 6} L${x - 5} ${ey} L${x + 6} ${ey + 6}" ${k}/>`;
+    if (d.e === 'heart') return `<path d="M${x} ${ey + 7} C${x - 12} ${ey - 1} ${x - 6} ${ey - 10} ${x} ${ey - 3} C${x + 6} ${ey - 10} ${x + 12} ${ey - 1} ${x} ${ey + 7}Z" fill="#ff5a75"/>`;
+    if (d.e === 'star') return `<path d="M${x} ${ey - 8} L${x + 2.5} ${ey - 2.5} L${x + 8} ${ey} L${x + 2.5} ${ey + 2.5} L${x} ${ey + 8} L${x - 2.5} ${ey + 2.5} L${x - 8} ${ey} L${x - 2.5} ${ey - 2.5}Z" fill="#2b2b2b"/>`;
+    if (d.e === 'wink') return side < 0 ? `<circle cx="${x}" cy="${ey}" r="5" fill="#2b2b2b"/><circle cx="${x + 1.5}" cy="${ey - 1.5}" r="1.6" fill="#fff"/>` : `<path d="M${x - 7} ${ey} Q${x} ${ey - 6} ${x + 7} ${ey}" ${k}/>`;
+    return '';
+  };
+  s += eye(L, -1) + eye(R, 1);
+  if (d.brow) s += `<path d="M${L - 9} ${ey - 13} L${L + 5} ${ey - 7}" ${k}/><path d="M${R + 9} ${ey - 13} L${R - 5} ${ey - 7}" ${k}/>`;
+  if (d.m === 'smile') s += `<path d="M38 ${my - 4} Q50 ${my + 8} 62 ${my - 4}" ${k}/>`;
+  if (d.m === 'open') s += `<path d="M41 ${my - 5} L59 ${my - 5} Q58 ${my + 9} 50 ${my + 9} Q42 ${my + 9} 41 ${my - 5}Z" fill="#ff8fa3" stroke="#2b2b2b" stroke-width="2.5" stroke-linejoin="round"/>`;
+  if (d.m === 'flat') s += `<path d="M42 ${my} L58 ${my}" ${k}/>`;
+  if (d.m === 'o') s += `<ellipse cx="50" cy="${my + 1}" rx="5" ry="7" ${k}/>`;
+  if (d.m === 'wave') s += `<path d="M40 ${my + 2} q5 -5 10 0 q5 5 10 0" ${k}/>`;
+  if (d.m === 'cat') s += `<path d="M43 ${my - 2} q3.5 5 7 0 q3.5 5 7 0" ${k}/>`;
+  if (d.x === 'tears') s += `<path d="M${L - 3} ${ey + 5} q-3 9 0 14 q3 -5 0 -14Z" fill="#74c0fc"/><path d="M${R + 3} ${ey + 5} q-3 9 0 14 q3 -5 0 -14Z" fill="#74c0fc"/>`;
+  if (d.x === 'zz') s += `<text x="72" y="22" font-size="16" font-family="Jua" fill="#748ffc">z z</text>`;
+  if (d.x === 'heart') s += `<path d="M86 40 C76 33 80 25 86 31 C92 25 96 33 86 40Z" fill="#ff5a75"/>`;
+  if (d.x === '!') s += `<text x="84" y="40" font-size="26" font-family="Jua" fill="#ff6b6b">!</text>`;
+  if (d.x === '?') s += `<text x="82" y="40" font-size="24" font-family="Jua" fill="#555">?</text>`;
+  return `<svg viewBox="0 0 100 100" aria-hidden="true">${s}</svg>`;
+}
+const emoOf = text => { const m = /^::e(\d{1,2})$/.exec(text); return m && EMO[+m[1]] ? +m[1] : -1; };
+const chatText = text => { const e = emoOf(text); return e >= 0 ? `(${EMO[e].l})` : text; };
+// 받은 채팅을 게임 위에 잠깐 반투명하게 띄운다 (이모티콘은 크게 가운데, 글은 위쪽 말풍선)
+const fxBox = document.createElement('div');
+fxBox.id = 'fxbox';
+document.body.appendChild(fxBox);
+function showFx(m) {
+  const e = emoOf(m.text), el = document.createElement('div'), col = m.slot >= 0 ? COLORS[m.slot] : 'var(--muted)';
+  if (e >= 0) { el.className = 'fxemo'; el.innerHTML = emoSVG(e) + `<span style="background:${col}">${esc(m.me ? '나' : m.name)}</span>`; document.body.appendChild(el); }
+  else { el.className = 'fxmsg'; el.innerHTML = `<b style="color:${col}">${esc(m.me ? '나' : m.name)}</b> ${esc(m.text)}`; fxBox.appendChild(el); }
+  setTimeout(() => el.remove(), 2700);
+}
 
 function readChat() {
   let added = false;
@@ -793,8 +850,10 @@ function readChat() {
       if (O.seen[id]) continue;
       O.seen[id] = 1;
       const s = p.presence.s;
-      O.chat.push({ slot: s >= 0 && s < 4 ? s : -1, name: String(p.presence.n || '플레이어').slice(0, 8), text: m[1].slice(0, 80), t: +m[0] || 0 });
+      const msg = { slot: s >= 0 && s < 4 ? s : -1, name: String(p.presence.n || '플레이어').slice(0, 8), text: m[1].slice(0, 80), t: +m[0] || 0 };
+      O.chat.push(msg);
       added = true;
+      if (msg.t > O.joinAt - 3000) showFx(msg); // 들어오기 전 메시지는 띄우지 않는다
       if (!O.open) O.unread++;
     }
   }
@@ -806,10 +865,14 @@ function sendChat(text) {
   if (!O || !text) return;
   const t = Date.now();
   O.mine = O.mine.concat([[t, text]]).slice(-5);
-  O.chat.push({ slot: O.slot, name: O.name, text, t, me: true });
+  const msg = { slot: O.slot, name: O.name, text, t, me: true };
+  O.chat.push(msg);
   O.chat = O.chat.slice(-60);
   pushPresence();
-  renderChat(true);
+  showFx(msg);
+  O.typing = false;
+  if (emoOf(text) >= 0) O.open = false; // 이모티콘을 보내면 창을 닫아 화면에 뜨는 걸 보이게
+  renderChat();
   if (S.screen === 'play') render();
 }
 
@@ -822,23 +885,23 @@ function renderChat(focus) {
     chatBox.innerHTML = `<button class="chatbtn" id="chatOpen" aria-label="채팅 열기"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/></svg>${O.unread ? `<b>${O.unread > 9 ? '9+' : O.unread}</b>` : ''}</button>`;
     return;
   }
-  const last = O.chat[O.chat.length - 1];
   chatBox.innerHTML = `<div class="chatpanel" role="dialog" aria-label="채팅">
-    <div class="chathead"><span>채팅</span><button id="chatClose" aria-label="채팅 닫기">✕</button></div>
-    <div class="chatlog" id="chatLog">${O.chat.length ? O.chat.map(m => `<div class="msg${m.me ? ' me' : ''}" style="--pc:${m.slot >= 0 ? COLORS[m.slot] : 'var(--muted)'}"><span class="nm">${esc(m.me ? '나' : m.name)}</span><span class="tx">${esc(m.text)}</span></div>`).join('') : '<p class="sub">아직 메시지가 없어요. 인사해 보세요!</p>'}</div>
+    <div class="chathead"><span>채팅 · 이모티콘</span><button id="chatClose" aria-label="채팅 닫기">✕</button></div>
+    <div class="emogrid">${EMO.map((e, i) => `<button data-emo="${i}" aria-label="${e.l}">${emoSVG(i)}<small>${e.l}</small></button>`).join('')}</div>
     <div class="quick">${QUICK.map(q => `<button data-quick="${esc(q)}">${esc(q)}</button>`).join('')}</div>
-    <form class="chatform" id="chatForm"><input id="chatIn" maxlength="80" placeholder="메시지 보내기" autocomplete="off" value="${esc(focus === true ? '' : draft)}"><button class="btn small">보내기</button></form>
+    ${O.typing ? `<form class="chatform" id="chatForm"><input id="chatIn" maxlength="80" placeholder="메시지 보내기" autocomplete="off" value="${esc(draft)}"><button class="btn small">보내기</button></form>`
+      : '<div class="chatform"><button class="btn small typebtn" id="typeBtn">✏️ 글 쓰기</button></div>'}
   </div>`;
-  const log = document.getElementById('chatLog');
-  log.scrollTop = log.scrollHeight;
-  if (focus === true || hadFocus) document.getElementById('chatIn').focus();
+  if (O.typing && (focus === 'type' || hadFocus)) document.getElementById('chatIn').focus();
 }
 
 chatBox.addEventListener('click', e => {
   const t = e.target.closest('button');
   if (!t || !O) return;
-  if (t.id === 'chatOpen') { O.open = true; O.unread = 0; renderChat(true); }
-  else if (t.id === 'chatClose') { O.open = false; renderChat(); }
+  if (t.id === 'chatOpen') { O.open = true; O.typing = false; O.unread = 0; renderChat(); }
+  else if (t.id === 'chatClose') { O.open = false; O.typing = false; renderChat(); }
+  else if (t.id === 'typeBtn') { O.typing = true; renderChat('type'); }
+  else if (t.dataset.emo != null) sendChat('::e' + t.dataset.emo);
   else if (t.dataset.quick) sendChat(t.dataset.quick);
 });
 chatBox.addEventListener('submit', e => {
@@ -880,7 +943,7 @@ app.addEventListener('click', e => {
   else if (id === 'seeBoard' && O && O.mg) { O.mg.dismissed = true; render(); }
   else if (id === 'joinRoom') enterRoom(document.getElementById('code').value, false);
   else if (id === 'leave') leaveRoom();
-  else if (id === 'chatOpen2' && O) { O.open = true; O.unread = 0; renderChat(true); }
+  else if (id === 'chatOpen2' && O) { O.open = true; O.typing = false; O.unread = 0; renderChat(); }
   else if (id === 'copyLink') { const url = location.origin + location.pathname + '#' + O.code; navigator.clipboard?.writeText(url).then(() => { t.textContent = '복사했어요!'; }, () => { t.textContent = url; }); }
   else if (id === 'copy') { navigator.clipboard?.writeText(O.code.toUpperCase()).then(() => { t.textContent = '복사됨'; }, () => {}); }
   else if (id === 'hostGo') hostStart(S.level);
