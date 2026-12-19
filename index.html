@@ -3,7 +3,14 @@
 <head>
 <meta charset="utf-8">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 rx=%227%22 fill=%22%232f6fed%22/%3E%3Ctext x=%2216%22 y=%2223%22 font-size=%2218%22 text-anchor=%22middle%22 fill=%22white%22%3E%EB%82%B1%3C/text%3E%3C/svg%3E">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="우리게임">
+<meta name="theme-color" content="#1d3aa8">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="img/icon-192.png">
 <title>어서와 우리의 게임 이야</title>
 <meta name="description" content="친구들과 로그인 없이 방을 만들어 같이 하는 게임 모음: 낱말 퍼즐, 오목, 오셀로, 빙고.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -564,7 +571,7 @@ button:active:not(:disabled){transform:scale(.96)}
 .panel.pz .tile{background:linear-gradient(180deg,#f7f8fa,#dfe3e8);color:#1d2228;box-shadow:0 calc(var(--tile)*.08) 0 #8d939c,inset 0 0 0 1px #c8cdd4;transition:transform .12s cubic-bezier(.2,1.5,.4,1)}
 .panel.pz .tile:active{transform:translateY(3px) scale(.94)}
 .fly-tile{position:fixed;z-index:80;pointer-events:none;display:grid;place-items:center;border-radius:10px;background:linear-gradient(180deg,#fff,#dfe3e8);color:#18203f;font-family:"Jua","Gowun Dodum",sans-serif;box-shadow:0 8px 20px rgba(0,0,0,.4)}
-.pzemo{position:absolute;right:12px;top:52px;width:clamp(76px,22vw,116px);pointer-events:none;z-index:6;display:flex;flex-direction:column;align-items:center;animation:pzEmoPop 1.15s cubic-bezier(.2,1.5,.4,1) forwards}
+.pzemo{position:absolute;right:12px;top:52px;width:clamp(76px,22vw,116px);pointer-events:none;z-index:6;display:flex;flex-direction:column;align-items:center;animation:pzEmoPop 1.5s cubic-bezier(.2,1.5,.4,1) forwards}
 .pzemo img{width:100%;aspect-ratio:1;object-fit:contain;filter:drop-shadow(0 6px 12px rgba(0,0,0,.4))}
 .pzemo span{font:14px "Jua";color:#fff;padding:1px 8px;border-radius:8px;margin-top:-6px;background:rgba(47,158,68,.92)}
 .pzemo.sad span{background:rgba(224,49,49,.9)}
@@ -580,18 +587,20 @@ button:active:not(:disabled){transform:scale(.96)}
 @keyframes discFlip{0%{transform:scaleX(1)}50%{transform:scaleX(.1)}100%{transform:scaleX(1)}}
 .mgb .pt i.placed,.mgb .sq i.placed{animation:stoneDrop .22s cubic-bezier(.2,1.6,.4,1)}
 @keyframes stoneDrop{0%{transform:scale(1.38) translateY(-12%);opacity:.5}100%{transform:none;opacity:1}}
-.confirmbar{display:flex;gap:8px;width:100%;margin-top:2px}
-.confirmbar .btn.ok{height:58px;font-size:22px;background:#2f9e44;color:#fff;box-shadow:0 5px 0 #1f6e2f;flex:1;letter-spacing:.5px}
+.confirmbar{display:flex;gap:8px;width:100%;height:56px;align-items:stretch;flex:none}
+.confirmbar .btn.ok{height:56px;font-size:20px;background:#2f9e44;color:#fff;box-shadow:0 5px 0 #1f6e2f;flex:1;letter-spacing:.5px}
 .confirmbar .btn.ok:active:not(:disabled){transform:translateY(3px);box-shadow:0 2px 0 #1f6e2f}
 .confirmbar .btn.ok:disabled{background:#c5cde3;color:#6c7596;box-shadow:0 4px 0 #9aa4c2;opacity:1}
-.confirmbar .btn.cancel{width:auto;height:58px;padding:0 16px;font-size:18px;background:#e4e8f8;color:var(--ink);box-shadow:0 5px 0 #c3cae4;flex:none}
-.lift-hint{margin:0;text-align:center;font:13px "Jua";color:var(--p0)}
+.confirmbar .btn.cancel{width:auto;height:56px;padding:0 14px;font-size:17px;background:#e4e8f8;color:var(--ink);box-shadow:0 5px 0 #c3cae4;flex:none}
+.confirmbar .btn.resign{width:auto;height:56px;padding:0 14px;font-size:17px;background:#ffe3e3;color:#c92a2a;box-shadow:0 5px 0 #f1aeb5;flex:none}
+.lift-hint{margin:0;height:20px;line-height:20px;text-align:center;font:13px/20px "Jua";color:var(--p0);flex:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mgbox{flex:none}
 
 /* ===== 빙고: 큰 숫자 뽕 + 상대 칸 이동 ===== */
 .fxnum{position:fixed;left:50%;top:42%;z-index:82;pointer-events:none;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center}
 .fxnum b{width:clamp(108px,32vw,160px);height:clamp(108px,32vw,160px);border-radius:32px;display:grid;place-items:center;font:clamp(54px,16vw,84px)/1 "Jua";color:#fff;background:radial-gradient(circle at 30% 25%,#ff922b,var(--nc,var(--p3)));border:5px solid #fff;box-shadow:0 10px 28px rgba(0,0,0,.38),0 0 0 5px rgba(255,210,63,.65)}
 .fxnum span{margin-top:6px;font:17px "Jua";color:#fff;background:rgba(24,32,63,.86);padding:2px 12px;border-radius:12px}
-.fxnum.pop-me{animation:bingoMePop 1.35s cubic-bezier(.18,1.55,.35,1) forwards}
+.fxnum.pop-me{animation:bingoMePop 1.5s cubic-bezier(.18,1.55,.35,1) forwards}
 @keyframes bingoMePop{0%{opacity:0;transform:translate(-50%,-50%) scale(.2)}18%{opacity:1;transform:translate(-50%,-50%) scale(1.22)}32%{transform:translate(-50%,-50%) scale(1)}78%{opacity:1;transform:translate(-50%,-50%) scale(1.04)}100%{opacity:0;transform:translate(-50%,-56%) scale(.8)}}
 .fxnum.pop-op b{animation:bingoBounce .45s cubic-bezier(.18,1.6,.35,1)}
 @keyframes bingoBounce{0%{transform:scale(.2)}60%{transform:scale(1.24)}100%{transform:scale(1)}}
@@ -644,6 +653,95 @@ button:active:not(:disabled){transform:scale(.96)}
 .gwhand b{color:var(--gold);font:13px "Jua"}
 .gwhand .gwcards{display:flex;flex-wrap:wrap;gap:4px;justify-content:center}
 .shake-btn{background:#ff922b!important;color:#fff!important;box-shadow:0 4px 0 #d9480f!important}
+
+/* ===== 전체화면 안전 여백 & PWA 버튼 ===== */
+#app{padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)}
+.pwa-bar{display:flex;gap:6px;align-items:center;flex:none}
+.pwa-btn{background:rgba(255,255,255,.18);color:#fff;border-radius:10px;padding:5px 10px;font:13px "Jua";white-space:nowrap;border:1px solid rgba(255,255,255,.25)}
+.pwa-btn.hi{background:var(--gold);color:var(--ink);border-color:transparent}
+
+/* ===== 6인 포커/홀덤 좌석 배치 ===== */
+.seat.tl{left:22%;top:2%}.seat.tr{left:78%;top:2%}.seat.bl{left:14%;top:26%}.seat.br{left:86%;top:26%}
+.seat.compact{width:84px}
+.seat.compact .av{width:34px;height:34px;font-size:17px}
+.seat.compact .nm{font-size:12px;max-width:80px}
+.seat.compact .chp{font-size:11px}
+
+/* ===== 경제 / 빚(적색) / 파산 딱지 / 프로필 & 옷장 ===== */
+.me-wallet{display:flex;align-items:center;gap:6px;background:rgba(255,255,255,.16);color:#fff;border-radius:12px;padding:4px 10px;font:14px "Jua";flex:none;text-align:left;border:2px solid rgba(255,255,255,.2)}
+.me-wallet b{color:var(--gold)}
+.me-wallet .debt-mini,.debt-mini{color:#ff6b6b!important;font:11px "Jua";font-weight:400;display:inline-block}
+.br-badge,.br-mini{font-style:normal;background:#e03131;color:#fff;border-radius:6px;padding:0 4px;font:10px/1.3 "Jua";margin-left:3px;vertical-align:middle}
+.top-prof{background:rgba(255,255,255,.16);color:#fff;border-radius:10px;padding:4px 8px;font:13px "Jua";white-space:nowrap;flex:none;border:1px solid rgba(255,255,255,.22)}
+.top-prof .debt-mini{color:#ffc9c9!important;font-size:11px;margin-left:3px}
+.meinfo{background:none;border:0;cursor:pointer;padding:0}
+.namebtn{display:inline-flex;align-items:center;gap:4px;color:inherit;font:inherit;text-decoration:underline;text-decoration-style:dotted;text-underline-offset:3px}
+.cpu-row{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px;padding-top:8px;border-top:1px dashed #d5dbf0;font:15px "Jua"}
+.cpu-ctrl{display:flex;align-items:center;gap:6px}
+.cpu-ctrl button{width:34px;height:34px;border-radius:10px;background:#e4e8f8;font:20px "Jua"}
+.cpu-ctrl output{min-width:52px;text-align:center}
+.stake-row{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px;font:15px "Jua"}
+.stake-ctrl{display:flex;align-items:center;gap:6px}
+.stake-ctrl button{width:34px;height:34px;border-radius:10px;background:#e4e8f8;font:20px "Jua"}
+.stake-ctrl output{min-width:86px;text-align:center;color:var(--p0)}
+
+/* ===== 캐릭터 아바타 (파산 노화 + 옷/가방/악세사리/차/집 + 승패 모션) ===== */
+.av-card{display:flex;flex-direction:column;align-items:center;gap:2px;position:relative;flex:none}
+.av-stage{position:relative;width:82px;height:82px;display:flex;align-items:center;justify-content:center}
+.av-stage img{width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 5px 10px rgba(0,0,0,.22));position:relative;z-index:2}
+.av-card.age1 .av-stage img{filter:saturate(.65) sepia(.22) contrast(.95) drop-shadow(0 5px 10px rgba(0,0,0,.22))}
+.av-card.age2 .av-stage img{filter:saturate(.4) sepia(.45) brightness(.88) contrast(.9) drop-shadow(0 5px 10px rgba(0,0,0,.22))}
+.av-card.age3 .av-stage img{filter:grayscale(.75) sepia(.5) brightness(.8) contrast(.88) drop-shadow(0 5px 10px rgba(0,0,0,.22))}
+.rag-fx{position:absolute;left:2px;top:6px;font-size:18px;z-index:4;transform:rotate(-15deg)}
+.old-fx{position:absolute;right:0;top:-2px;font-size:18px;z-index:4}
+.av-items{position:absolute;inset:-4px;pointer-events:none;z-index:3}
+.it-b{position:absolute;font-size:19px;line-height:1;filter:drop-shadow(0 2px 3px rgba(0,0,0,.35))}
+.it-b.acc{top:-4px;left:50%;transform:translateX(-50%)}
+.it-b.bag{right:-4px;bottom:14px}
+.it-b.out{left:-4px;bottom:14px}
+.it-b.car{right:-6px;bottom:-4px;font-size:21px}
+.it-b.house{left:-6px;top:2px;font-size:18px}
+.av-nm{font:13px "Jua";color:var(--ink);white-space:nowrap}
+.av-sub{font:11px "Jua";color:var(--muted)}
+.mood-fx{position:absolute;top:-18px;left:50%;transform:translateX(-50%);white-space:nowrap;font:14px "Jua";z-index:5;background:rgba(24,32,63,.86);color:#fff;padding:1px 8px;border-radius:10px}
+.mood-fx.mock{background:#ff922b;animation:mockBounce .55s ease-in-out infinite alternate}
+.mood-fx.clap{background:#4dabf7;animation:clapBounce .5s ease-in-out infinite alternate}
+@keyframes mockBounce{0%{transform:translateX(-50%) translateY(0) rotate(-4deg)}100%{transform:translateX(-50%) translateY(-6px) rotate(4deg)}}
+@keyframes clapBounce{0%{transform:translateX(-50%) scale(.95)}100%{transform:translateX(-50%) scale(1.1)}}
+.av-card.dance .av-stage img{animation:emoDance .68s ease-in-out infinite;transform-origin:50% 90%}
+.av-card.kneel .av-stage img{animation:emoKneel 1.5s cubic-bezier(.3,1.2,.4,1) both,emoSob 1.8s 1.5s ease-in-out infinite;transform-origin:50% 100%}
+.av-card.clapCry .av-stage img{animation:clapCryMotion .75s ease-in-out infinite}
+@keyframes clapCryMotion{0%,100%{transform:translateY(0) scale(1)}50%{transform:translateY(-6px) scale(1.06,.94)}}
+.av-card.mockHappy .av-stage img{animation:mockHappyMotion .52s ease-in-out infinite}
+@keyframes mockHappyMotion{0%,100%{transform:rotate(-8deg) translateY(0)}50%{transform:rotate(8deg) translateY(-10px) scale(1.08)}}
+.res-cast{display:flex;justify-content:center;align-items:flex-end;gap:14px;flex-wrap:wrap;margin:10px 0 6px;padding:10px 6px 6px;background:rgba(228,232,248,.55);border-radius:16px}
+.res-cast .av-card.me-cast .av-stage{width:94px;height:94px}
+.res-cast .av-card.op-cast .av-stage{width:70px;height:70px}
+.res-cast .av-card.op-cast .it-b{font-size:15px}
+
+/* ===== 지갑 / 대출 / 상환 / 옷장 모달 ===== */
+.prof-modal .res{max-width:460px}
+.prof-tabs{display:flex;gap:6px;margin:10px 0}
+.prof-tabs button{flex:1;height:40px;border-radius:12px;background:#e4e8f8;font:16px "Jua"}
+.prof-tabs button.on{background:var(--ink);color:#fff}
+.wallet-box{background:#fff;border-radius:14px;padding:12px;margin-bottom:10px;border:2px solid #e1e5f5}
+.wallet-row{display:flex;justify-content:space-between;align-items:center;font:16px "Jua";padding:3px 0}
+.wallet-row.debt{color:#e03131}
+.loan-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:8px}
+.loan-grid button{height:40px;border-radius:10px;background:#e4e8f8;font:14px "Jua"}
+.loan-grid button.bank{background:#fff4e6;color:#d9480f;border:2px solid #ffd8a8}
+.loan-grid button.peer{background:#e7f5ff;color:#1864ab;border:2px solid #a5d8ff}
+.loan-grid button.repay{background:#d3f9d8;color:#2b8a3e;border:2px solid #8ce99a}
+.loan-msg{font:13px "Jua";color:var(--p0);margin:6px 0 0;text-align:center}
+.ward-cat{margin-bottom:8px}
+.ward-cat h4{margin:0 0 4px;font:14px "Jua";color:var(--muted)}
+.ward-list{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px}
+.ward-it{flex:none;min-width:74px;background:#fff;border:2px solid #e1e5f5;border-radius:12px;padding:6px 6px;display:flex;flex-direction:column;align-items:center;gap:2px;font:12px "Jua"}
+.ward-it.on{border-color:var(--gold);background:#fff9db}
+.ward-it.lock{opacity:.45;cursor:not-allowed}
+.ward-it b{font-size:22px;line-height:1}
+.ward-it small{font-size:10px;color:var(--muted)}
+.peer-select{width:100%;font:15px "Gowun Dodum";padding:6px 8px;border-radius:10px;border:2px solid #d5dbf0;margin-top:6px}
 </style>
 </head>
 <body>
@@ -658,6 +756,8 @@ button:active:not(:disabled){transform:scale(.96)}
 <script src="minigames.js"></script>
 <script src="cards.js"></script>
 <script src="audio.js"></script>
+<script src="economy.js"></script>
 <script src="game.js"></script>
+<script>if('serviceWorker' in navigator && /^https?:$/.test(location.protocol)){navigator.serviceWorker.register('./sw.js').catch(()=>{});}</script>
 </body>
 </html>

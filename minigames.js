@@ -11,9 +11,14 @@
     name: '오목', max: 2, min: 2, icon: '⚫', desc: '다섯 알을 먼저 이으면 승리',
     replay(spec, moves) {
       const b = Array(ON * ON).fill(-1);
-      const st = { b, turn: 0, over: false, winners: [], line: [], last: -1, n: 0 };
+      const st = { b, turn: 0, over: false, winners: [], line: [], last: -1, n: 0, resigned: -1 };
       for (const m of moves) {
-        if (st.over || !(m >= 0 && m < ON * ON) || b[m] >= 0) break;
+        if (st.over) break;
+        if (m === 900 || m === 901) {
+          const rs = m - 900;
+          st.over = true; st.resigned = rs; st.winners = [spec.pl[1 - rs]]; st.turn = -1; break;
+        }
+        if (!(m >= 0 && m < ON * ON) || b[m] >= 0) break;
         b[m] = st.turn; st.last = m; st.n++;
         const line = omokLine(b, m);
         if (line) { st.over = true; st.winners = [spec.pl[st.turn]]; st.line = line; st.turn = -1; break; }
@@ -22,7 +27,7 @@
       }
       return st;
     },
-    legal: (st, m) => !st.over && m >= 0 && m < ON * ON && st.b[m] < 0,
+    legal: (st, m) => !st.over && (m === 900 || m === 901 || (m >= 0 && m < ON * ON && st.b[m] < 0)),
     cpu(st) {
       const b = st.b, me = st.turn, op = 1 - me;
       if (st.n === 0) return 7 * ON + 7;
@@ -107,8 +112,13 @@
     replay(spec, moves) {
       const b = Array(RN * RN).fill(-1);
       b[27] = b[36] = 1; b[28] = b[35] = 0;
-      const st = { b, turn: 0, over: false, winners: [], last: -1, passed: false, count: [2, 2] };
+      const st = { b, turn: 0, over: false, winners: [], last: -1, passed: false, count: [2, 2], resigned: -1 };
       for (const m of moves) {
+        if (st.over) break;
+        if (m === 900 || m === 901) {
+          const rs = m - 900;
+          st.over = true; st.resigned = rs; st.winners = [spec.pl[1 - rs]]; st.turn = -1; break;
+        }
         const f = flips(b, m, st.turn);
         if (!f.length) break;
         b[m] = st.turn; f.forEach(i => { b[i] = st.turn; }); st.last = m;
@@ -118,11 +128,11 @@
         else { st.over = true; break; }
       }
       st.count = [b.filter(v => v === 0).length, b.filter(v => v === 1).length];
-      if (st.over) { st.turn = -1; st.winners = st.count[0] === st.count[1] ? [] : [spec.pl[st.count[0] > st.count[1] ? 0 : 1]]; }
+      if (st.over && st.resigned < 0) { st.turn = -1; st.winners = st.count[0] === st.count[1] ? [] : [spec.pl[st.count[0] > st.count[1] ? 0 : 1]]; }
       st.can = st.over ? [] : movesFor(b, st.turn);
       return st;
     },
-    legal: (st, m) => !st.over && st.can.includes(m),
+    legal: (st, m) => !st.over && (m === 900 || m === 901 || st.can.includes(m)),
     cpu(st) {
       let best = st.can[0], bs = -1e9;
       for (const m of st.can) { const s = WEIGHT[m] + flips(st.b, m, st.turn).length * 2 + Math.random(); if (s > bs) { bs = s; best = m; } }

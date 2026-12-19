@@ -9,7 +9,7 @@
   // 카드 번호 0~51: 숫자 = id>>2 (0=2 … 12=A), 무늬 = id&3
   const RANKS = ['2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K', 'A'], SUITS = ['♠', '♦', '♥', '♣'];
   const HAND_NAMES = ['하이카드', '원페어', '투페어', '트리플', '스트레이트', '플러시', '풀하우스', '포카드', '스트레이트 플러시'];
-  const START = 10000, HIDDEN7 = [0, 1, 6];
+  const START = 1000000, HIDDEN7 = [0, 1, 6];
   function eval5(cs) {
     const r = cs.map(c => c >> 2).sort((a, b) => b - a), flush = cs.every(c => (c & 3) === (cs[0] & 3));
     const cnt = {}; r.forEach(x => { cnt[x] = (cnt[x] || 0) + 1; });
@@ -53,7 +53,10 @@
 
   // 베팅 move 번호: 0=체크(또는 call>0 시 콜 호환), 1=하프, 2=다이, 3=풀(판돈 전체), 4=콜
   function makePoker(cfg) {
-    const capOf = st => Math.min(...st.chips0.filter((_, i) => !st.folded[i]));
+    const capOf = st => {
+      const m = Math.min(...st.chips0.filter((_, i) => !st.folded[i]));
+      return Math.max(st.stake * 10, m);
+    };
     const alive = st => st.folded.map((f, i) => f ? -1 : i).filter(i => i >= 0);
     const nextAlive = (st, from) => { for (let k = 0; k < st.n; k++) { const j = (from + k) % st.n; if (!st.folded[j]) return j; } return -1; };
     function startRound(st) {
@@ -101,12 +104,13 @@
       st.turn = nextAlive(st, i + 1);
     }
     const G = {
-      name: cfg.name, max: 4, min: 2, icon: cfg.icon, desc: cfg.desc, bank: START, minBank: cfg.minBank, table: true,
+      name: cfg.name, max: 6, min: 2, icon: cfg.icon, desc: cfg.desc, bank: START, minBank: cfg.minBank, table: true,
       replay(spec, moves) {
         const pl = spec.pl, n = pl.length, bank = (spec.opt && spec.opt.bank) || {};
+        const stake = Math.max(100, Math.min(1000, Math.round((spec.opt && spec.opt.stake) || 100)));
         const chips0 = pl.map(s => Math.max(0, Math.round(bank[s] !== undefined && isFinite(+bank[s]) ? +bank[s] : START)));
         const deck = shuffle(Array.from({ length: 52 }, (_, i) => i), rng((spec.seed | 0) + cfg.salt));
-        const st = { n, chips0, put: pl.map(() => 0), folded: pl.map(() => false), acts: pl.map(() => ''), round: 0, turn: 0, maxPut: 0, raises: 0, acted: new Set(),
+        const st = { n, stake, chips0, put: pl.map(() => 0), folded: pl.map(() => false), acts: pl.map(() => ''), round: 0, turn: 0, maxPut: 0, raises: 0, acted: new Set(),
           over: false, win: [], winners: [], delta: pl.map(() => 0), showdown: false, steps: 0, lastAction: null, deckLeft: 52 };
         cfg.deal(st, deck);
         st.pot = st.put.reduce((a, b) => a + b, 0);
@@ -140,17 +144,29 @@
       table(st, spec, me, ctx) {
         const pl = spec.pl, n = pl.length, bottom = me >= 0 ? me : 0;
         const others = []; for (let k = 1; k < n; k++) others.push((bottom + k) % n);
-        const pos = others.length === 1 ? ['top'] : others.length === 2 ? ['left', 'right'] : ['left', 'top', 'right'];
+        const pos = others.length === 1 ? ['top']
+          : others.length === 2 ? ['left', 'right']
+          : others.length === 3 ? ['left', 'top', 'right']
+          : others.length === 4 ? ['bl', 'tl', 'tr', 'br']
+          : ['bl', 'tl', 'top', 'tr', 'br'];
         const chips = i => st.chips0[i] - st.put[i] + (st.over ? st.delta[i] + st.put[i] : 0);
+        const debtTag = s => {
+          const d = ctx.debtOf ? ctx.debtOf(s) : 0;
+          return d > 0 ? `<small class="debt-mini">빚 ${short(d)}</small>` : '';
+        };
+        const brTag = s => {
+          const br = ctx.brOf ? ctx.brOf(s) : 0;
+          return br > 0 ? `<em class="br-mini">파산${br}</em>` : '';
+        };
         const seat = (i, p) => {
           const show = st.over && st.showdown && !st.folded[i];
           const cards = cfg.seatCards(st, i, show).map(c => pcard(c, 'sm')).join('');
           const won = st.over && st.win.includes(i);
-          return `<div class="seat ${p}${st.turn === i ? ' turn' : ''}${st.folded[i] ? ' fold' : ''}${won ? ' won' : ''}" data-seat="${i}" style="--pc:${ctx.colorOf(pl[i])}">
+          return `<div class="seat ${p}${others.length >= 4 ? ' compact' : ''}${st.turn === i ? ' turn' : ''}${st.folded[i] ? ' fold' : ''}${won ? ' won' : ''}" data-seat="${i}" style="--pc:${ctx.colorOf(pl[i])}">
             ${st.acts[i] ? `<span class="bub${st.acts[i] === '다이' ? ' no' : ''}">${st.acts[i]}</span>` : ''}
             <div class="avrow"><div class="av">${ctx.nameOf(pl[i]).slice(0, 1)}</div>${i === 0 ? '<i class="dl">D</i>' : ''}</div>
             <div class="sc">${cards}</div>
-            <b class="nm">${ctx.nameOf(pl[i])}</b><span class="chp">${short(chips(i))}</span>
+            <b class="nm">${ctx.nameOf(pl[i])}${brTag(pl[i])}</b><span class="chp">${short(chips(i))}</span>${debtTag(pl[i])}
             ${show ? `<em class="hnm">${handName(cfg.final(st, i))}</em>` : ''}
           </div>`;
         };
@@ -174,7 +190,7 @@
           <div class="pcenter"><span class="potl">POT</span>${deckHTML}
             <div class="board">${cfg.board(st, ctx.newBoardFrom)}</div><small>${cfg.info(st)}</small></div>
           <div class="mezone${st.turn === bottom ? ' turn' : ''}${st.folded[bottom] ? ' fold' : ''}" data-seat="${bottom}" style="--pc:${ctx.colorOf(pl[bottom])}">
-            <div class="meinfo">${st.acts[bottom] ? `<span class="bub${st.acts[bottom] === '다이' ? ' no' : ''}">${st.acts[bottom]}</span>` : ''}<div class="av big">${ctx.nameOf(pl[bottom]).slice(0, 1)}</div>${bottom === 0 ? '<i class="dl">D</i>' : ''}<b class="nm">${ctx.nameOf(pl[bottom])}</b><span class="chp">${short(chips(bottom))}</span></div>
+            <button class="meinfo" id="openProfile" type="button" title="지갑/대출/옷장">${st.acts[bottom] ? `<span class="bub${st.acts[bottom] === '다이' ? ' no' : ''}">${st.acts[bottom]}</span>` : ''}<div class="av big">${ctx.nameOf(pl[bottom]).slice(0, 1)}</div>${bottom === 0 ? '<i class="dl">D</i>' : ''}<b class="nm">${ctx.nameOf(pl[bottom])}${brTag(pl[bottom])}</b><span class="chp">${short(chips(bottom))}</span>${debtTag(pl[bottom])}</button>
             <div class="mec"><div class="mecards">${meCards.map(([c, hid], idx) => `<span class="slotc${hid ? ' hid' : ''}">${pcard(c, 'big' + (ctx.newHandFrom != null && idx >= ctx.newHandFrom ? ' deal-in' : ''))}</span>`).join('')}</div><p class="hn">${meName}</p></div>
           </div>
           ${acts}
@@ -198,7 +214,7 @@
   // 세븐 포커: 앤티 100, 3장(2장 숨김) 받고 4·5·6구는 펼쳐서, 7구는 숨겨서.
   const poker = makePoker({
     name: '세븐 포커', icon: '♠', desc: '7장 중 좋은 5장으로 겨뤄요', salt: 101, rounds: 5, minBank: 100,
-    deal(st, deck) { st.hands = st.chips0.map((_, i) => deck.slice(i * 7, i * 7 + 7)); st.put = st.chips0.map(c => Math.min(100, c)); },
+    deal(st, deck) { st.hands = st.chips0.map((_, i) => deck.slice(i * 7, i * 7 + 7)); st.put = st.chips0.map(() => st.stake); },
     first: () => 0,
     deckLeft: st => Math.max(0, 52 - st.n * Math.min(7, 3 + st.round)),
     final(st, i) { return best(st.hands[i].slice(0, st.over ? 7 : Math.min(7, 3 + st.round))); },
@@ -206,7 +222,7 @@
     seatCards(st, i, show) { const v = Math.min(7, 3 + st.round); return st.hands[i].slice(0, v).map((c, k) => show || !HIDDEN7.includes(k) ? c : -1); },
     myCards(st, i, see) { const v = Math.min(7, 3 + st.round); return st.hands[i].slice(0, v).map((c, k) => [see ? c : (HIDDEN7.includes(k) ? -1 : c), HIDDEN7.includes(k)]); },
     board: () => '',
-    info: st => `${Math.min(7, 3 + st.round)}구 · 앤티 100`
+    info: st => `${Math.min(7, 3 + st.round)}구 · 앤티 ${short(st.stake)}원`
   });
 
   // 텍사스 홀덤: 블라인드 100/200, 개인 카드 2장 + 공용 카드 5장 (플랍 3 · 턴 1 · 리버 1)
@@ -218,7 +234,7 @@
       st.hands = st.chips0.map((_, i) => deck.slice(i * 2, i * 2 + 2));
       st.boardCards = deck.slice(n * 2, n * 2 + 5);
       st.sb = n === 2 ? 0 : 1; st.bb = n === 2 ? 1 : 2;
-      st.put[st.sb] = Math.min(100, st.chips0[st.sb]); st.put[st.bb] = Math.min(200, st.chips0[st.bb]);
+      st.put[st.sb] = st.stake; st.put[st.bb] = st.stake * 2;
       st.acts[st.sb] = 'SB'; st.acts[st.bb] = 'BB';
     },
     first: st => st.round === 0 ? (st.n === 2 ? 0 : 3 % st.n) : 1,
@@ -235,7 +251,7 @@
       const k = st.over && st.showdown ? 5 : BOARD_SHOWN[Math.min(3, st.round)];
       return st.boardCards.map((c, j) => j < k ? pcard(c, 'md' + (newFrom != null && j >= newFrom ? ' deal-in' : '')) : '<span class="pc slot md"></span>').join('');
     },
-    info: st => `${['프리플랍', '플랍', '턴', '리버'][Math.min(3, st.round)]} · 블라인드 100 / 200`
+    info: st => `${['프리플랍', '플랍', '턴', '리버'][Math.min(3, st.round)]} · 블라인드 ${short(st.stake)} / ${short(st.stake * 2)}`
   });
 
   // =============== 고스톱 (2인 맞고 / 3인 고스톱 / 4인 광팔이 정식 룰) ===============
@@ -285,11 +301,11 @@
   }
 
   const gostop = {
-    name: '고스톱', max: 4, min: 2, icon: '🎴', desc: '2인 맞고 · 3인 고스톱 · 4인 광팔이', bank: 0,
+    name: '고스톱', max: 4, min: 2, icon: '🎴', desc: '2인 맞고 · 3인 고스톱 · 4인 광팔이', bank: START,
     replay(spec, moves) {
       const pl = spec.pl, n = pl.length, gw = n === 4 ? 3 : -1, act = pl.map((_, i) => i).filter(i => i !== gw);
       const isMatgo = act.length === 2;
-      const point = 100, goal = isMatgo ? 7 : 3;
+      const point = Math.max(100, Math.min(1000, Math.round((spec.opt && spec.opt.stake) || 100))), goal = isMatgo ? 7 : 3;
       const deck = shuffle(Array.from({ length: 50 }, (_, i) => i), rng((spec.seed | 0) + 202));
       const per = isMatgo ? 10 : 7, fl = isMatgo ? 8 : 6;
       const hands = pl.map(() => []);
@@ -311,7 +327,7 @@
         isMatgo, piBakMax: isMatgo ? 7 : 5,
         over: false, winners: [], delta: pl.map(() => 0), log: '', lastEv: null,
         point, goal, gwHand, gwSold, gwPay: 0, n: 0, res: null,
-        bank0: pl.map(s => { const b = spec.opt && spec.opt.bank; return b && isFinite(+b[s]) ? Math.round(+b[s]) : 0; })
+        bank0: pl.map(s => { const b = spec.opt && spec.opt.bank; return b && isFinite(+b[s]) ? Math.round(+b[s]) : START; })
       };
       // 바닥에 깔린 조커는 선이 가져가고 한 장 더 깐다
       for (let k = 0; k < st.floor.length; k++) while (isJ(st.floor[k]) && st.pi < st.pile.length) { st.cap[act[0]].push(st.floor[k]); st.floor[k] = st.pile[st.pi++]; }
@@ -536,7 +552,7 @@
     const panel = (i, isMe) => {
       const s = gsScore(st.cap[i]);
       return `<div class="gpanel${st.turn === i ? ' turn' : ''}${isMe ? ' me' : ''}" style="--pc:${ctx.colorOf(pl[i])}">
-        <div class="gph">${i === st.act[0] ? '<em class="sun">선</em>' : ''}<b class="nm">${ctx.nameOf(pl[i])}${isMe ? '(나)' : ''}</b><b class="pt">${s.total}점</b>${st.go[i] ? `<em class="go">${st.go[i]}고</em>` : ''}${st.shake[i] ? '<em class="go" style="background:#ff922b;color:#fff">흔듬</em>' : ''}${isMe ? '' : `<span class="backs">${'<i></i>'.repeat(Math.min(st.hands[i].length, 10))}</span>`}</div>
+        <div class="gph">${i === st.act[0] ? '<em class="sun">선</em>' : ''}<b class="nm">${isMe ? `<button class="namebtn" id="openProfile" type="button">${ctx.nameOf(pl[i])}(나)</button>` : ctx.nameOf(pl[i])}</b><b class="pt">${s.total}점</b>${st.go[i] ? `<em class="go">${st.go[i]}고</em>` : ''}${st.shake[i] ? '<em class="go" style="background:#ff922b;color:#fff">흔듬</em>' : ''}${isMe ? '' : `<span class="backs">${'<i></i>'.repeat(Math.min(st.hands[i].length, 10))}</span>`}</div>
         <div class="gcap">${capHTML(st.cap[i], 'xs')}</div>
       </div>`;
     };
@@ -569,7 +585,7 @@
         <p class="glog">${esc(ctx.msg || '')}</p>${goUI}</div>
       ${shakeBar}
       ${mine ? `<div class="gbottom">${panel(me, true)}<div class="ghand2 n${hand.length > 8 ? 5 : 4}">${hand.map(c => `<button class="hcb${fm.has(month(c)) || isJ(c) ? ' match' : ''}" data-mv="${c}">${hwArt(c)}</button>`).join('')}</div></div>` : gwPanel}
-      <div class="gmoney">${st.act.map(i => `<span style="--pc:${ctx.colorOf(pl[i])}">${ctx.nameOf(pl[i])} ${money(i)}원</span>`).join('')}${st.gw >= 0 ? `<span style="--pc:${ctx.colorOf(pl[st.gw])}">${ctx.nameOf(pl[st.gw])}(광팔이) ${money(st.gw)}원</span>` : ''}</div>
+      <div class="gmoney">${st.act.map(i => { const d = ctx.debtOf ? ctx.debtOf(pl[i]) : 0; return `<span style="--pc:${ctx.colorOf(pl[i])}">${ctx.nameOf(pl[i])} ${money(i)}원${d > 0 ? `<small class="debt-mini"> 빚${short(d)}</small>` : ''}</span>`; }).join('')}${st.gw >= 0 ? `<span style="--pc:${ctx.colorOf(pl[st.gw])}">${ctx.nameOf(pl[st.gw])}(광팔이) ${money(st.gw)}원</span>` : ''}</div>
     </div>`;
   }
   gostop.table = gsTable;
