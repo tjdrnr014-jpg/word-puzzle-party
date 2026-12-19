@@ -64,7 +64,8 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-o
 .ph .prog{font-size:13px;color:var(--muted);white-space:nowrap}
 .hint{height:34px;padding:0 12px;border-radius:10px;background:#e4e8f8;font:15px "Jua";white-space:nowrap}
 .hint:disabled{opacity:.4}
-.gridwrap{flex:1;display:grid;place-items:center;min-height:0;padding:4px}
+.gridwrap{flex:1;display:flex;min-height:0;padding:4px;overflow:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-x pan-y}
+.gridwrap>.grid{margin:auto;flex:none}
 .grid{display:grid;gap:calc(var(--cell)*.07)}
 .cell{width:var(--cell);height:var(--cell);border-radius:calc(var(--cell)*.16);display:grid;place-items:center;font-size:calc(var(--cell)*.6);line-height:1}
 .cell.slot{background:var(--slot);box-shadow:inset 0 2px 0 rgba(0,0,0,.08)}
@@ -509,6 +510,28 @@ i.st1{background:radial-gradient(circle at 35% 30%,#fff,#d4d4d4);box-shadow:0 0 
 @keyframes pop{50%{transform:scale(1.15)}}
 @keyframes shake{20%,60%{transform:translateX(-6px)}40%,80%{transform:translateX(6px)}}
 @media (prefers-reduced-motion:reduce){.pop,.shake{animation:none}}
+
+/* 칸 확대 버튼 */
+.zb{width:34px;height:34px;border-radius:10px;background:#e4e8f8;font:20px/1 "Jua";flex:none}
+.zb:active{background:#d0d7f0}
+/* 선택한 낱말 표시 */
+.cell{position:relative}
+.cell.hl:not(.sel):not(.won){background:color-mix(in srgb,var(--sc,var(--accent)) 24%,#fff)}
+.cell.slot.hl:not(.sel){box-shadow:inset 0 0 0 calc(var(--cell)*.035) color-mix(in srgb,var(--sc,var(--accent)) 55%,transparent)}
+.cell.sel{background:#fff;box-shadow:0 0 0 calc(var(--cell)*.09) var(--sc,var(--accent)) inset}
+/* 맞힌 낱말: 맞힌 사람 색으로 */
+.cell.won{background:var(--w1);color:#fff!important;box-shadow:0 calc(var(--cell)*.06) 0 rgba(0,0,0,.28);text-shadow:0 1px 2px rgba(0,0,0,.35)}
+.cell.won.hl:not(.sel){background:var(--w1);filter:brightness(1.08)}
+/* 가로·세로를 서로 다른 사람이 맞힌 교차 칸: 대각선으로 반반 (왼쪽 위=가로, 오른쪽 아래=세로) */
+.cell.won.split{background:linear-gradient(135deg,var(--w1) 0 49%,#fff 49% 51%,var(--w2) 51% 100%)}
+.cell.split::before,.cell.split::after{position:absolute;font:700 calc(var(--cell)*.26)/1 "Jua",sans-serif;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.5);pointer-events:none}
+.cell.split::before{content:"→";left:calc(var(--cell)*.1);top:calc(var(--cell)*.06)}
+.cell.split::after{content:"↓";right:calc(var(--cell)*.1);bottom:calc(var(--cell)*.06)}
+/* 투명하지만 큰 도움말 */
+.dirhelp{position:absolute;inset:44px 0 0;display:grid;place-content:center;justify-items:center;gap:4px;text-align:center;pointer-events:none;z-index:2;color:var(--pc);animation:dirfade 1.7s ease-out forwards}
+.dirhelp b{font:clamp(56px,20vw,96px)/1 "Jua";opacity:.38;-webkit-text-stroke:3px #fff;paint-order:stroke fill}
+.dirhelp small{font:clamp(20px,6vw,30px)/1.2 "Jua";opacity:.5;color:var(--ink);background:rgba(255,255,255,.55);border-radius:12px;padding:2px 12px}
+@keyframes dirfade{0%{opacity:0;transform:scale(.9)}12%{opacity:1;transform:scale(1)}65%{opacity:1}100%{opacity:0}}
 </style>
 </head>
 <body>

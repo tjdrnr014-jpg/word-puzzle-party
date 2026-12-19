@@ -20,14 +20,14 @@ const key = (r, c) => r + ',' + c;
 function freshState() {
   return {
     screen: 'home', count: 2, mode: 'coop', level: 6, lines: 3, kind: 'word', rooms: null, roomsErr: '', joinCode: '', rname: '',
-    names: store.get('names2', DEFAULT_NAMES.slice()), flip: false, auto: true,
+    names: store.get('names2', DEFAULT_NAMES.slice()), flip: false, auto: true, zoom: store.get('zoom', 1.6),
     nick: store.get('nick', ''), char: (c => Number.isInteger(c) && c >= 0 && c < 4 ? c : null)(store.get('char', null)), needChar: false, code: '', err: '', game: null, clears: store.get('clears', {})
   };
 }
 
 function newBoard(owner) {
   // cells: 칸 → { ti: 글자 블록 번호(-1은 비움), p: 넣은 사람(0~3, 'h'는 힌트), t: 시각 }
-  return { owner, cells: {}, sel: null, mistakes: 0, hints: HINTS, doneAt: 0, right: [] };
+  return { owner, cells: {}, sel: null, dir: 'h', help: '', helpSub: '', helpAt: 0, mistakes: 0, hints: HINTS, doneAt: 0, right: [] };
 }
 
 function startGame(spec) {
@@ -42,7 +42,7 @@ function startGame(spec) {
     boards: mode === 'coop' || online ? [newBoard(online ? O.slot : -1)] : Array.from({ length: n }, (_, i) => newBoard(i)),
     score: Array(n).fill(0), miss: Array(n).fill(0), finishOrder: []
   };
-  S.game.boards.forEach(b => { b.sel = nextEmpty(b, null); });
+  S.game.boards.forEach(b => { b.sel = null; b.dir = 'h'; });
   S.screen = 'play';
   if (online) { mergePeers(); pushPresence(); }
   render();
@@ -75,6 +75,38 @@ function nextEmpty(b, from) {
   const f = order.find(c => isOpen(b, c));
   return f ? key(f.r, f.c) : null;
 }
+// 선택한 칸이 속한 낱말 (가로 d=0, 세로 d=1). 가로·세로가 만나는 칸은 b.dir 로 고른다
+const wordDir = (c, d) => c.words.find(wi => P.words[wi].d === d);
+function selWord(b) {
+  if (!b.sel) return null;
+  const c = cellAt(b.sel); if (!c) return null;
+  const hw = wordDir(c, 0), vw = wordDir(c, 1);
+  if (hw != null && vw != null) return b.dir === 'v' ? vw : hw;
+  return hw != null ? hw : vw != null ? vw : null;
+}
+// 낱말을 맞힌 사람: 마지막으로 글자를 넣은 사람 (힌트로만 채웠으면 'h')
+function solverOf(b, wi) {
+  let best = null;
+  wordCells(wi).forEach(c => { const e = entry(b, key(c.r, c.c)); if (e && e.p !== 'h' && (!best || e.t >= best.t)) best = e; });
+  return best ? best.p : 'h';
+}
+const pcolor = p => p === 'h' ? 'var(--hint)' : COLORS[p] || 'var(--ink)';
+function showHelp(bi, text, sub) {
+  const b = S.game.boards[bi];
+  b.help = text; b.helpSub = sub || ''; const at = b.helpAt = Date.now();
+  setTimeout(() => {
+    if (b.helpAt !== at) return;
+    b.help = ''; b.helpSub = '';
+    document.querySelector(`[data-panel="${bi}"] .dirhelp`)?.remove();
+  }, 1700);
+}
+function ensureVisible(bi, k) {
+  const p = document.querySelector(`[data-panel="${bi}"]`), gw = p && p.querySelector('.gridwrap'), el = p && p.querySelector(`[data-k="${k}"]`);
+  if (!gw || !el) return;
+  const g = gw.getBoundingClientRect(), r = el.getBoundingClientRect(), m = r.width * 0.6;
+  if (r.left < g.left + m) gw.scrollLeft -= g.left + m - r.left; else if (r.right > g.right - m) gw.scrollLeft += r.right - (g.right - m);
+  if (r.top < g.top + m) gw.scrollTop -= g.top + m - r.top; else if (r.bottom > g.bottom - m) gw.scrollTop += r.bottom - (g.bottom - m);
+}
 const boardDone = b => P.words.every((_, wi) => wordRight(b, wi));
 const openCount = b => P.cells.filter(c => isOpen(b, c)).length;
 const leftCount = b => P.cells.filter(c => !c.given && letter(b, c) !== c.ch).length;
@@ -94,8 +126,7 @@ function place(bi, ti) {
   const g = S.game, b = g.boards[bi];
   if (b.doneAt || g.end || usedTiles(b).has(ti)) return;
   if (g.online && O.slot < 0) return;
-  if (!b.sel || !isOpen(b, cellAt(b.sel))) b.sel = nextEmpty(b, null);
-  if (!b.sel) return;
+  if (!b.sel || !isOpen(b, cellAt(b.sel))) { b.sel = null; showHelp(bi, '먼저 빈칸을 눌러요'); render(); return; }
   const k = b.sel, cell = cellAt(k), who = actor(bi), fx = { bi, pop: [], bad: [] };
   b.cells[k] = { ti, p: who, t: Date.now() };
   // 낱말이 다 채워지면 그때 맞았는지 틀렸는지 보여 준다
@@ -105,7 +136,7 @@ function place(bi, ti) {
     if (wordRight(b, wi)) fx.pop.push(...ks);
     else { fx.bad.push(...ks); b.mistakes++; if (who >= 0) g.miss[who]++; returnLater(bi, wi); }
   });
-  b.sel = nextEmpty(b, k);
+  b.sel = null; b.help = ''; b.helpAt = 0;
   if (!g.online && g.mode === 'coop' && S.auto) g.turn = (g.turn + 1) % S.count;
   checkFinish(bi);
   if (g.online) pushPresence();
@@ -125,13 +156,13 @@ function returnLater(bi, wi) {
       const k = key(c.r, c.c), e = entry(b, k);
       if (e && !isLocked(b, c)) { b.cells[k] = { ti: -1, p: e.p, t: Date.now() }; first = first || k; }
     });
-    if (first) b.sel = first;
     if (g.online) pushPresence();
     render();
   }, 700);
 }
 
-// 넣은 글자를 다시 누르면 빼서 블록 자리로 돌려 보낸다
+// 칸을 누르면 그 칸이 선택된다. 넣은 글자를 다시 누르면 빼서 블록 자리로 돌려 보낸다.
+// 가로·세로가 만나는 칸은 한 번 = 가로, 같은 칸을 또 누르면 세로, 또 누르면 다시 가로
 function tapCell(bi, k) {
   const g = S.game, b = g.boards[bi];
   if (b.doneAt || g.end) return;
@@ -142,8 +173,14 @@ function tapCell(bi, k) {
     b.cells[k] = { ti: -1, p: actor(bi), t: Date.now() };
     if (g.online) pushPresence();
   }
+  const hw = wordDir(c, 0), vw = wordDir(c, 1), cross = hw != null && vw != null;
+  if (b.sel === k && cross) b.dir = b.dir === 'v' ? 'h' : 'v';
+  else b.dir = hw != null ? 'h' : 'v';
   b.sel = k;
+  if (cross) showHelp(bi, b.dir === 'h' ? '가로 →' : '세로 ↓', b.dir === 'h' ? '한 번 더 누르면 세로' : '한 번 더 누르면 가로');
+  else { b.help = ''; b.helpAt = 0; }
   render();
+  ensureVisible(bi, k);
 }
 
 function hintsLeft(b) {
@@ -170,7 +207,7 @@ function hint(bi) {
   b.hints--; b.cells[k] = { ti, p: 'h', t: Date.now() + 1 };
   const fx = { bi, pop: [] };
   cell.words.forEach(wi => { if (wordFull(b, wi) && wordRight(b, wi)) fx.pop.push(...wordCells(wi).map(c => key(c.r, c.c))); });
-  b.sel = nextEmpty(b, k);
+  b.sel = null;
   checkFinish(bi);
   if (g.online) pushPresence();
   render(fx);
@@ -238,7 +275,7 @@ function mergePeers() {
     const e = b.cells[k]; if (e.ti < 0) return;
     if (seen[e.ti]) b.cells[k] = { ti: -1, p: e.p, t: e.t }; else seen[e.ti] = 1;
   });
-  if (!b.sel || !isOpen(b, cellAt(b.sel))) b.sel = nextEmpty(b, b.sel && cellAt(b.sel) ? b.sel : null);
+  if (b.sel && !isOpen(b, cellAt(b.sel))) b.sel = null;
   checkFinish(0);
 }
 
@@ -646,6 +683,7 @@ function renderGame() {
       <label class="turnopt"><input type="checkbox" id="auto2" ${S.auto ? 'checked' : ''}>차례대로</label></div>`;
   }
   const strip = false ? `<div class="strip">${raceRows().map(r => `<div class="st" style="--pc:${COLORS[r.slot]}"><span>${esc(r.name)}${r.me ? ' (나)' : ''}</span><div class="tr"><div style="width:${(1 - r.left / Math.max(1, blankTotal())) * 100}%"></div></div><b>${r.ms ? fmt(r.ms) : r.left}</b></div>`).join('')}</div>` : '';
+  const keepScroll = [...document.querySelectorAll('.gridwrap')].map(g => [g.scrollLeft, g.scrollTop]);
   app.innerHTML = `<div class="top"><button class="home" id="home" aria-label="${g.online ? '대기실로' : '처음 화면'}"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linejoin="round"><path d="M3 11 12 3l9 8v10h-6v-6H9v6H3z"/></svg></button>
     <h1>${label} · ${g.end ? (g.clearNo || 1) : ((S.clears && S.clears[g.level]) || 0) + 1}판째</h1><span class="time" id="time">${fmt((g.end || Date.now()) - g.start)}</span></div>
     ${strip}
@@ -654,6 +692,7 @@ function renderGame() {
     </div>
     ${bottom}`;
   layout();
+  document.querySelectorAll('.gridwrap').forEach((g, i) => { if (keepScroll[i]) { g.scrollLeft = keepScroll[i][0]; g.scrollTop = keepScroll[i][1]; } });
 }
 
 function panelHTML(b, bi, flip) {
@@ -663,11 +702,13 @@ function panelHTML(b, bi, flip) {
   let name;
   if (g.online) name = O.slot < 0 ? '구경 중' : esc(nameOf(O.slot)) + ' (나)';
   else name = coop ? (S.count > 1 ? esc(S.names[g.turn]) + ' 차례' : esc(S.names[0])) : esc(S.names[b.owner]);
-  const good = new Set(), bad = new Set();
+  const bad = new Set(), won = {};
   P.words.forEach((_, wi) => {
     if (!wordFull(b, wi)) return;
-    wordCells(wi).forEach(c => (wordRight(b, wi) ? good : bad).add(key(c.r, c.c)));
+    if (wordRight(b, wi)) won[wi] = pcolor(solverOf(b, wi));
+    else wordCells(wi).forEach(c => bad.add(key(c.r, c.c)));
   });
+  const sw = selWord(b), hlSet = new Set(sw != null ? wordCells(sw).map(c => key(c.r, c.c)) : []);
   const used = usedTiles(b);
   const map = {}; P.cells.forEach(c => { map[key(c.r, c.c)] = c; });
   let cells = '';
@@ -675,12 +716,15 @@ function panelHTML(b, bi, flip) {
     const k = key(r, c), x = map[k];
     if (!x) { cells += '<div></div>'; continue; }
     const e = entry(b, k);
-    const st = good.has(k) ? ' good' : bad.has(k) && !x.given ? ' bad' : '';
-    if (x.given) cells += `<div class="cell tl${st}" data-k="${k}">${esc(x.ch)}</div>`;
+    let st = bad.has(k) && !x.given ? ' bad' : '', wv = '';
+    const cH = won[wordDir(x, 0)], cV = won[wordDir(x, 1)];
+    if (cH || cV) { st += ' won'; wv = `--w1:${cH || cV};`; if (cH && cV && cH !== cV) { st += ' split'; wv = `--w1:${cH};--w2:${cV};`; } }
+    if (hlSet.has(k)) st += ' hl';
+    if (x.given) cells += `<div class="cell tl${st}" data-k="${k}" style="${wv}">${esc(x.ch)}</div>`;
     else if (e) {
       const pc = e.p === 'h' ? 'var(--hint)' : COLORS[e.p];
-      cells += `<button class="cell tl put${st}${e.p === 'h' ? ' hinted' : ''}${b.sel === k ? ' sel' : ''}" data-cell="${k}" data-b="${bi}" data-k="${k}" style="--lc:${pc}" aria-label="${esc(P.tray[e.ti])}">${esc(P.tray[e.ti])}</button>`;
-    } else cells += `<button class="cell slot${b.sel === k ? ' sel' : ''}" data-cell="${k}" data-b="${bi}" data-k="${k}" aria-label="빈칸"></button>`;
+      cells += `<button class="cell tl put${st}${e.p === 'h' ? ' hinted' : ''}${b.sel === k ? ' sel' : ''}" data-cell="${k}" data-b="${bi}" data-k="${k}" style="--lc:${pc};${wv}" aria-label="${esc(P.tray[e.ti])}">${esc(P.tray[e.ti])}</button>`;
+    } else cells += `<button class="cell slot${hlSet.has(k) ? ' hl' : ''}${b.sel === k ? ' sel' : ''}" data-cell="${k}" data-b="${bi}" data-k="${k}" aria-label="빈칸"></button>`;
   }
   let finish = '';
   if (!coop && b.doneAt) {
@@ -689,9 +733,10 @@ function panelHTML(b, bi, flip) {
   }
   const hl = hintsLeft(b);
   return `<section class="panel${flip ? ' flip' : ''}" data-panel="${bi}" style="--pc:${pc};--sc:${pc}">
-    <div class="ph">${g.online ? `<span class="who ppl">${players().map(p => `<span class="pp1${p.sameTab ? ' me' : ''}" style="--pc:${COLORS[p.presence.s]}"><i></i>${esc(nameOf(p.presence.s))}</span>`).join('')}${O.slot < 0 ? '<span class="pp1">구경 중</span>' : ''}</span>` : `<span class="who">${name}</span>`}<button class="hint" data-hint="${bi}" ${hl && !b.doneAt ? '' : 'disabled'}>힌트 ${hl}</button></div>
+    <div class="ph">${g.online ? `<span class="who ppl">${players().map(p => `<span class="pp1${p.sameTab ? ' me' : ''}" style="--pc:${COLORS[p.presence.s]}"><i></i>${esc(nameOf(p.presence.s))}</span>`).join('')}${O.slot < 0 ? '<span class="pp1">구경 중</span>' : ''}</span>` : `<span class="who">${name}</span>`}<button class="zb" data-zoom="-1" aria-label="칸 작게">－</button><button class="zb" data-zoom="1" aria-label="칸 크게">＋</button><button class="hint" data-hint="${bi}" ${hl && !b.doneAt ? '' : 'disabled'}>힌트 ${hl}</button></div>
     <div class="gridwrap"><div class="grid" style="grid-template-columns:repeat(${P.cols},var(--cell))">${cells}</div></div>
     <div class="tray">${P.tray.map((ch, i) => `<button class="tile${used.has(i) ? ' used' : ''}" data-tile="${i}" data-b="${bi}">${esc(ch)}</button>`).join('')}</div>
+    ${b.help ? `<div class="dirhelp"><b>${esc(b.help)}</b>${b.helpSub ? `<small>${esc(b.helpSub)}</small>` : ''}</div>` : ''}
     ${finish}
   </section>`;
 }
@@ -718,7 +763,8 @@ function layout() {
     while (t > 28 && trayH(t) > H * 0.36) t -= 2;
     const gh = H - 44 - trayH(t) - 12;
     const gw = W - 12;
-    const cell = Math.max(18, Math.min(80, Math.floor(Math.min(gw / (P.cols * 1.07), gh / (P.rows * 1.07)))));
+    const fit = Math.max(18, Math.min(80, Math.floor(Math.min(gw / (P.cols * 1.07), gh / (P.rows * 1.07)))));
+    const cell = Math.max(18, Math.min(104, Math.round(fit * (S.zoom || 1))));
     p.style.setProperty('--cell', cell + 'px');
     p.style.setProperty('--tile', t + 'px');
   });
@@ -889,19 +935,27 @@ chatBox.addEventListener('submit', e => {
 // ---------- 입력 ----------
 app.addEventListener('pointerdown', e => {
   if (e.button > 0) return;
-  const t = e.target.closest('[data-tile],[data-cell],[data-hint]');
+  const t = e.target.closest('[data-tile],[data-hint]');
   const mv = e.target.closest('[data-mv]');
   if (mv && S.screen === 'mg') { e.preventDefault(); miniMove(+mv.dataset.mv); return; }
   if (!t || !S.game || S.screen !== 'play') return;
   e.preventDefault();
   if (t.dataset.tile != null) place(+t.dataset.b, +t.dataset.tile);
   else if (t.dataset.hint != null) hint(+t.dataset.hint);
-  else tapCell(+t.dataset.b, t.dataset.cell);
 });
 app.addEventListener('click', e => {
   const t = e.target.closest('button');
   if (!t || t.disabled) return;
   const id = t.id;
+  if (t.dataset.cell != null && S.game && S.screen === 'play') { tapCell(+t.dataset.b, t.dataset.cell); return; }
+  if (t.dataset.zoom != null && S.game && S.screen === 'play') {
+    const old = S.zoom || 1;
+    S.zoom = Math.max(1, Math.min(3.2, Math.round((old + (+t.dataset.zoom) * 0.3) * 10) / 10));
+    store.set('zoom', S.zoom); render();
+    const r = S.zoom / old;
+    document.querySelectorAll('.gridwrap').forEach(g => { g.scrollLeft *= r; g.scrollTop *= r; });
+    return;
+  }
   if (t.dataset.count) { saveNames(); S.count = +t.dataset.count; render(); }
   else if (t.dataset.mode) { saveNames(); S.mode = t.dataset.mode; if (O && O.host) pushPresence(); render(); }
   else if (t.dataset.tier) { saveNames(); S.level = +t.dataset.tier; store.set('tier', S.level); if (O && O.host) pushPresence(); render(); }
