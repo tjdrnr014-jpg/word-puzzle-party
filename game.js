@@ -6,6 +6,7 @@ const STANDALONE = !!window.NP_STANDALONE; // 로그인 없이 쓰는 따로 올
 const SHARE = STANDALONE ? '' : '<claude-share></claude-share>';
 const app = document.getElementById('app');
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fxms = b => (window.MG && window.MG.fx) ? window.MG.fx.ms(b) : b; // 연출 속도 설정(MG.fx)을 반영한 시간
 const store = {
   get(k, d) { try { const v = localStorage.getItem('nmpz:' + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
   set(k, v) { try { localStorage.setItem('nmpz:' + k, JSON.stringify(v)); } catch {} }
@@ -33,13 +34,14 @@ function freshState() {
     names: store.get('names2', DEFAULT_NAMES.slice()), flip: false, auto: true, zoom: store.get('zoom2', 1),
     nick: store.get('nick', ''), char: (c => Number.isInteger(c) && c >= 0 && c < 4 ? c : null)(store.get('char', null)), needChar: false, code: '', err: '', game: null, clears: store.get('clears', {}),
     exitModal: false, resignModal: false, installModal: false, profModal: false, profTab: 'wallet', profMsg: '',
-    cpuAdd: 0, stakes: store.get('stakes', {})
+    cpuAdd: 0, stakes: store.get('stakes', {}),
+    bankModal: false, bankPw: false, bankMsg: '', speedModal: false
   };
 }
 
 const sfx = () => window.SFX;
 const voice = () => window.VOICE;
-const sndBtn = () => `<button class="sndbtn" id="sndToggle" aria-label="소리 켜기/끄기">${sfx() && sfx().isMuted() ? '🔇' : '🔊'}</button>`;
+const sndBtn = () => `<button class="sndbtn" id="fsBtn" aria-label="전체화면">⛶</button><button class="endbtn" id="endGame" type="button">게임 끝내기</button><button class="sndbtn" id="speedBtn" aria-label="연출 속도">⏱</button><button class="sndbtn" id="sndToggle" aria-label="소리 켜기/끄기">${sfx() && sfx().isMuted() ? '🔇' : '🔊'}</button>`;
 function charOfSlot(slot) {
   if (isCpu(slot) && econ()) return econ().getProfile(slot).char % 4;
   if (slot === 9) return 3;
@@ -73,18 +75,28 @@ function isGameActive() {
   if (S.screen === 'mg' && O && O.mg && !O.mg.st.over) return true;
   return false;
 }
+// 뒤로가기 가드: 처음 한 번만 기록을 하나 더 쌓아 두고, 뒤로가기를 누르면 다시 쌓으면서 직전 화면으로 이동한다
 let backGuard = false;
 function syncBackGuard() {
-  if (isGameActive() && !backGuard) {
-    backGuard = true;
-    try { history.pushState({ npGame: 1 }, ''); } catch {}
-  } else if (!isGameActive()) {
-    backGuard = false;
+  if (backGuard) return;
+  backGuard = true;
+  try { history.replaceState({ np: 0 }, ''); history.pushState({ np: 1 }, ''); } catch {}
+}
+function goBack() {
+  if (S.profModal || S.installModal || S.resignModal || S.bankModal || S.speedModal) {
+    S.profModal = S.installModal = S.resignModal = S.bankModal = S.speedModal = false; S.bankPw = false; render(); return;
   }
+  if (S.exitModal) { S.exitModal = false; render(); return; }
+  if (S.screen === 'play' || S.screen === 'mg' || S.screen === 'result') {
+    if (isGameActive()) { S.exitModal = 'end'; render(); return; }
+    exitToLobby(); return;
+  }
+  if (S.screen === 'lobby') { leaveRoom(); return; }
+  if (S.screen === 'create') { S.err = ''; S.screen = 'home'; render(); return; }
+  // 첫 화면에서는 페이지를 벗어나지 않고 그대로 둔다
 }
 function exitToLobby() {
   S.exitModal = false;
-  backGuard = false;
   if (O && (S.game || O.mg)) {
     O.skip = S.game ? S.game.gid : O.mg.spec.gid;
     if (O.mg && O.mg.cpuT) clearTimeout(O.mg.cpuT);
@@ -94,7 +106,6 @@ function exitToLobby() {
 }
 function exitToHome() {
   S.exitModal = false;
-  backGuard = false;
   if (O) {
     if (O.mg && O.mg.cpuT) clearTimeout(O.mg.cpuT);
     leaveRoom();
@@ -104,21 +115,22 @@ function exitToHome() {
 }
 function renderExitModal() {
   if (!S.exitModal) return;
-  const online = !!O;
+  const online = !!O, end = S.exitModal === 'end';
   app.insertAdjacentHTML('beforeend', `<div class="modal" role="dialog" aria-label="게임 나가기 확인"><div class="res">
     <h2>게임을 끝낼까요?</h2>
-    <p class="sub">진행 중인 판이 있어요. 어떻게 할까요?</p>
+    <p class="sub">진행 중인 판이 있어요. ${end ? '끝내면 이전 화면으로 돌아가요.' : '어떻게 할까요?'}</p>
     <div class="exit-btns">
       <button class="btn" id="exitKeep">계속하기</button>
-      ${online ? '<button class="btn ghost" id="exitLobby">대기실로</button>' : ''}
-      <button class="btn danger" id="exitEnd">게임 끝내기</button>
+      ${!end && online ? '<button class="btn ghost" id="exitLobby">대기실로</button>' : ''}
+      ${end ? '<button class="btn danger" id="exitLobby">게임 끝내기</button>' : '<button class="btn danger" id="exitEnd">게임 끝내기</button>'}
     </div>
   </div></div>`);
 }
 
 function newBoard(owner) {
   // cells: 칸 → { ti: 글자 블록 번호(-1은 비움), p: 넣은 사람(0~3, 'h'는 힌트), t: 시각 }
-  return { owner, cells: {}, sel: null, dir: 'h', help: '', helpSub: '', helpAt: 0, mistakes: 0, hints: HINTS, doneAt: 0, right: [] };
+  // hold: 다 채워졌지만 아직 판정을 기다리는 낱말(교차 낱말) / paid: 적립이 끝난 낱말 / anchor: 낱말 입력을 시작한 칸
+  return { owner, cells: {}, sel: null, dir: 'h', help: '', helpSub: '', helpAt: 0, mistakes: 0, hints: HINTS, doneAt: 0, right: [], hold: [], paid: [], anchor: null };
 }
 
 function startGame(spec) {
@@ -131,7 +143,8 @@ function startGame(spec) {
   S.game = {
     level, num, mode, online, gid: online ? spec.gid : '', start: Date.now(), end: 0, turn: online ? Math.max(0, O.slot) : 0,
     boards: mode === 'coop' || online ? [newBoard(online ? O.slot : -1)] : Array.from({ length: n }, (_, i) => newBoard(i)),
-    score: Array(n).fill(0), miss: Array(n).fill(0), finishOrder: []
+    score: Array(n).fill(0), miss: Array(n).fill(0), finishOrder: [],
+    stake: online ? Math.max(1000, Math.min(10000, Math.round(+spec.stake || 1000))) : 0, earned: 0, winner: -1, reveal: false, delta: 0, raceT: 0
   };
   S.game.boards.forEach(b => { b.sel = null; b.dir = 'h'; });
   S.screen = 'play';
@@ -147,6 +160,11 @@ const letter = (b, c) => c.given ? c.ch : (entry(b, key(c.r, c.c)) ? P.tray[entr
 const wordCells = wi => P.words[wi].cells.map(([r, c]) => cellAt(key(r, c)));
 const wordFull = (b, wi) => wordCells(wi).every(c => !isOpen(b, c));
 const wordRight = (b, wi) => wordCells(wi).every(c => letter(b, c) === c.ch);
+// 교차 판정 보류: 입력 중인 낱말이 완성될 때까지, 먼저 채워진 교차 낱말은 판정하지 않고 기다린다
+const holdOf = b => b.hold || (b.hold = []);
+const holdWord = (b, wi) => { const h = holdOf(b); if (!h.includes(wi)) h.push(wi); };
+const releaseHold = (b, wi) => { const h = holdOf(b), i = h.indexOf(wi); if (i >= 0) h.splice(i, 1); };
+const isHeld = (b, wi) => { if (!holdOf(b).includes(wi)) return false; if (!wordFull(b, wi)) { releaseHold(b, wi); return false; } return true; };
 const usedTiles = b => new Set(Object.values(b.cells).filter(e => e.ti >= 0).map(e => e.ti));
 const isLocked = (b, c) => { if (c.given) return true; const e = entry(b, key(c.r, c.c)); return !!e && (e.p === 'h' || c.words.some(wi => wordRight(b, wi))); };
 function nextEmpty(b, from) {
@@ -293,19 +311,31 @@ function place(bi, ti) {
     else { b.sel = null; showHelp(bi, '먼저 빈칸을 눌러요'); render(); return; }
   }
   const k = b.sel, cell = cellAt(k), who = actor(bi), fx = { bi, pop: [], bad: [] };
+  const act = selWord(b) ?? cell.words[0]; // 지금 입력 중인 낱말
+  if (!b.anchor || b.anchor.wi !== act) b.anchor = { k, wi: act }; // 이 낱말을 처음 입력한 칸 (오답 때 돌아올 자리)
   const ch = P.tray[ti];
   // 글자 타일이 칸으로 날아가 안착하는 애니메이션 (렌더 전 좌표 확보)
   flyTile(bi, ti, k, ch);
   sfx()?.clack();
   b.cells[k] = { ti, p: who, t: Date.now() };
   let gotGood = false, gotBad = false;
-  // 낱말이 다 채워지면 그때 맞았는지 틀렸는지 보여 준다
-  cell.words.forEach(wi => {
+  // 입력 중인 낱말이 다 채워졌을 때만 판정한다. 그때 먼저 채워져 기다리던 교차 낱말도 함께 판정한다.
+  const judge = wi => {
     if (!wordFull(b, wi)) return;
+    releaseHold(b, wi);
     const ks = wordCells(wi).map(c => key(c.r, c.c));
-    if (wordRight(b, wi)) { fx.pop.push(...ks); gotGood = true; }
-    else { fx.bad.push(...ks); gotBad = true; b.mistakes++; if (who >= 0) g.miss[who]++; returnLater(bi, wi); }
-  });
+    if (wordRight(b, wi)) { fx.pop.push(...ks); gotGood = true; creditWord(b, wi, who); }
+    else {
+      fx.bad.push(...ks); gotBad = true; b.mistakes++; if (who >= 0) g.miss[who]++;
+      returnLater(bi, wi, b.anchor && b.anchor.wi === wi ? b.anchor.k : k);
+    }
+    if (b.anchor && b.anchor.wi === wi) b.anchor = null;
+  };
+  cell.words.forEach(wi => { if (wi !== act && wordFull(b, wi)) holdWord(b, wi); });
+  if (wordFull(b, act)) {
+    judge(act);
+    wordCells(act).forEach(c => c.words.forEach(wj => { if (wj !== act && isHeld(b, wj)) judge(wj); }));
+  }
   // 다음 빈칸으로 스마트 자동 이동 (가로: 우측→순환, 세로: 아래→순환)
   const nxt = nextInActiveWord(b, k);
   if (nxt) {
@@ -328,22 +358,26 @@ function place(bi, ti) {
   }
 }
 
-// 틀린 낱말은 빨갛게 잠깐 보여 준 뒤 넣은 글자를 블록 자리로 돌려 보낸다
-function returnLater(bi, wi) {
+// 틀린 낱말은 빨갛게 잠깐 보여 준 뒤 넣은 글자를 블록 자리로 돌려 보내고, 처음 입력하던 칸으로 커서를 되돌린다
+function returnLater(bi, wi, anchorK) {
   const g0 = S.game;
   setTimeout(() => {
     const g = S.game;
     if (g !== g0 || g.end) return;
     const b = g.boards[bi];
     if (!wordFull(b, wi) || wordRight(b, wi)) return;
-    let first = null;
     wordCells(wi).forEach(c => {
       const k = key(c.r, c.c), e = entry(b, k);
-      if (e && !isLocked(b, c)) { b.cells[k] = { ti: -1, p: e.p, t: Date.now() }; first = first || k; }
+      if (e && !isLocked(b, c)) b.cells[k] = { ti: -1, p: e.p, t: Date.now() };
     });
+    // 포커스 복귀: 처음 클릭했던 칸 (이미 맞힌 교차 칸이라 잠겼으면 이 낱말의 첫 빈칸)
+    const ac = anchorK ? cellAt(anchorK) : null;
+    const target = ac && isOpen(b, ac) ? anchorK : (() => { const f = wordCells(wi).find(c => isOpen(b, c)); return f ? key(f.r, f.c) : null; })();
+    if (target && (!b.sel || wordCells(wi).some(c => key(c.r, c.c) === b.sel))) { b.sel = target; b.dir = P.words[wi].d === 1 ? 'v' : 'h'; }
     if (g.online) pushPresence();
     render();
-  }, 1500);
+    if (b.sel) ensureVisible(bi, b.sel);
+  }, fxms(1500));
 }
 
 // 칸 선택 규칙:
@@ -414,7 +448,7 @@ function hint(bi) {
   sfx()?.correct();
   voice()?.say('hint', myChar());
   const fx = { bi, pop: [] };
-  cell.words.forEach(wi => { if (wordFull(b, wi) && wordRight(b, wi)) fx.pop.push(...wordCells(wi).map(c => key(c.r, c.c))); });
+  cell.words.forEach(wi => { if (wordFull(b, wi)) releaseHold(b, wi); if (wordFull(b, wi) && wordRight(b, wi)) fx.pop.push(...wordCells(wi).map(c => key(c.r, c.c))); });
   b.sel = null;
   checkFinish(bi);
   if (g.online) pushPresence();
@@ -431,13 +465,35 @@ function checkFinish(bi) {
   if (g.finishOrder.length === g.boards.length) { g.end = b.doneAt; finishLevel(); }
 }
 
+// 함께 풀기 / 혼자 풀기: 낱말을 맞히면 그 글자수 × 10,000원을 바로 적립한다 (힌트로 완성한 낱말은 제외)
+const PER_LETTER = 10000;
+function toastWon(text) {
+  const el = document.createElement('div');
+  el.className = 'fxmsg';
+  el.innerHTML = `<b style="color:#ffd23f">${esc(text)}</b>`;
+  fxBox.appendChild(el);
+  setTimeout(() => el.remove(), 2700);
+}
+function creditWord(b, wi, who) {
+  const g = S.game;
+  if (!g || g.mode !== 'coop' || who === 'h' || !(who >= 0)) return;
+  if (!b.paid) b.paid = [];
+  if (b.paid.includes(wi)) return;
+  b.paid.push(wi);
+  const amt = P.words[wi].word.length * PER_LETTER;
+  g.earned += amt;
+  if (econ()) econ().applyDelta(econ().me(), amt);
+  toastWon(`+${amt.toLocaleString('ko-KR')}원 (${P.words[wi].word.length}글자)`);
+}
+
 function finishLevel() {
   const lv = S.game.level;
   S.clears = S.clears || {};
   S.clears[lv] = (S.clears[lv] || 0) + 1;
   S.game.clearNo = S.clears[lv];
   store.set('clears', S.clears);
-  setTimeout(() => { if (S.game && S.game.end) { S.screen = 'result'; render(); } }, 1500);
+  const g = S.game, revealing = g.mode === 'race' && g.reveal && !g.boards[0].doneAt; // 정답을 보여 주는 동안은 조금 더 기다린다
+  setTimeout(() => { if (S.game && S.game.end) { S.screen = 'result'; render(); } }, fxms(revealing ? 2800 : 1500));
 }
 
 // ---------- 온라인 ----------
@@ -487,13 +543,29 @@ function mergePeers() {
   checkFinish(0);
 }
 
+// 먼저 풀기: 누군가 다 풀면 잠깐(동시에 끝낸 사람을 모으는 시간) 기다렸다가 1등을 정하고 바로 끝낸다
 function raceCheck() {
   const g = S.game;
-  if (!g || g.mode !== 'race' || g.end) return;
-  const me = g.boards[0];
-  const all = players().filter(p => p.presence.gid === g.gid);
-  if (!me.doneAt || !all.length) return;
-  if (all.every(p => p.sameTab ? me.doneAt : p.presence.d > 0)) { g.end = Date.now(); finishLevel(); }
+  if (!g || !g.online || g.mode !== 'race' || g.end || g.raceT) return;
+  const anyDone = g.boards[0].doneAt || gamePeers().some(p => +p.presence.d > 0);
+  if (!anyDone) return;
+  g.raceT = setTimeout(() => decideRace(g), 800);
+}
+function decideRace(g) {
+  if (S.game !== g || g.end) return;
+  const w = raceRows().find(r => r.ms > 0);
+  if (!w) { g.raceT = 0; return; }
+  g.winner = w.slot; g.reveal = true; g.end = Date.now();
+  settleRace(g);
+  finishLevel();
+  render();
+}
+// 정산: 1등이 (참가자 수 - 1) × 판돈을 독식, 나머지는 각자 판돈만큼 잃는다
+function settleRace(g) {
+  const n = raceRows().length, stake = g.stake || 0;
+  if (O.slot < 0 || !stake) return;
+  g.delta = g.winner === O.slot ? stake * (n - 1) : -stake;
+  if (g.delta && econ()) { econ().applyDelta(econ().me(), g.delta); pushPresence(); }
 }
 
 function raceRows() { // 순위표: [{slot, name, ms, left, miss, me}]
@@ -511,7 +583,7 @@ function pushPresence() {
     Object.assign(pres, { gid: O.mg.spec.gid, g: O.host ? O.mg.spec : null, mv: O.mg.mine, b: null, m: 0, u: 0, l: 0, d: 0 });
   } else if (g && g.online) {
     const b = g.boards[0];
-    Object.assign(pres, { gid: g.gid, g: O.host ? { gid: g.gid, level: g.level, num: g.num, mode: g.mode } : null, b: boardString(b), m: b.mistakes, u: HINTS - b.hints, l: leftCount(b), d: b.doneAt ? b.doneAt - g.start : 0 });
+    Object.assign(pres, { gid: g.gid, g: O.host ? { gid: g.gid, level: g.level, num: g.num, mode: g.mode, stake: g.stake } : null, b: boardString(b), m: b.mistakes, u: HINTS - b.hints, l: leftCount(b), d: b.doneAt ? b.doneAt - g.start : 0 });
   } else Object.assign(pres, { gid: null, g: null, b: null, m: 0, u: 0, l: 0, d: 0 });
   O.room.presence(pres).catch(() => {});
   // 방 목록에 보일 정보 (바뀌었을 때만 보낸다)
@@ -607,7 +679,7 @@ function onPeersUpdate() {
       return;
     }
     if (spec && typeof spec.gid === 'string' && spec.gid !== O.skip && !spec.kind && (!S.game || S.game.gid !== spec.gid) && (spec.mode === 'coop' || spec.mode === 'race')) {
-      startGame({ gid: spec.gid, level: Math.max(1, Math.min(6, +spec.level || 1)), num: Math.max(1, Math.floor(+spec.num || 1)), mode: spec.mode });
+      startGame({ gid: spec.gid, level: Math.max(1, Math.min(6, +spec.level || 1)), num: Math.max(1, Math.floor(+spec.num || 1)), mode: spec.mode, stake: +spec.stake || 1000 });
       return;
     }
   }
@@ -622,7 +694,7 @@ function hostStart(level, num) {
   S.level = level;
   if (O && O.kind !== 'word') { hostStartMini(); return; }
   if (O) O.mg = null;
-  startGame({ gid: Math.random().toString(36).slice(2, 10), level, num: num || newNum(), mode: S.mode });
+  startGame({ gid: Math.random().toString(36).slice(2, 10), level, num: num || newNum(), mode: S.mode, stake: stakeOf('word') });
 }
 
 // ---------- 오목 · 오셀로 · 빙고 (온라인 방) ----------
@@ -863,7 +935,7 @@ function mergeMoves() {
       if (m.st.over || !isCpu(m.spec.pl[m.st.turn])) return;
       m.mine.push([m.moves.length, G.cpu(m.st)]);
       mergeMoves(); pushPresence(); render();
-    }, 1500);
+    }, fxms(1500));
   }
 }
 function commitMiniMove(v) {
@@ -916,6 +988,8 @@ function render(fx) {
   renderResignModal();
   renderInstallModal();
   renderProfileModal();
+  renderBankModal();
+  renderSpeedModal();
   syncBackGuard();
   document.body.classList.toggle('playing', S.screen === 'play' || S.screen === 'result' || S.screen === 'mg');
 }
@@ -956,6 +1030,7 @@ function renderProfileModal() {
   if (!S.profModal || !econ()) return;
   const E = econ(), me = E.me();
   const debt = E.totalDebt(me);
+  const cb = E.canBorrow(me); // 빚이 남아 있으면 다시 빌릴 수 없다
   const peers = O ? players().filter(p => p.presence.s !== O.slot).map(p => nameOf(p.presence.s)) : [];
   const debtEntries = Object.entries(me.peerDebts || {});
   const tab = S.profTab || 'wallet';
@@ -971,9 +1046,9 @@ function renderProfileModal() {
     <div class="wallet-box">
       <b style="font:15px Jua">🏦 은행 대출 (선이자 10% 차감)</b>
       <div class="loan-grid">
-        <button class="bank" data-borrow-bank="100000">+10만원 빌리기</button>
-        <button class="bank" data-borrow-bank="500000">+50만원 빌리기</button>
-        <button class="bank" data-borrow-bank="1000000">+100만원 빌리기</button>
+        <button class="bank" data-borrow-bank="100000" ${cb.ok ? '' : 'disabled'}>+10만원 빌리기</button>
+        <button class="bank" data-borrow-bank="500000" ${cb.ok ? '' : 'disabled'}>+50만원 빌리기</button>
+        <button class="bank" data-borrow-bank="1000000" ${cb.ok ? '' : 'disabled'}>+100만원 빌리기</button>
         <button class="repay" data-repay-bank="all" ${me.bankDebt > 0 && me.money > 0 ? '' : 'disabled'}>은행 빚 상환</button>
       </div>
     </div>
@@ -981,11 +1056,12 @@ function renderProfileModal() {
       <b style="font:15px Jua">🤝 유저 대출 (선이자 5% · 나갈 때 자동 은행전환)</b>
       ${peers.length ? `<select class="peer-select" id="peerLoanWho">${peers.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join('')}</select>
       <div class="loan-grid">
-        <button class="peer" data-borrow-peer="100000">+10만원 빌리기</button>
-        <button class="peer" data-borrow-peer="500000">+50만원 빌리기</button>
+        <button class="peer" data-borrow-peer="100000" ${cb.ok ? '' : 'disabled'}>+10만원 빌리기</button>
+        <button class="peer" data-borrow-peer="500000" ${cb.ok ? '' : 'disabled'}>+50만원 빌리기</button>
       </div>` : '<p class="sub" style="font-size:12px;margin:4px 0">접속 중인 다른 유저가 있을 때 빌릴 수 있어요.</p>'}
       ${debtEntries.map(([nm, amt]) => `<div class="wallet-row debt" style="font-size:13px;margin-top:6px"><span>${esc(nm)}님 빚</span><span>${E.fmtWon(amt)} <button class="hint" style="height:26px;font-size:12px" data-repay-peer="${esc(nm)}">상환</button></span></div>`).join('')}
     </div>
+    ${cb.ok ? '' : `<p class="loan-msg" style="color:#e03131">${esc(cb.msg)}</p>`}
     ${S.profMsg ? `<p class="loan-msg">${esc(S.profMsg)}</p>` : ''}`;
   } else {
     body = ['outfit', 'bag', 'acc', 'car', 'house'].map(cat => {
@@ -1007,6 +1083,46 @@ function renderProfileModal() {
     </div>
     ${body}
     <div class="btns" style="margin-top:10px"><button class="btn ghost" id="profClose">닫기</button></div>
+  </div></div>`);
+}
+
+function renderBankModal() {
+  if (!S.bankModal || !econ()) return;
+  const E = econ(), R = E.bankReport();
+  const rows = R.rows.slice().sort((a, z) => (z.bankDebt > 0) - (a.bankDebt > 0) || z.bankDebt - a.bankDebt);
+  const row = r => `<div class="bank-row${r.bankDebt > 0 ? ' owe' : ''}">
+    <div class="bank-who"><b>${esc(r.kind === 'me' ? (S.nick || r.name) + '(나)' : r.name)}</b>${r.bankrupt ? `<em class="br-mini">파산${r.bankrupt}</em>` : ''}<small>보유 ${E.shortWon(r.money)}원${r.peerDebt ? ` · 유저빚 ${E.shortWon(r.peerDebt)}` : ''}</small></div>
+    <div class="bank-debt">${r.bankDebt > 0 ? `<b>${E.fmtWon(r.bankDebt)}</b><small>대출 중</small>` : `<small>${r.canBorrow ? '대출 가능' : '대출 불가'}</small>`}</div>
+    <button class="hint" data-reset-one="${r.kind}:${r.idx}">초기화</button></div>`;
+  app.insertAdjacentHTML('beforeend', `<div class="modal prof-modal" role="dialog" aria-label="은행 현황"><div class="res">
+    <h2>🏦 은행 현황</h2>
+    <div class="wallet-box">
+      <div class="wallet-row"><span>현재 대출금 합계</span><b>${E.fmtWon(R.totalLoan)}</b></div>
+      <div class="wallet-row"><span>누적 이자 수익</span><b style="color:var(--p0)">${E.fmtWon(R.interestIncome)}</b></div>
+      <div class="wallet-row" style="font-size:13px;color:var(--muted)"><span>└ 선이자 ${E.fmtWon(R.fees)} · 날짜 이자 ${E.fmtWon(R.interest)}</span><span></span></div>
+      <div class="wallet-row"><span>누적 대출 / 상환</span><b>${E.shortWon(R.lent)} / ${E.shortWon(R.repaid)}</b></div>
+      <div class="wallet-row"><span>파산으로 떠안은 손실</span><b style="color:#e03131">${E.fmtWon(R.writtenOff)}</b></div>
+      <div class="wallet-row"><span>대출 횟수</span><b>${R.loans}회</b></div>
+    </div>
+    <h3 style="margin:10px 0 6px;font:17px Jua">대출자 목록 · 캐릭터별 초기화</h3>
+    <div class="bank-list">${rows.map(row).join('')}</div>
+    ${S.bankPw ? `<div class="wallet-box" style="margin-top:10px"><b style="font:15px Jua">전체 초기화</b>
+        <p class="sub" style="margin:4px 0 8px">모든 유저·컴퓨터·은행 데이터가 지워져요. 비밀번호를 입력하세요.</p>
+        <input id="bankPw" class="codein" type="password" inputmode="numeric" maxlength="8" placeholder="비밀번호" autocomplete="off" style="width:100%;letter-spacing:4px">
+        <div class="btns" style="margin-top:8px"><button class="btn ghost" id="bankPwCancel">취소</button><button class="btn danger" id="bankPwOk">전체 초기화</button></div></div>`
+      : '<button class="btn danger" id="bankResetAll" style="margin-top:10px;height:46px;font-size:18px">전체 초기화 (비밀번호)</button>'}
+    ${S.bankMsg ? `<p class="loan-msg">${esc(S.bankMsg)}</p>` : ''}
+    <div class="btns" style="margin-top:10px"><button class="btn ghost" id="bankClose">닫기</button></div>
+  </div></div>`);
+}
+function renderSpeedModal() {
+  if (!S.speedModal || !window.MG || !MG.fx) return;
+  const F = MG.fx;
+  app.insertAdjacentHTML('beforeend', `<div class="modal" role="dialog" aria-label="연출 속도"><div class="res">
+    <h2>연출 속도</h2>
+    <p class="sub">지금: ${F.label()} · 결과·반응 연출 ${+(F.ms(1500) / 1000).toFixed(2)}초</p>
+    <div class="speed-grid">${F.steps.map(([v, l]) => `<button class="mode" data-speed="${v}" aria-pressed="${F.speed === v}"><b>${l}</b><small>${+(1.5 / v).toFixed(2)}초</small></button>`).join('')}</div>
+    <div class="btns" style="margin-top:12px"><button class="btn" id="speedClose">확인</button></div>
   </div></div>`);
 }
 
@@ -1032,8 +1148,8 @@ function renderMenu() {
 function modeCard(n, online) {
   return `<section class="card"><h2>어떻게 할까요?</h2>
       <div class="modes">
-        <button class="mode" data-mode="coop" aria-pressed="${S.mode === 'coop'}"><b>함께 풀기</b><small>하나의 판을 같이 채워요. 내가 넣은 글자는 내 색으로 보여요.</small></button>
-        <button class="mode" data-mode="race" aria-pressed="${S.mode === 'race'}"><b>${n === 1 ? '시간 재기' : '먼저 풀기'}</b><small>${n === 1 ? '얼마나 빨리 푸는지 기록에 도전해요.' : '같은 문제를 각자 판에서 풀어요. 먼저 다 채우면 1등!'}</small></button>
+        <button class="mode" data-mode="coop" aria-pressed="${S.mode === 'coop'}"><b>함께 풀기</b><small>하나의 판을 같이 채워요. 맞힌 낱말 글자수 × 10,000원이 적립돼요.</small></button>
+        <button class="mode" data-mode="race" aria-pressed="${S.mode === 'race'}"><b>${n === 1 ? '시간 재기' : '먼저 풀기'}</b><small>${n === 1 ? '얼마나 빨리 푸는지 기록에 도전해요.' : '같은 문제를 각자 풀어요. 1등이 나오면 바로 끝나고 판돈은 1등이 독식!'}</small></button>
       </div>
       ${!online && S.mode === 'coop' && n > 1 ? `<label class="opt"><input type="checkbox" id="auto" ${S.auto ? 'checked' : ''}>한 글자씩 차례대로 돌아가며 넣기</label>` : ''}
       ${!online && S.mode === 'race' && n > 1 ? `<label class="opt"><input type="checkbox" id="flip" ${S.flip ? 'checked' : ''}>마주 앉기 (위쪽 판을 뒤집어 보여 주기)</label>` : ''}
@@ -1060,9 +1176,9 @@ function renderHome() {
     return `<div class="room${open ? ' open' : ''}"><button class="rhead" data-room="${esc(r.code)}">${gameIcon(MG.games[r.k] ? r.k : 'word')}<span class="rt"><b>${esc(r.nm || '이름 없는 방')}</b><small>${esc(G.name)} · ${r.n}/${G.max}명 입장${r.playing ? ' · 게임 중' : ''}</small></span><em>${open ? '닫기' : '입장'}</em></button>${open ? codeRow : ''}</div>`;
   }).join('');
   const empty = S.roomsErr ? `<p class="sub">${esc(S.roomsErr)}</p>` : S.rooms ? '<p class="sub">아직 열린 방이 없어요.<br>아래에서 방을 만들어 보세요!</p>' : '<p class="sub">방 목록을 불러오는 중…</p>';
-  const pwaBar = `<div class="pwa-bar"><button class="pwa-btn" id="fsBtn">전체화면</button><button class="pwa-btn hi" id="installBtn">📲 아이콘 만들기</button></div>`;
+  const pwaBar = `<div class="pwa-bar"><button class="pwa-btn" id="fsBtn">전체화면</button><button class="pwa-btn hi" id="installBtn">📲 아이콘 만들기</button><button class="pwa-btn" id="speedBtn" aria-label="연출 속도">⏱</button></div>`;
   app.innerHTML = `<div class="menu fit"><div class="menu-in">
-    <div class="sharebar">${pwaBar}${SHARE}</div>
+    <div class="sharebar">${pwaBar}${SHARE}<button class="bank-btn" id="openBank" type="button">🏦 은행</button></div>
     <h1 class="title">${TITLE.split(' ').map(w => `<span>${esc(w)}</span>`).join(' ')}</h1>
     <div style="display:flex;gap:8px;align-items:center"><label class="namebar" style="flex:1"><span>내 이름</span><input id="nick" maxlength="8" placeholder="이름 (8자까지)" value="${esc(S.nick)}"></label>${walletBadgeHTML()}</div>
     <div class="charpick${S.needChar ? ' need' : ''}"><span>${S.needChar ? '캐릭터를 먼저 골라 주세요!' : '캐릭터를 고르세요'}</span><div class="chars">${[0, 1, 2, 3].map(c => `<button class="chb${S.char === c ? ' on' : ''}" data-char="${c}" aria-label="캐릭터 ${c + 1}" aria-pressed="${S.char === c}"><img src="img/emo/${c}-0.webp" alt="" draggable="false"></button>`).join('')}</div></div>
@@ -1102,7 +1218,7 @@ function renderLobby() {
   const ps = players(), watchers = O ? O.peers.filter(p => !(p.presence.s >= 0)).length : 0;
   const host = O.peers.filter(p => p.presence.h).sort((a, z) => a.presence.s - z.presence.s)[0];
   const hc = host && !host.sameTab && host.presence.c;
-  const hostText = !hc ? '방장이 시작하면 바로 게임이 열려요.' : O.kind === 'word' ? `방장이 고른 것: ${hc.mode === 'race' ? '먼저 풀기' : '함께 풀기'}` : O.kind === 'bingo' ? `방장이 고른 것: ${+hc.lines === 5 ? 5 : 3}줄 빙고` : '방장이 시작하면 바로 게임이 열려요.';
+  const hostText = !hc ? '방장이 시작하면 바로 게임이 열려요.' : O.kind === 'word' ? `방장이 고른 것: ${hc.mode === 'race' ? '먼저 풀기 · 판돈 ' + (+hc.stake || 1000).toLocaleString('ko-KR') + '원' : '함께 풀기'}` : O.kind === 'bingo' ? `방장이 고른 것: ${+hc.lines === 5 ? 5 : 3}줄 빙고` : '방장이 시작하면 바로 게임이 열려요.';
   app.innerHTML = `<div class="menu fit${S.pickGame ? ' picking' : ''}"><div class="menu-in">
     <div class="sharebar"><button class="back" id="leave">← 방 나가기</button>${SHARE}</div>
     <div class="rtitle">${gameIcon(O.kind)}<span><b>${esc(O.rname || G.name)}</b><small>${esc(G.name)}${ps.length > max ? ` · 이 게임은 ${max}명까지, 나머지는 구경` : ''}</small></span>${O.host ? `<button class="swbtn" id="swGame">${S.pickGame ? '닫기' : '게임 바꾸기'}</button>` : ''}</div>
@@ -1113,13 +1229,15 @@ function renderLobby() {
     </section>
     <section class="card"><h2>참가자 ${ps.length}명 <small>(최대 ${max}명)</small></h2>
       <div class="plist">${[0, 1, 2, 3].map(s => { const p = ps.find(p => p.presence.s === s); return `<div class="pl${p ? '' : ' empty'}" style="--pc:${COLORS[s]}"><i></i><span>${p ? (p.sameTab ? `<button class="namebtn" id="openProfile" type="button">${esc(nameOf(s))}</button>` : esc(nameOf(s))) : '빈자리'}</span>${p && p.sameTab ? '<em>나</em>' : ''}${p && p.presence.h ? '<em>방장</em>' : ''}</div>`; }).join('')}</div>
-      ${O.host && O.kind !== 'word' ? (() => {
+      ${O.host && (O.kind !== 'word' || S.mode === 'race') ? (() => {
         const sr = econ() ? econ().stakeRule(O.kind) : { def: 1000, min: 1000, max: 10000, step: 1000, label: '판돈' };
         const maxCpu = Math.max(0, max - ps.length);
         const curCpu = Math.max(ps.length < 2 ? 1 : 0, Math.min(maxCpu, S.cpuAdd || 0));
-        return `<div class="cpu-row"><span>컴퓨터 추가 (최대 ${max}인)</span><div class="cpu-ctrl"><button data-cpu-add="-1" ${curCpu <= (ps.length < 2 ? 1 : 0) ? 'disabled' : ''}>－</button><output>${curCpu}명</output><button data-cpu-add="1" ${curCpu >= maxCpu ? 'disabled' : ''}>＋</button></div></div>
+        return `${O.kind === 'word' ? '' : `<div class="cpu-row"><span>컴퓨터 추가 (최대 ${max}인)</span><div class="cpu-ctrl"><button data-cpu-add="-1" ${curCpu <= (ps.length < 2 ? 1 : 0) ? 'disabled' : ''}>－</button><output>${curCpu}명</output><button data-cpu-add="1" ${curCpu >= maxCpu ? 'disabled' : ''}>＋</button></div></div>`}
           <div class="stake-row"><span>${sr.label}</span><div class="stake-ctrl"><button data-stake="-1">－</button><output>${stakeOf(O.kind).toLocaleString('ko-KR')}원</output><button data-stake="1">＋</button></div></div>`;
       })() : ''}
+      ${O.host && O.kind === 'bingo' ? '<p class="sub">빙고는 승자가 판돈 전체(참가자 수 × 판돈)를 가져가요. 예) 3명 · 10만원 → 30만원</p>' : ''}
+      ${O.host && O.kind === 'word' && S.mode !== 'race' ? '<p class="sub">함께 풀기는 맞힌 낱말 글자수 × 10,000원이 적립돼요.</p>' : ''}
       ${!O.ready ? '<p class="sub">자리를 정하는 중…</p>' : O.slot < 0 ? '<p class="sub">자리가 다 찼어요. 구경만 할 수 있어요.</p>' : ''}
       ${watchers ? `<p class="sub">구경하는 사람 ${watchers}명</p>` : ''}
     </section>
@@ -1188,8 +1306,19 @@ function renderMini() {
     const side = Math.floor(Math.min(box.clientWidth, Math.max(200, innerHeight - box.getBoundingClientRect().top - reserve)));
     box.style.setProperty('--bs', side + 'px');
   }
+  // 카드게임 결과 무대: 승자의 패가 원래 자리에서 중앙으로, (내가 졌다면) 내 패는 하단에서 서서히 커진다
+  let stageHTML = '';
+  if (st.over && typeof G.stage === 'function') {
+    stageHTML = G.stage(st, m.spec, mySide, { nameOf, colorOf, avatarOf: (s, mood) => econ() ? econ().renderAvatar(charOfSlot(s), lookOfSlot(s), mood, '', '') : '' });
+  }
   if (st.over && !m.shown) {
-    m.shownT = m.shownT || setTimeout(() => { if (O && O.mg === m) { m.shown = true; render(); } }, 1500);
+    const stageDelay = fxms(700), stageDur = fxms(1500);
+    if (stageHTML && !m.stageOn && !m.stageT) m.stageT = setTimeout(() => { if (O && O.mg === m) { m.stageOn = true; m.stageStart = Date.now(); render(); } }, stageDelay);
+    m.shownT = m.shownT || setTimeout(() => { if (O && O.mg === m) { m.shown = true; render(); } }, stageHTML ? stageDelay + stageDur + fxms(1800) : fxms(1500));
+  }
+  if (m.stageOn && !m.shown && stageHTML) {
+    app.insertAdjacentHTML('beforeend', `<div class="stage-ov">${stageHTML}</div>`);
+    playStage(m, mySide);
   }
   if (m.shown && !m.dismissed) {
     const isHost = O.host;
@@ -1198,12 +1327,40 @@ function renderMini() {
     if (resKind && !m.resultSfx) { m.resultSfx = true; playResultFX(resKind, myChar()); }
     const myDelta = O.lastEnd && O.lastEnd.gid === m.spec.gid && mySide >= 0 ? O.lastEnd.deltas[mySide] : (st.delta && mySide >= 0 ? st.delta[mySide] : 0);
     const castHTML = resKind && econ() ? renderResultCast(pl, O.slot, resKind, st.winners) : '';
-    app.insertAdjacentHTML('beforeend', `<div class="modal"><div class="res">${resKind ? banner(resKind, myChar()) : ''}${castHTML}
+    app.insertAdjacentHTML('beforeend', `<div class="modal"><div class="res">${resKind ? banner(resKind, myChar()) : ''}${stageHTML ? `<div class="res-stage">${stageHTML}</div>` : ''}${castHTML}
       ${mySide >= 0 ? `<p class="amt ${myDelta >= 0 ? 'plus' : 'minus'}">${myDelta >= 0 ? '+' : '-'}${Math.abs(myDelta).toLocaleString('ko-KR')}원</p>` : ''}<h2>${esc(msg)}</h2><p class="sub">${sub}</p>
 
       ${isHost ? '' : '<p class="sub">방장이 한 판 더를 누르면 바로 시작해요.</p>'}
       <div class="btns" style="margin-top:14px"><button class="btn ghost" id="home">대기실</button>${isHost ? '<button class="btn" id="hostGo">한 판 더</button>' : '<button class="btn ghost" id="seeBoard">판 보기</button>'}</div></div></div>`);
   }
+}
+
+function playStage(m, mySide) {
+  const ov = document.querySelector('.stage-ov');
+  if (!ov) return;
+  const dur = fxms(1500), elapsed = Date.now() - (m.stageStart || Date.now());
+  if (elapsed >= dur) return; // 이미 끝난 연출은 다시 하지 않는다 (다시 그려질 때)
+  const kind = m.spec.kind, st = m.st;
+  ov.querySelectorAll('.rhand').forEach(el => {
+    const win = el.classList.contains('win'), fr = el.getBoundingClientRect();
+    let kf;
+    if (win) {
+      const si = +el.dataset.seat;
+      let src = null;
+      if (kind === 'gostop') {
+        if (si === mySide) src = document.querySelector('.gbottom .gpanel');
+        else src = document.querySelectorAll('.gopps .gpanel')[st.act.filter(i => i !== mySide).indexOf(si)];
+      } else src = document.querySelector(`.tbl [data-seat="${si}"]`);
+      const sr = src ? src.getBoundingClientRect() : null;
+      const dx = sr ? sr.left + sr.width / 2 - (fr.left + fr.width / 2) : 0, dy = sr ? sr.top + sr.height / 2 - (fr.top + fr.height / 2) : 0;
+      el.style.transformOrigin = '50% 50%';
+      kf = [{ transform: `translate(${dx}px,${dy}px) scale(.25)`, opacity: .35 }, { transform: 'none', opacity: 1 }];
+    } else { // 내 패: 화면 하단 제자리에서 서서히 커진다
+      el.style.transformOrigin = '50% 100%';
+      kf = [{ transform: 'scale(.25)', opacity: .35 }, { transform: 'none', opacity: 1 }];
+    }
+    try { const a = el.animate(kf, { duration: dur, easing: 'cubic-bezier(.22,1,.36,1)', fill: 'both' }); a.currentTime = elapsed; } catch {}
+  });
 }
 
 function stageLayout(n) {
@@ -1251,7 +1408,7 @@ function panelHTML(b, bi, flip) {
   else name = coop ? (S.count > 1 ? esc(S.names[g.turn]) + ' 차례' : esc(S.names[0])) : esc(S.names[b.owner]);
   const bad = new Set(), won = {};
   P.words.forEach((_, wi) => {
-    if (!wordFull(b, wi)) return;
+    if (!wordFull(b, wi) || isHeld(b, wi)) return;
     if (wordRight(b, wi)) won[wi] = pcolor(solverOf(b, wi));
     else wordCells(wi).forEach(c => bad.add(key(c.r, c.c)));
   });
@@ -1262,6 +1419,7 @@ function panelHTML(b, bi, flip) {
   for (let r = 0; r < P.rows; r++) for (let c = 0; c < P.cols; c++) {
     const k = key(r, c), x = map[k];
     if (!x) { cells += '<div></div>'; continue; }
+    if (g.reveal && !b.doneAt && !x.given && letter(b, x) !== x.ch) { cells += `<div class="cell tl reveal" data-k="${k}">${esc(x.ch)}</div>`; continue; } // 1등이 나오면 정답 공개
     const e = entry(b, k);
     let st = bad.has(k) && !x.given ? ' bad' : '', wv = '';
     const cH = won[wordDir(x, 0)], cV = won[wordDir(x, 1)];
@@ -1278,6 +1436,7 @@ function panelHTML(b, bi, flip) {
     if (g.online) { const rank = raceRows().findIndex(r => r.me); finish = `<div class="finish"><b>${rank + 1}등!</b><span>${fmt(b.doneAt - g.start)} · 다른 사람을 기다리는 중</span></div>`; }
     else { const rank = g.finishOrder.indexOf(bi); finish = `<div class="finish"><b>${rank + 1}등!</b><span>${fmt(b.doneAt - g.start)}</span></div>`; }
   }
+  if (!coop && g.reveal && !b.doneAt) finish = `<div class="revbanner"><b>${esc(nameOf(g.winner))} 1등!</b><span>정답을 공개했어요</span></div>`;
   const hl = hintsLeft(b);
   return `<section class="panel pz${flip ? ' flip' : ''}" data-panel="${bi}" style="--pc:${pc};--sc:${pc}">
     <div class="ph">${g.online ? `<span class="who ppl">${players().map(p => `<span class="pp1${p.sameTab ? ' me' : ''}" style="--pc:${COLORS[p.presence.s]}"><i></i>${esc(nameOf(p.presence.s))}</span>`).join('')}${O.slot < 0 ? '<span class="pp1">구경 중</span>' : ''}</span>` : `<span class="who">${name}</span>`}<button class="zb" data-zoom="-1" aria-label="칸 작게">－</button><button class="zb fit" data-zoom="0" aria-label="화면 맞춤">맞춤</button><button class="zb" data-zoom="1" aria-label="칸 크게">＋</button><button class="hint" data-hint="${bi}" ${hl && !b.doneAt ? '' : 'disabled'}>힌트 ${hl}</button></div>
@@ -1345,11 +1504,14 @@ function renderResult() {
     const stars = miss + used === 0 ? 3 : miss + used <= 3 ? 2 : 1;
     const max = Math.max(1, ...names.map(([s]) => score(s)));
     body = `<h2>클리어!</h2><p class="sub">${fmt(g.end - g.start)} · 실수 ${miss} · 힌트 ${used}</p>
+      ${g.earned ? `<p class="amt plus">+${g.earned.toLocaleString('ko-KR')}원 적립</p>` : ''}
       <div class="stars">${[0, 1, 2].map(i => `<span class="${i < stars ? '' : 'off'}">★</span>`).join('')}</div>
       ${names.length > 1 ? `<div class="bars">${names.map(([s, nm]) => `<div class="bar" style="--pc:${COLORS[s]}"><span class="nm">${esc(nm)}</span><span class="tr"><div style="width:${score(s) / max * 100}%"></div></span><span class="v">${score(s)}자</span></div>`).join('')}</div>` : ''}`;
   } else if (g.online) {
     const rows = raceRows();
-    body = `<h2>${esc(rows[0] ? rows[0].name : '')} 승리!</h2><p class="sub">빈칸 ${total}개</p>
+    const wname = g.winner >= 0 ? nameOf(g.winner) : (rows[0] ? rows[0].name : '');
+    body = `<h2>${esc(wname)} 승리!</h2><p class="sub">빈칸 ${total}개${g.stake ? ` · 판돈 ${g.stake.toLocaleString('ko-KR')}원` : ''}</p>
+      ${g.delta ? `<p class="amt ${g.delta >= 0 ? 'plus' : 'minus'}">${g.delta >= 0 ? '+' : '-'}${Math.abs(g.delta).toLocaleString('ko-KR')}원</p>` : ''}
       ${rows.map((r, i) => `<div class="rank" style="--pc:${COLORS[r.slot]}"><b>${r.ms ? i + 1 : '-'}</b><span>${esc(r.name)}${r.me ? ' (나)' : ''}</span><small>${r.ms ? fmt(r.ms) : '남은 칸 ' + r.left}<br>실수 ${r.miss} · 힌트 ${r.hints}</small></div>`).join('')}`;
   } else {
     const order = g.finishOrder.concat(g.boards.map((_, i) => i).filter(i => !g.finishOrder.includes(i)));
@@ -1375,8 +1537,9 @@ function renderResult() {
     let castHTML = '';
     if (g.mode !== 'coop') {
       const rows = raceRows();
-      resKind = rows[0] && rows[0].me ? 'win' : 'lose';
-      const winners = rows[0] ? [rows[0].slot] : [];
+      const wslot = g.winner >= 0 ? g.winner : (rows[0] ? rows[0].slot : -1);
+      resKind = wslot === O.slot ? 'win' : 'lose';
+      const winners = [wslot];
       castHTML = renderResultCast(rows.map(r => r.slot), O.slot, resKind, winners);
     }
     body = banner(resKind, myChar()) + castHTML + body;
@@ -1538,6 +1701,29 @@ app.addEventListener('click', e => {
   if (!t || t.disabled) return;
   const id = t.id;
   if (id === 'sndToggle') { sfx()?.toggleMute(); render(); return; }
+  if (id === 'endGame') { sfx()?.btn(); if (isGameActive()) { S.exitModal = 'end'; render(); } else exitToLobby(); return; }
+  if (id === 'speedBtn') { sfx()?.btn(); S.speedModal = true; render(); return; }
+  if (id === 'speedClose') { sfx()?.btn(); S.speedModal = false; render(); return; }
+  if (t.dataset.speed != null && window.MG && MG.fx) { MG.fx.set(+t.dataset.speed); sfx()?.tick(); render(); return; }
+  if (id === 'openBank') { sfx()?.btn(); S.bankModal = true; S.bankPw = false; S.bankMsg = ''; render(); return; }
+  if (id === 'bankClose') { sfx()?.btn(); S.bankModal = false; S.bankPw = false; render(); return; }
+  if (id === 'bankResetAll') { sfx()?.btn(); S.bankPw = true; S.bankMsg = ''; render(); document.getElementById('bankPw')?.focus(); return; }
+  if (id === 'bankPwCancel') { sfx()?.btn(); S.bankPw = false; render(); return; }
+  if (id === 'bankPwOk' && econ()) {
+    const r = econ().resetAll(document.getElementById('bankPw')?.value);
+    S.bankMsg = r.msg;
+    if (r.ok) { S.bankPw = false; sfx()?.correct(); if (O) pushPresence(); } else sfx()?.wrong();
+    render(); return;
+  }
+  if (t.dataset.resetOne != null && econ()) {
+    const [kind, idx] = t.dataset.resetOne.split(':');
+    const nm = kind === 'me' ? '내' : econ().cpus()[+idx].name + '님의';
+    if (!confirm(`${nm} 자산과 대출 상태를 초기화할까요?`)) return;
+    const r = econ().resetOne(kind, +idx);
+    S.bankMsg = r.msg;
+    if (r.ok) { sfx()?.chip(); if (O) pushPresence(); } else sfx()?.wrong();
+    render(); return;
+  }
   if (id === 'fsBtn') {
     sfx()?.btn();
     const doc = document, el = doc.documentElement;
@@ -1614,7 +1800,7 @@ app.addEventListener('click', e => {
     const sr = econ().stakeRule(O.kind);
     const cur = stakeOf(O.kind);
     S.stakes = S.stakes || {};
-    S.stakes[O.kind] = Math.max(sr.min, Math.min(sr.max, cur + (+t.dataset.stake) * sr.step));
+    S.stakes[O.kind] = Math.max(sr.min, Math.min(sr.max, sr.next ? sr.next(cur, +t.dataset.stake) : cur + (+t.dataset.stake) * sr.step));
     store.set('stakes', S.stakes);
     pushPresence(); render(); return;
   }
@@ -1671,12 +1857,8 @@ app.addEventListener('click', e => {
 });
 // 브라우저/스마트폰 뒤로가기 버튼 → 게임 중이면 나가기 확인 팝업
 window.addEventListener('popstate', () => {
-  if (isGameActive()) {
-    try { history.pushState({ npGame: 1 }, ''); } catch {}
-    backGuard = true;
-    S.exitModal = true;
-    render();
-  }
+  try { history.pushState({ np: 1 }, ''); } catch {} // 페이지를 벗어나지 않도록 기록을 다시 쌓고
+  goBack();                                         // 직전 화면으로 이동한다
 });
 // 입력 칸을 누르면 키보드가 올라온 뒤 그 칸이 보이게 스크롤한다
 app.addEventListener('focusin', e => {

@@ -1,4 +1,5 @@
 // 경제 · 은행/유저 대출 · 선이자 · 파산 딱지 · 500만원 단위 의상/아이템 · 컴퓨터 5명 지속 프로필
+// 변경점: 대출 1회 제한(상환 또는 파산 전 재대출 불가) · 은행 장부(이자 수익 등) · 전체/개별 초기화(비밀번호)
 {
   const KEY = 'nmpz:econ:v1';
   const START_MONEY = 1000000;      // 초반 돈 100만원
@@ -7,6 +8,7 @@
   const PEER_RATE = 0.05;           // 유저 대출 선이자 5%
   const BADGE_MIN_CASH = 10000000;  // 딱지 반납 조건: 1,000만원 보유
   const BADGE_RETURN_COST = 5000000;// 딱지 반납 비용: 500만원
+  const RESET_PASSWORD = '1225';    // 전체 초기화 비밀번호
 
   const CPU_NAMES = ['민수', '서연', '지훈', '하은', '도윤', '수아', '준호', '예린', '태양', '소희', '현우', '지민', '건우', '채원', '시우'];
   const dayKey = () => Math.floor(Date.now() / 86400000);
@@ -18,10 +20,15 @@
     return sg + a.toLocaleString('ko-KR');
   };
 
-  // 판돈 설정 규칙 (카드·고스톱: 100~1000, 100단위 / 그 외: 1000~10000, 1000단위)
+  // 판돈 설정 규칙 (카드·고스톱: 100~1000 / 오목·오셀로·빙고: 1000~100000 / 낱말: 1000~10000)
   function stakeRule(kind) {
     if (kind === 'poker' || kind === 'holdem' || kind === 'gostop') return { def: 100, min: 100, max: 1000, step: 100, label: kind === 'gostop' ? '점당 금액' : '기본 판돈' };
-    return { def: 1000, min: 1000, max: 10000, step: 1000, label: '판돈' };
+    // 오목·오셀로·빙고: 1,000원 ~ 100,000원 (1만원까지는 1천원씩, 그 위로는 1만원씩)
+    if (kind === 'omok' || kind === 'othello' || kind === 'bingo') {
+      return { def: 1000, min: 1000, max: 100000, step: 1000, label: '판돈',
+        next: (cur, dir) => dir > 0 ? (cur < 10000 ? cur + 1000 : cur + 10000) : (cur <= 10000 ? cur - 1000 : cur - 10000) };
+    }
+    return { def: 1000, min: 1000, max: 10000, step: 1000, label: '판돈' }; // 낱말 먼저 풀기
   }
 
   // 500만원 단위 의상 · 아이템 카탈로그
@@ -70,6 +77,7 @@
       eq: { outfit: 'o0', bag: 'b0', acc: 'a0', car: 'c0', house: 'h0' }
     };
   }
+  const freshBank = () => ({ interest: 0, fees: 0, lent: 0, repaid: 0, writtenOff: 0, loans: 0 });
 
   function makeCpus() {
     const pool = CPU_NAMES.slice().sort(() => Math.random() - 0.5);
@@ -81,6 +89,8 @@
     try { data = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch {}
     if (!data || !data.me) data = { me: freshProfile('플레이어', 0), cpus: makeCpus() };
     if (!Array.isArray(data.cpus) || data.cpus.length < 5) data.cpus = makeCpus();
+    if (!data.bank || typeof data.bank !== 'object') data.bank = freshBank();
+    for (const k of Object.keys(freshBank())) if (!Number.isFinite(data.bank[k])) data.bank[k] = 0;
     if (!data.me.eq) data.me.eq = freshProfile().eq;
     if (!data.me.peerDebts) data.me.peerDebts = {};
     if (!Number.isFinite(data.me.money)) data.me.money = START_MONEY;
@@ -111,6 +121,7 @@
 
   function checkBankrupt(p) {
     if (totalDebt(p) > MAX_DEBT) {
+      D.bank.writtenOff += Math.round(p.bankDebt || 0); // 은행이 떠안는 손실
       p.bankrupt = (p.bankrupt || 0) + 1;
       p.bankDebt = 0;
       p.peerDebts = {};
@@ -120,13 +131,15 @@
     return false;
   }
 
-  // 하루에 10% 은행 이자 적용
+  // 하루에 10% 은행 이자 적용 (은행 이자 수익으로 장부에 기록)
   function applyDailyInterest(p) {
     const today = dayKey();
     const days = Math.max(0, Math.min(30, today - (p.lastDay || today)));
     if (days > 0) {
       if (p.bankDebt > 0) {
+        const before = p.bankDebt;
         p.bankDebt = Math.round(p.bankDebt * ((1 + BANK_RATE) ** days));
+        D.bank.interest += p.bankDebt - before;
         checkBankrupt(p);
       }
       p.lastDay = today;
@@ -145,24 +158,32 @@
     return D.me;
   }
 
+  // 대출 가능 여부: 이미 빚이 남아 있으면 상환(또는 파산)하기 전에는 다시 빌릴 수 없다
+  function canBorrow(p) {
+    const d = totalDebt(p);
+    if (d > 0) return { ok: false, msg: `이미 대출(${fmtWon(d)})이 있어요. 모두 상환하거나 파산한 뒤에 다시 빌릴 수 있어요.` };
+    return { ok: true, msg: '' };
+  }
+
   // 잔액 조정 (+ 이득 / - 손실). 컴퓨터는 0 이하로 떨어지면 자동으로 은행에서 대출
   function applyDelta(profile, delta) {
     if (!profile || !delta) return { bankrupt: false };
     profile.money = Math.round((profile.money || 0) + delta);
     if (profile.money > (profile.maxMoney || 0)) profile.maxMoney = profile.money;
-    // 파산 체크
     let br = false;
     if (profile.money < 0 && profile !== D.me) {
+      // 컴퓨터는 필요한 만큼 강제 대출(제한 무시) 후 한도를 넘으면 파산
       const need = Math.ceil((-profile.money) / 100000) * 100000;
-      borrowBank(profile, need);
-      br = totalDebt(profile) > MAX_DEBT || checkBankrupt(profile);
+      const r = borrowBank(profile, need, true);
+      br = !!r.bankrupt || totalDebt(profile) > MAX_DEBT;
     } else if (profile === D.me && profile.money < 0) {
+      // 내가 판돈을 잃어 모자란 금액은 자동 채무로 전환 (대출 버튼과는 별개)
       const need = -profile.money;
       profile.money = 0;
       profile.bankDebt = (profile.bankDebt || 0) + need;
+      D.bank.lent += need;
       br = checkBankrupt(profile);
     }
-    // 컴퓨터 자동 아이템 업그레이드
     if (profile !== D.me) autoEquipBest(profile);
     save();
     return { bankrupt: br };
@@ -175,13 +196,19 @@
     });
   }
 
-  // 은행 대출 (선이자 10% 차감 후 지급)
-  function borrowBank(p, amount) {
+  // 은행 대출 (선이자 10% 차감 후 지급). force=true 는 컴퓨터 자동 대출용
+  function borrowBank(p, amount, force) {
     amount = Math.max(0, Math.round(amount));
     if (!amount) return { ok: false, msg: '금액을 입력해 주세요.' };
+    if (!force) {
+      const cb = canBorrow(p);
+      if (!cb.ok) return { ok: false, blocked: true, msg: cb.msg };
+      if (amount > MAX_DEBT) return { ok: false, msg: `대출 한도는 ${fmtWon(MAX_DEBT)}까지예요.` };
+    }
     if (totalDebt(p) + amount > MAX_DEBT) {
-      // 한도 초과 → 파산 처리 안내
-      p.bankDebt += amount;
+      // (컴퓨터 강제 대출) 한도 초과 → 파산 처리
+      p.bankDebt = (p.bankDebt || 0) + amount;
+      D.bank.lent += amount;
       const br = checkBankrupt(p);
       save();
       return { ok: true, bankrupt: br, msg: br ? '부채가 500만원을 넘어 파산했어요! 파산 딱지가 붙고 100만원으로 다시 시작합니다.' : '' };
@@ -191,6 +218,7 @@
     p.bankDebt = (p.bankDebt || 0) + amount;
     p.money = (p.money || 0) + recv;
     if (p.money > p.maxMoney) p.maxMoney = p.money;
+    D.bank.lent += amount; D.bank.fees += fee; D.bank.loans++;
     save();
     return { ok: true, bankrupt: false, recv, fee, msg: `은행에서 ${fmtWon(amount)} 대출! (선이자 10% ${fmtWon(fee)} 차감 → ${fmtWon(recv)} 입금)` };
   }
@@ -200,12 +228,9 @@
     peerName = String(peerName || '상대 유저').slice(0, 12);
     amount = Math.max(0, Math.round(amount));
     if (!amount) return { ok: false, msg: '금액을 입력해 주세요.' };
-    if (totalDebt(p) + amount > MAX_DEBT) {
-      p.peerDebts[peerName] = (p.peerDebts[peerName] || 0) + amount;
-      const br = checkBankrupt(p);
-      save();
-      return { ok: true, bankrupt: br, msg: br ? '부채가 500만원을 넘어 파산했어요! 파산 딱지가 붙고 100만원으로 다시 시작합니다.' : '' };
-    }
+    const cb = canBorrow(p);
+    if (!cb.ok) return { ok: false, blocked: true, msg: cb.msg };
+    if (amount > MAX_DEBT) return { ok: false, msg: `대출 한도는 ${fmtWon(MAX_DEBT)}까지예요.` };
     const fee = Math.round(amount * PEER_RATE);
     const recv = amount - fee;
     p.peerDebts[peerName] = (p.peerDebts[peerName] || 0) + amount;
@@ -221,8 +246,9 @@
     if (amount <= 0) return { ok: false, msg: '상환할 금액이나 보유 자금이 부족해요.' };
     p.bankDebt -= amount;
     p.money -= amount;
+    D.bank.repaid += amount;
     save();
-    return { ok: true, paid: amount, msg: `은행 빚 ${fmtWon(amount)} 상환 완료!` };
+    return { ok: true, paid: amount, msg: `은행 빚 ${fmtWon(amount)} 상환 완료!` + (totalDebt(p) <= 0 ? ' 이제 다시 대출할 수 있어요.' : '') };
   }
 
   // 상환 (특정 유저)
@@ -234,7 +260,7 @@
     if (p.peerDebts[peerName] <= 0) delete p.peerDebts[peerName];
     p.money -= amount;
     save();
-    return { ok: true, paid: amount, msg: `${peerName}님 빚 ${fmtWon(amount)} 상환 완료!` };
+    return { ok: true, paid: amount, msg: `${peerName}님 빚 ${fmtWon(amount)} 상환 완료!` + (totalDebt(p) <= 0 ? ' 이제 다시 대출할 수 있어요.' : '') };
   }
 
   // 접속 종료/방 나가기 시 유저에게 빌린 돈은 자동으로 은행에서 빌려 유저에게 상환
@@ -244,6 +270,7 @@
     if (sum <= 0) return 0;
     p.peerDebts = {};
     p.bankDebt = (p.bankDebt || 0) + sum;
+    D.bank.lent += sum;
     checkBankrupt(p);
     save();
     return sum;
@@ -266,6 +293,47 @@
     D.me.eq[it.cat] = it.id;
     save();
     return true;
+  }
+
+  // ---- 은행 현황 ----
+  // 대출자 목록(나 + 컴퓨터) / 은행 누적 장부
+  function bankReport() {
+    const rows = [];
+    const add = (p, kind, idx) => {
+      const bank = Math.round(p.bankDebt || 0), peer = peerDebtSum(p);
+      rows.push({ kind, idx, name: p.name, char: p.char, bankDebt: bank, peerDebt: Math.round(peer), money: Math.round(p.money || 0), bankrupt: p.bankrupt || 0, canBorrow: totalDebt(p) <= 0 });
+    };
+    add(D.me, 'me', -1);
+    D.cpus.forEach((c, i) => add(c, 'cpu', i));
+    const b = D.bank;
+    return {
+      rows,
+      borrowers: rows.filter(r => r.bankDebt > 0),
+      totalLoan: rows.reduce((a, r) => a + r.bankDebt, 0),
+      interestIncome: Math.round(b.interest + b.fees), // 누적 이자 수익 = 선이자 + 연체(일) 이자
+      fees: Math.round(b.fees), interest: Math.round(b.interest),
+      lent: Math.round(b.lent), repaid: Math.round(b.repaid), writtenOff: Math.round(b.writtenOff), loans: b.loans
+    };
+  }
+
+  // ---- 초기화 ----
+  // 한 명만 초기화: 자산·대출·파산·장비만 되돌리고 이름/캐릭터는 유지
+  function resetOne(kind, idx) {
+    const p = kind === 'me' ? D.me : D.cpus[idx];
+    if (!p) return { ok: false, msg: '대상을 찾을 수 없어요.' };
+    D.bank.writtenOff += Math.round(p.bankDebt || 0); // 은행 입장에서는 남은 대출을 장부에서 지움
+    const f = freshProfile(p.name, p.char);
+    p.money = f.money; p.maxMoney = f.maxMoney; p.bankDebt = 0; p.peerDebts = {}; p.bankrupt = 0; p.lastDay = f.lastDay; p.eq = f.eq;
+    save();
+    return { ok: true, msg: `${p.name}님의 자산·대출이 초기화됐어요.` };
+  }
+  // 전체 초기화: 비밀번호 필요. 유저·컴퓨터·은행 모두
+  function resetAll(password) {
+    if (String(password || '').trim() !== RESET_PASSWORD) return { ok: false, msg: '비밀번호가 맞지 않아요.' };
+    const name = D.me.name, ch = D.me.char;
+    D = { me: freshProfile(name, ch), cpus: makeCpus(), bank: freshBank() };
+    save();
+    return { ok: true, msg: '모든 유저·컴퓨터·은행 데이터가 초기화됐어요.' };
   }
 
   function myLook() {
@@ -335,9 +403,10 @@
     cpus: () => D.cpus,
     cpuIdx, isCpuSlot, getProfile,
     cpuName: slot => { const i = cpuIdx(slot); return i >= 0 ? D.cpus[i].name : ''; },
-    totalDebt, peerDebtSum,
+    totalDebt, peerDebtSum, canBorrow,
     applyDelta, borrowBank, borrowPeer, repayBank, repayPeer,
     settlePeerDebtsToBank, returnBadge, equip, myLook, cpuLook,
+    bankReport, resetOne, resetAll,
     renderAvatar, save,
     setMyName(n) { if (n) { D.me.name = String(n).slice(0, 8); save(); } },
     setMyChar(c) { if (Number.isInteger(c) && c >= 0 && c < 4) { D.me.char = c; save(); } }

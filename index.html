@@ -742,6 +742,76 @@ button:active:not(:disabled){transform:scale(.96)}
 .ward-it b{font-size:22px;line-height:1}
 .ward-it small{font-size:10px;color:var(--muted)}
 .peer-select{width:100%;font:15px "Gowun Dodum";padding:6px 8px;border-radius:10px;border:2px solid #d5dbf0;margin-top:6px}
+
+/* ===== 추가: 상단 [게임 끝내기] · 은행 버튼 · 은행 모달 · 속도 설정 ===== */
+.endbtn{flex:none;height:34px;padding:0 12px;border-radius:12px;background:#ffe3e3;color:#c92a2a;font:14px "Jua";white-space:nowrap;box-shadow:0 3px 0 #f1aeb5}
+.endbtn:active{transform:translateY(2px);box-shadow:0 1px 0 #f1aeb5}
+.top.slim .endbtn{height:30px;padding:0 8px;font-size:12px;border-radius:10px}
+@media(max-width:430px){
+  .top{gap:6px;padding-left:8px}
+  .top .sndbtn{width:34px;height:34px;font-size:17px;border-radius:10px}
+  .top .endbtn{height:32px;padding:0 8px;font-size:12px}
+  .top h1{font-size:17px}
+  .top.slim .sndbtn{width:30px;height:30px;font-size:15px}
+}
+.bank-btn{margin-left:auto;flex:none;background:var(--gold);color:var(--ink);border-radius:10px;padding:5px 12px;font:14px "Jua";white-space:nowrap;box-shadow:0 3px 0 #c99a00}
+.bank-btn:active{transform:translateY(2px);box-shadow:0 1px 0 #c99a00}
+.sharebar .pwa-bar{flex:0 1 auto}
+.btn.danger{background:#ffe3e3;color:#c92a2a;box-shadow:0 5px 0 #f1aeb5}
+.btn.danger:active{transform:translateY(3px);box-shadow:0 2px 0 #f1aeb5}
+.bank-list{display:flex;flex-direction:column;gap:6px;max-height:34vh;overflow-y:auto}
+.bank-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:8px;background:#fff;border:2px solid #e1e5f5;border-radius:12px;padding:6px 8px}
+.bank-row.owe{border-color:#ffc9c9;background:#fff5f5}
+.bank-who{display:flex;flex-direction:column;min-width:0}
+.bank-who b{font:16px "Jua";font-weight:400;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bank-who small,.bank-debt small{font-size:12px;color:var(--muted)}
+.bank-debt{display:flex;flex-direction:column;align-items:flex-end;text-align:right}
+.bank-debt b{font:15px "Jua";font-weight:400;color:#e03131}
+.bank-row .hint{height:30px;font-size:13px;padding:0 10px}
+.speed-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:6px}
+.speed-grid .mode{padding:10px}
+.speed-grid .mode:last-child:nth-child(odd){grid-column:1/-1}
+
+/* ===== 추가: 낱말 먼저 풀기 — 정답 공개 ===== */
+.panel.pz .cell.reveal{background:linear-gradient(180deg,#ffe58a,#ffd23f);color:#18203f;box-shadow:0 calc(var(--cell)*.07) 0 #c99a00;opacity:.95}
+.revbanner{position:absolute;left:50%;top:50px;transform:translateX(-50%);z-index:6;pointer-events:none;display:flex;flex-direction:column;align-items:center;background:rgba(24,32,63,.9);color:#fff;border-radius:14px;padding:4px 16px;box-shadow:0 4px 14px rgba(0,0,0,.35);text-align:center;white-space:nowrap}
+.revbanner b{font:22px "Jua";font-weight:400;color:var(--gold)}
+.revbanner span{font:13px "Jua"}
+
+/* ===== 추가: 카드게임 결과 비교 무대 (승자의 패 → 중앙, 내 패 → 하단) ===== */
+.stage-ov{position:fixed;inset:0;z-index:9;background:rgba(10,18,50,.62);pointer-events:none;overflow:hidden}
+.rstage{position:absolute;inset:0}
+.rhand{position:absolute;left:0;right:0;display:flex;justify-content:center;align-items:flex-end;gap:8px;padding:0 8px;will-change:transform,opacity}
+.rhand.win{top:22%}
+.rhand.lose{bottom:calc(env(safe-area-inset-bottom,0px) + 14px)}
+.rhand .rav{flex:none}
+.rhand .rav .av-stage{width:64px;height:64px}
+.rhand .rav .it-b{font-size:14px}
+.rbody{display:flex;flex-direction:column;align-items:center;gap:3px;min-width:0;max-width:calc(100vw - 96px)}
+.rwho{font:17px "Jua";font-weight:400;color:#fff;border-bottom:3px solid var(--pc)}
+.rcards{display:flex;gap:4px;justify-content:center}
+.rcards .pc.big{width:clamp(40px,13vw,66px);box-shadow:0 4px 10px rgba(0,0,0,.4)}
+.rcards.gs{flex-wrap:wrap;max-height:46vh;overflow:hidden;align-content:flex-start}
+.rcards.gs .cgrp .hc.md{--w:34px}
+.rcards.gs .cgrp{margin-right:6px}
+.rname{margin:0;font:22px "Jua";color:var(--gold);text-shadow:0 2px 0 rgba(0,0,0,.4)}
+.rsub{font:13px "Jua";color:#dfe5ff}
+.rhand.lose .rwho{color:#dfe5ff}
+.rhand.lose .rname{color:#ffc9c9}
+/* 결과창 안에 들어갔을 때: 움직이지 않는 비교 보기 (밝은 배경) */
+.res-stage{display:flex;flex-direction:column;gap:10px;margin:6px 0 10px;padding:10px 6px;background:rgba(228,232,248,.6);border-radius:16px}
+.res-stage .rstage{position:static;display:flex;flex-direction:column;gap:12px}
+.res-stage .rhand{position:static;padding:0;align-items:center}
+.res-stage .rwho{color:var(--pc)}
+.res-stage .rname{color:var(--ink);font-size:19px;text-shadow:none}
+.res-stage .rsub{color:var(--muted)}
+.res-stage .rhand.lose .rwho{color:var(--pc)}
+.res-stage .rhand.lose .rname{color:#c92a2a}
+.res-stage .rcards .pc.big{width:clamp(34px,10vw,48px);box-shadow:0 2px 6px rgba(0,0,0,.2)}
+.res-stage .rhand .rav .av-stage{width:52px;height:52px}
+.res-stage .rcards.gs{max-height:none}
+.res-stage .rcards.gs .cgrp .hc.md{--w:26px}
+@media (prefers-reduced-motion:reduce){.rhand{will-change:auto}}
 </style>
 </head>
 <body>

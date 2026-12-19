@@ -5,6 +5,22 @@
   const shuffle = (a, r) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
   const won = n => (n < 0 ? '-' : '') + Math.abs(n).toLocaleString('ko-KR');
 
+  // ---- 공통 연출 속도 (MG.fx) ----
+  // speed 가 클수록 빠르다. 모든 연출 시간은 MG.fx.ms(기본ms) 로 계산한다. (기본 1.5초 = ms(1500))
+  // 설정 UI 는 MG.fx.set(값) 을 부르면 되고, 값은 localStorage 'nmpz:fxspeed' 에 저장된다.
+  const FX_KEY = 'nmpz:fxspeed';
+  const fx = window.MG.fx = window.MG.fx || (() => {
+    let sp = 1;
+    try { const v = parseFloat(localStorage.getItem(FX_KEY)); if (isFinite(v) && v >= 0.5 && v <= 3) sp = v; } catch {}
+    return {
+      speed: sp,
+      steps: [[0.5, '아주 느리게'], [0.75, '느리게'], [1, '보통'], [1.5, '빠르게'], [2, '아주 빠르게']],
+      set(v) { v = Math.max(0.5, Math.min(3, +v || 1)); this.speed = v; try { localStorage.setItem(FX_KEY, String(v)); } catch {} return v; },
+      ms(base) { return Math.round(base / this.speed); },
+      label() { const f = this.steps.find(x => x[0] === this.speed); return f ? f[1] : this.speed + '배'; }
+    };
+  })();
+
   // =============== 포커 (세븐 포커 · 텍사스 홀덤) ===============
   // 카드 번호 0~51: 숫자 = id>>2 (0=2 … 12=A), 무늬 = id&3
   const RANKS = ['2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K', 'A'], SUITS = ['♠', '♦', '♥', '♣'];
@@ -48,6 +64,18 @@
     return b;
   }
   const handName = v => v[0] === 8 && v[1] === 12 ? '로열 스트레이트 플러시' : HAND_NAMES[v[0]];
+  // 결과창 표기: 하이카드는 "하이 [가장 높은 카드] 카드", 족보는 "[족보이름] 카드"
+  const handLabel = v => v[0] === 0 ? `하이 ${RANKS[v[1]]} 카드` : handName(v) + ' 카드';
+  // 7장 중 가장 좋은 5장을 숫자 큰 순서로 골라 준다 (결과 연출용)
+  function bestSet(cards) {
+    const n = cards.length;
+    if (n <= 5) return cards.slice().sort((a, b) => (b >> 2) - (a >> 2));
+    let b = null, bc = null;
+    const test = five => { const v = eval5(five); if (!b || cmp(v, b) > 0) { b = v; bc = five; } };
+    if (n === 6) for (let a = 0; a < 6; a++) test(cards.filter((_, i) => i !== a));
+    else for (let a = 0; a < n; a++) for (let c = a + 1; c < n; c++) test(cards.filter((_, i) => i !== a && i !== c));
+    return bc.sort((x, y) => (y >> 2) - (x >> 2));
+  }
   const pcard = (c, cls = '') => c < 0 ? `<span class="pc back ${cls}"></span>` : `<span class="pc s${c & 3} ${cls}"><b>${RANKS[c >> 2]}</b><i>${SUITS[c & 3]}</i></span>`;
   const short = n => n >= 10000 ? (Math.floor(n / 10000) + '만' + (n % 10000 ? ' ' + (n % 10000).toLocaleString('ko-KR') : '')) : n.toLocaleString('ko-KR');
 
@@ -167,11 +195,11 @@
             <div class="avrow"><div class="av">${ctx.nameOf(pl[i]).slice(0, 1)}</div>${i === 0 ? '<i class="dl">D</i>' : ''}</div>
             <div class="sc">${cards}</div>
             <b class="nm">${ctx.nameOf(pl[i])}${brTag(pl[i])}</b><span class="chp">${short(chips(i))}</span>${debtTag(pl[i])}
-            ${show ? `<em class="hnm">${handName(cfg.final(st, i))}</em>` : ''}
+            ${show ? `<em class="hnm">${handLabel(cfg.final(st, i))}</em>` : ''}
           </div>`;
         };
         const meCards = cfg.myCards(st, bottom, me >= 0 || (st.over && st.showdown && !st.folded[bottom]));
-        const meName = me >= 0 ? handName(cfg.final(st, bottom, true)) : '';
+        const meName = me >= 0 ? (st.over && st.showdown && !st.folded[bottom] ? handLabel(cfg.final(st, bottom, true)) : handName(cfg.final(st, bottom, true))) : '';
         let acts = '';
         if (me >= 0 && !st.over && st.turn === me) {
           const call = st.maxPut - st.put[me];
@@ -202,10 +230,27 @@
         return `${nameOf(spec.pl[st.turn])} 차례예요…`;
       },
       resultSub(st, spec, nameOf) {
-        const rows = spec.pl.map((s, i) => `<div class="rrow"><span>${nameOf(s)}</span><small>${st.folded[i] ? '다이' : st.showdown ? handName(cfg.final(st, i)) : ''}</small><b class="${st.delta[i] >= 0 ? 'up' : 'down'}">${st.delta[i] >= 0 ? '+' : ''}${short(Math.abs(st.delta[i])).replace(/^/, st.delta[i] < 0 ? '-' : '')}</b></div>`).join('');
+        const rows = spec.pl.map((s, i) => `<div class="rrow"><span>${nameOf(s)}</span><small>${st.folded[i] ? '다이' : st.showdown ? handLabel(cfg.final(st, i)) : ''}</small><b class="${st.delta[i] >= 0 ? 'up' : 'down'}">${st.delta[i] >= 0 ? '+' : ''}${short(Math.abs(st.delta[i])).replace(/^/, st.delta[i] < 0 ? '-' : '')}</b></div>`).join('');
         return `<p class="sub">판돈 ${short(st.pot)}칩</p><div class="rlist2">${rows}</div>`;
       },
-      side: () => ''
+      side: () => '',
+      // 결과 비교 무대: 승자의 패(+ 내가 졌다면 내 패)와 각 캐릭터. 이동·확대 애니메이션은 CSS(.rstage)와 game.js 가 맡는다.
+      // data-seat 로 원래 자리를 찾아 시작 위치를 정하고, --fx 가 연출 시간(기본 1.5초, MG.fx 로 조절)이다.
+      stage(st, spec, me, ctx) {
+        if (!st.over || !st.showdown) return '';
+        const pl = spec.pl;
+        const w = me >= 0 && st.win.includes(me) ? me : st.win[0];
+        const entry = (i, role) => {
+          const v = cfg.final(st, i), set = bestSet(cfg.allCards(st, i));
+          const label = role === 'lose' && st.folded[i] ? '다이' : handLabel(v);
+          return `<div class="rhand ${role}" data-seat="${i}" style="--pc:${ctx.colorOf(pl[i])}">
+            <div class="rav">${ctx.avatarOf ? ctx.avatarOf(pl[i], role === 'win' ? 'dance' : 'idle') : ''}</div>
+            <div class="rbody"><b class="rwho">${esc(ctx.nameOf(pl[i]))}${role === 'win' ? ' 승리' : ' (나)'}</b>
+              <div class="rcards">${set.map(c => pcard(c, 'big')).join('')}</div><p class="rname">${label}</p></div>
+          </div>`;
+        };
+        return `<div class="rstage" style="--fx:${fx.ms(1500)}ms">${entry(w, 'win')}${me >= 0 && me !== w ? entry(me, 'lose') : ''}</div>`;
+      }
     };
     return G;
   }
@@ -221,6 +266,7 @@
     strength(st, i) { return best(st.hands[i].slice(0, Math.min(7, 3 + st.round)))[0]; },
     seatCards(st, i, show) { const v = Math.min(7, 3 + st.round); return st.hands[i].slice(0, v).map((c, k) => show || !HIDDEN7.includes(k) ? c : -1); },
     myCards(st, i, see) { const v = Math.min(7, 3 + st.round); return st.hands[i].slice(0, v).map((c, k) => [see ? c : (HIDDEN7.includes(k) ? -1 : c), HIDDEN7.includes(k)]); },
+    allCards: (st, i) => st.hands[i],
     board: () => '',
     info: st => `${Math.min(7, 3 + st.round)}구 · 앤티 ${short(st.stake)}원`
   });
@@ -245,6 +291,7 @@
       if (st.round === 0) { const a = h[0] >> 2, b = h[1] >> 2; return a === b ? 2 : (Math.max(a, b) >= 11 ? 1 : 0); }
       return best(h.concat(st.boardCards.slice(0, BOARD_SHOWN[st.round])))[0];
     },
+    allCards: (st, i) => st.hands[i].concat(st.boardCards),
     seatCards: (st, i, show) => st.hands[i].map(c => show ? c : -1),
     myCards: (st, i, see) => st.hands[i].map(c => [see ? c : -1, false]),
     board(st, newFrom) {
@@ -589,5 +636,23 @@
     </div>`;
   }
   gostop.table = gsTable;
+  // 결과 비교 무대 (고스톱): 승자가 먹은 패(총통이면 손패)와, 졌다면 내가 먹은 패
+  gostop.stage = function (st, spec, me, ctx) {
+    if (!st.over || !st.winIdx || !st.winIdx.length) return '';
+    const pl = spec.pl, w = me >= 0 && st.winIdx.includes(me) ? me : st.winIdx[0];
+    const entry = (i, role) => {
+      const s = gsScore(st.cap[i]), ct = role === 'win' && st.lastEv && st.lastEv.kind === 'chongtong';
+      const cards = ct ? st.hands[i].map(c => hwArt(c, 'md')).join('') : capHTML(st.cap[i], 'md');
+      const label = ct ? esc(st.res.title) : `${s.total}점 카드`;
+      const sub = ct ? '' : `광${s.gN} · 열${s.yN} · 띠${s.dN} · 피${s.piN}${st.go[i] ? ' · ' + st.go[i] + '고' : ''}`;
+      return `<div class="rhand ${role}" data-seat="${i}" style="--pc:${ctx.colorOf(pl[i])}">
+        <div class="rav">${ctx.avatarOf ? ctx.avatarOf(pl[i], role === 'win' ? 'dance' : 'idle') : ''}</div>
+        <div class="rbody"><b class="rwho">${esc(ctx.nameOf(pl[i]))}${role === 'win' ? ' 승리' : ' (나)'}</b>
+          <div class="rcards gs">${cards}</div><p class="rname">${label}</p>${sub ? `<small class="rsub">${sub}</small>` : ''}</div>
+      </div>`;
+    };
+    const meLoser = me >= 0 && me !== w && st.act.includes(me);
+    return `<div class="rstage" style="--fx:${fx.ms(1500)}ms">${entry(w, 'win')}${meLoser ? entry(me, 'lose') : ''}</div>`;
+  };
   Object.assign(window.MG.games, { poker, holdem, gostop });
 }
