@@ -1608,8 +1608,67 @@ const chatText = text => { const e = emoOf(text); return e >= 0 ? `(${EMO[e].l})
 const fxBox = document.createElement('div');
 fxBox.id = 'fxbox';
 document.body.appendChild(fxBox);
+// 이모티콘 효과음: 감정(0~9)마다 다른 소리를 Web Audio 로 바로 만들어 낸다 (오디오 파일·audio.js 는 건드리지 않음)
+// 0 기쁨 · 1 분노 · 2 슬픔 · 3 즐거움 · 4 놀람 · 5 신남 · 6 삐짐 · 7 수줍음 · 8 사랑 · 9 감동
+let emoAC = null;
+function emoSound(emo) {
+  try {
+    if (sfx() && sfx().isMuted && sfx().isMuted()) return;
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    emoAC = emoAC || new AC();
+    if (emoAC.state === 'suspended') emoAC.resume();
+    const ac = emoAC, t0 = ac.currentTime + 0.02;
+    // 음 하나: 시작(초), 길이(초), 높이(Hz), 파형, 음량, 끝 높이(미끄러짐), 떨림
+    const tone = (at, dur, f, type = 'sine', vol = 0.18, f2 = 0, vib = 0) => {
+      const o = ac.createOscillator(), g = ac.createGain();
+      o.type = type; o.frequency.setValueAtTime(f, t0 + at);
+      if (f2) o.frequency.exponentialRampToValueAtTime(f2, t0 + at + dur);
+      if (vib) { const l = ac.createOscillator(), lg = ac.createGain(); l.frequency.value = 7; lg.gain.value = vib; l.connect(lg); lg.connect(o.frequency); l.start(t0 + at); l.stop(t0 + at + dur + 0.05); }
+      g.gain.setValueAtTime(0.0001, t0 + at);
+      g.gain.exponentialRampToValueAtTime(vol, t0 + at + Math.min(0.03, dur / 3));
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + at + dur);
+      o.connect(g); g.connect(ac.destination); o.start(t0 + at); o.stop(t0 + at + dur + 0.05);
+    };
+    switch (emo) {
+      case 0: [523, 659, 784, 1047].forEach((f, i) => tone(i * 0.1, 0.22, f, 'sine', 0.2)); break;                       // 기쁨: 밝은 상승 화음
+      case 1: tone(0, 0.28, 130, 'sawtooth', 0.22, 80); tone(0.3, 0.32, 110, 'sawtooth', 0.24, 65); tone(0, 0.6, 55, 'square', 0.1); break; // 분노: 낮은 으르렁
+      case 2: [440, 392, 330, 262].forEach((f, i) => tone(i * 0.28, 0.4, f, 'sine', 0.16, 0, 4)); break;                  // 슬픔: 느린 하강
+      case 3: [659, 784, 659, 784, 1047].forEach((f, i) => tone(i * 0.09, 0.14, f, 'triangle', 0.2)); break;              // 즐거움: 통통 튀는 음
+      case 4: tone(0, 0.18, 300, 'square', 0.12, 1300); tone(0.2, 0.12, 1568, 'sine', 0.18); break;                       // 놀람: 쭉 올라가는 소리
+      case 5: [523, 659, 784, 1047, 784, 1047, 1319].forEach((f, i) => tone(i * 0.07, 0.12, f, 'square', 0.12)); break;   // 신남: 빠른 팡파르
+      case 6: tone(0, 0.22, 330, 'triangle', 0.2, 300, 10); tone(0.26, 0.4, 262, 'triangle', 0.2, 220, 10); break;        // 삐짐: 흥~ 하는 두 음
+      case 7: tone(0, 0.12, 988, 'sine', 0.09); tone(0.16, 0.16, 1175, 'sine', 0.08); break;                              // 수줍음: 작고 높은 음
+      case 8: tone(0, 0.5, 659, 'sine', 0.14, 0, 3); tone(0.12, 0.5, 784, 'sine', 0.14, 0, 3); tone(0.24, 0.6, 988, 'sine', 0.14, 0, 3); tone(0.24, 0.6, 1319, 'sine', 0.07); break; // 사랑: 부드러운 화음
+      case 9: [262, 330, 392, 523].forEach(f => { tone(0, 1.1, f, 'sine', 0.12, 0, 2); }); tone(0.5, 0.8, 784, 'sine', 0.1, 0, 3); break; // 감동: 서서히 퍼지는 화음
+    }
+  } catch {}
+}
+// 이모티콘 목소리: 기기의 한국어 음성(SpeechSynthesis)으로 감정별 대사를 읽는다. 감정마다 높낮이·속도가 다르고 캐릭터마다 목소리 높이가 다르다
+const EMO_VOICE = [
+  ['기뻐요', 1.4, 1.1], ['우, 화나요', 0.6, 0.9], ['흑흑', 0.7, 0.7], ['요, 즐거워요', 1.5, 1.15], ['아따, 깜딱야', 1.6, 1.3],
+  ['아싸, 가오리', 1.5, 1.3], ['흥, 흥', 0.8, 0.8], ['아잉', 1.7, 0.85], ['알, 라, 뷰', 1.3, 0.75], ['감동에 눈물이', 0.9, 0.7]
+];
+const CHAR_PITCH = [1, 1.25, 0.8, 1.1];
+function speakEmo(emo, ch) {
+  try {
+    const ss = window.speechSynthesis;
+    if (!ss || (sfx() && sfx().isMuted && sfx().isMuted())) return;
+    const d = EMO_VOICE[emo]; if (!d) return;
+    const u = new SpeechSynthesisUtterance(d[0]);
+    u.lang = 'ko-KR';
+    const v = ss.getVoices().find(x => /^ko/i.test(x.lang));
+    if (v) u.voice = v;
+    u.pitch = Math.max(0.1, Math.min(2, d[1] * (CHAR_PITCH[ch] || 1)));
+    u.rate = d[2];
+    u.volume = 1;
+    ss.cancel();
+    setTimeout(() => ss.speak(u), 250); // 효과음이 먼저 나고 이어서 목소리
+  } catch {}
+}
 function showFx(m) {
   const e = emoOf(m.text), el = document.createElement('div'), col = m.slot >= 0 ? COLORS[m.slot] : 'var(--muted)';
+  if (e >= 0) { emoSound(EMO[e].k); speakEmo(EMO[e].k, EMO[e].c); } // 보낼 때와 받을 때 모두 감정에 맞는 소리 + 목소리
   if (e >= 0) { el.className = 'fxemo'; el.innerHTML = emoImg(e) + `<span style="background:${col}">${esc(m.me ? '나' : m.name)}</span>`; document.body.appendChild(el); }
   else { el.className = 'fxmsg'; el.innerHTML = `<b style="color:${col}">${esc(m.me ? '나' : m.name)}</b> ${esc(m.text)}`; fxBox.appendChild(el); }
   setTimeout(() => el.remove(), 2700);
