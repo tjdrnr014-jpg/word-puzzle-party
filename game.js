@@ -19,7 +19,7 @@ const key = (r, c) => r + ',' + c;
 
 function freshState() {
   return {
-    screen: 'menu', count: 2, mode: 'coop', level: Math.min(6, Math.max(1, +store.get('tier', 1) || 1)),
+    screen: 'menu', count: 2, mode: 'coop', level: 6,
     names: store.get('names2', DEFAULT_NAMES.slice()), flip: false, auto: true,
     nick: store.get('nick', ''), code: '', err: '', game: null, clears: store.get('clears', {})
   };
@@ -364,7 +364,6 @@ function renderMenu() {
       <div class="names">${COLORS.slice(0, n).map((c, i) => `<label><i style="background:${c}"></i><input id="name${i}" maxlength="8" value="${esc(S.names[i] || DEFAULT_NAMES[i])}" aria-label="플레이어 ${i + 1} 이름"></label>`).join('')}</div>
     </section>
     ${modeCard(n)}
-    ${levelCard()}
     <button class="btn" id="go">시작하기</button>
   </div></div>`;
 }
@@ -423,8 +422,8 @@ function renderLobby() {
       ${!O.ready ? '<p class="sub">자리를 정하는 중…</p>' : O.slot < 0 ? '<p class="sub">자리가 다 찼어요. 구경만 할 수 있어요.</p>' : ''}
       ${watchers ? `<p class="sub">구경하는 사람 ${watchers}명</p>` : ''}
     </section>
-    ${O.host ? modeCard(Math.max(2, ps.length), true) + levelCard() + '<button class="btn" id="hostGo">다 같이 시작하기</button>'
-      : `<section class="card"><h2>방장을 기다리는 중</h2><p class="sub" style="text-align:left">${hc ? `방장이 고른 것: ${hc.mode === 'race' ? '먼저 풀기' : '함께 풀기'} · 난이도 ${esc(Math.min(6, +hc.level || 1))}단계` : '방장이 시작하면 바로 게임이 열려요.'}</p></section>`}
+    ${O.host ? modeCard(Math.max(2, ps.length), true) + '<button class="btn" id="hostGo">다 같이 시작하기</button>'
+      : `<section class="card"><h2>방장을 기다리는 중</h2><p class="sub" style="text-align:left">${hc ? `방장이 고른 것: ${hc.mode === 'race' ? '먼저 풀기' : '함께 풀기'}` : '방장이 시작하면 바로 게임이 열려요.'}</p></section>`}
   </div></div>`;
 }
 
@@ -453,7 +452,7 @@ function renderGame() {
   }
   const strip = false ? `<div class="strip">${raceRows().map(r => `<div class="st" style="--pc:${COLORS[r.slot]}"><span>${esc(r.name)}${r.me ? ' (나)' : ''}</span><div class="tr"><div style="width:${(1 - r.left / Math.max(1, blankTotal())) * 100}%"></div></div><b>${r.ms ? fmt(r.ms) : r.left}</b></div>`).join('')}</div>` : '';
   app.innerHTML = `<div class="top"><button class="home" id="home" aria-label="${g.online ? '대기실로' : '처음 화면'}"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linejoin="round"><path d="M3 11 12 3l9 8v10h-6v-6H9v6H3z"/></svg></button>
-    <h1>${g.level}단계<span class="lbl"> · ${label}</span> · ${g.end ? ((g.clearNo || 1) - 1) % 10 + 1 : ((S.clears && S.clears[g.level]) || 0) % 10 + 1}/10판</h1><span class="time" id="time">${fmt((g.end || Date.now()) - g.start)}</span></div>
+    <h1>${label} · ${g.end ? (g.clearNo || 1) : ((S.clears && S.clears[g.level]) || 0) + 1}판째</h1><span class="time" id="time">${fmt((g.end || Date.now()) - g.start)}</span></div>
     ${strip}
     <div class="stage${g.online ? ' compact' : ''}" id="stage" style="grid-template-columns:repeat(${cols},minmax(0,1fr));grid-template-rows:repeat(${rows},minmax(0,1fr))">
       ${g.boards.map((b, bi) => panelHTML(b, bi, S.flip && !single && rows > 1 && bi < cols)).join('')}
@@ -561,35 +560,32 @@ function renderResult() {
     }
     const stars = miss + used === 0 ? 3 : miss + used <= 3 ? 2 : 1;
     const max = Math.max(1, ...names.map(([s]) => score(s)));
-    body = `<h2>클리어!</h2><p class="sub">${g.level}단계 · ${fmt(g.end - g.start)} · 실수 ${miss} · 힌트 ${used}</p>
+    body = `<h2>클리어!</h2><p class="sub">${fmt(g.end - g.start)} · 실수 ${miss} · 힌트 ${used}</p>
       <div class="stars">${[0, 1, 2].map(i => `<span class="${i < stars ? '' : 'off'}">★</span>`).join('')}</div>
       ${names.length > 1 ? `<div class="bars">${names.map(([s, nm]) => `<div class="bar" style="--pc:${COLORS[s]}"><span class="nm">${esc(nm)}</span><span class="tr"><div style="width:${score(s) / max * 100}%"></div></span><span class="v">${score(s)}자</span></div>`).join('')}</div>` : ''}`;
   } else if (g.online) {
     const rows = raceRows();
-    body = `<h2>${esc(rows[0] ? rows[0].name : '')} 승리!</h2><p class="sub">${g.level}단계 · 빈칸 ${total}개</p>
+    body = `<h2>${esc(rows[0] ? rows[0].name : '')} 승리!</h2><p class="sub">빈칸 ${total}개</p>
       ${rows.map((r, i) => `<div class="rank" style="--pc:${COLORS[r.slot]}"><b>${r.ms ? i + 1 : '-'}</b><span>${esc(r.name)}${r.me ? ' (나)' : ''}</span><small>${r.ms ? fmt(r.ms) : '남은 칸 ' + r.left}<br>실수 ${r.miss} · 힌트 ${r.hints}</small></div>`).join('')}`;
   } else {
     const order = g.finishOrder.concat(g.boards.map((_, i) => i).filter(i => !g.finishOrder.includes(i)));
     if (S.count === 1) {
       const t = g.end - g.start, k = 'tbest' + g.level, best = store.get(k, 0);
       if (!best || t < best) store.set(k, t);
-      body = `<h2>클리어!</h2><p class="sub">${g.level}단계 기록</p><div class="stars" style="letter-spacing:0">${fmt(t)}</div>
+      body = `<h2>클리어!</h2><p class="sub">이번 기록</p><div class="stars" style="letter-spacing:0">${fmt(t)}</div>
         <p class="sub">${!best || t < best ? '새 최고 기록이에요!' : '최고 기록 ' + fmt(best)} · 실수 ${g.boards[0].mistakes}</p>`;
     } else {
-      body = `<h2>${esc(S.names[g.boards[order[0]].owner])} 승리!</h2><p class="sub">${g.level}단계 · 빈칸 ${total}개</p>
+      body = `<h2>${esc(S.names[g.boards[order[0]].owner])} 승리!</h2><p class="sub">빈칸 ${total}개</p>
         ${order.map((bi, r) => { const b = g.boards[bi]; return `<div class="rank" style="--pc:${COLORS[b.owner]}"><b>${b.doneAt ? r + 1 : '-'}</b><span>${esc(S.names[b.owner])}</span><small>${b.doneAt ? fmt(b.doneAt - g.start) : '남은 칸 ' + leftCount(b)}<br>실수 ${b.mistakes} · 힌트 ${HINTS - b.hints}</small></div>`; }).join('')}`;
     }
   }
-  const no = g.clearNo || 1, milestone = no % 10 === 0;
-  const prog = `<div class="prog10"><div class="dots10">${Array.from({ length: 10 }, (_, i) => `<i class="${i < (milestone ? 10 : no % 10) ? 'on' : ''}"></i>`).join('')}</div><p class="sub">${g.level}단계 ${no}번째 클리어${milestone ? '' : ` · ${10 - no % 10}번 더 깨면 다음 단계를 고를 수 있어요`}</p></div>`;
+  const no = g.clearNo || 1;
+  const prog = `<p class="sub">${no}번째 클리어!</p>`;
   const isHost = !g.online || (O && O.host);
-  const ask = milestone ? `<p class="ask">${no}번 클리어! ${g.level < 6 ? '이 단계를 계속할까요, 다음 단계로 갈까요?' : '가장 어려운 단계예요. 계속 도전해 볼까요?'}</p>` : '';
   const home = `<button class="btn ghost" id="home">${g.online ? '대기실' : '처음으로'}</button>`;
-  const btns = !isHost ? home
-    : milestone ? home + `<button class="btn ghost" id="fresh">이 단계 계속</button>${g.level < 6 ? '<button class="btn" id="next">다음 단계</button>' : ''}`
-    : home + '<button class="btn" id="fresh">다음 문제</button>';
+  const btns = !isHost ? home : home + '<button class="btn" id="fresh">다음 문제</button>';
   const wait = isHost ? '' : '<p class="sub">방장이 다음 판을 고르면 바로 시작해요.</p>';
-  body += prog + (isHost ? ask : '');
+  body += prog;
   app.insertAdjacentHTML('beforeend', `<div class="modal"><div class="res">${body}${wait}<div class="btns" style="margin-top:14px">${btns}</div></div></div>`);
 }
 
@@ -723,7 +719,7 @@ setInterval(() => {
 
 function boot(data) {
   S = Object.assign(freshState(), data && data.screen ? data : {});
-  S.level = Math.min(6, Math.max(1, +S.level || 1));
+  S.level = 6;
   if (S.game && !S.game.num) S.game = null;
   // 온라인 방은 새로 고치면 끊기므로 입장 화면으로 돌아간다
   if (S.game && S.game.online) S.game = null;
