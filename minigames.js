@@ -34,13 +34,18 @@
       }
       return best;
     },
-    view(st, spec, mySide) {
+    view(st, spec, mySide, nameOf, colorOf, ui) {
       const win = new Set(st.line);
+      const pending = ui && ui.pending >= 0 && st.b[ui.pending] < 0 && !st.over ? ui.pending : -1;
+      const lifted = ui && ui.lifted;
       let h = `<div class="mgb omok" style="--n:${ON}">`;
       for (let i = 0; i < ON * ON; i++) {
         const v = st.b[i], r = Math.floor(i / ON), c = i % ON;
         const cls = ['pt', r === 0 ? 't' : '', r === ON - 1 ? 'b' : '', c === 0 ? 'l' : '', c === ON - 1 ? 'r' : '', (r === 3 || r === 7 || r === 11) && (c === 3 || c === 7 || c === 11) ? 'star' : ''].join(' ');
-        h += `<button class="${cls}" data-mv="${i}" ${v >= 0 || st.over ? 'tabindex="-1"' : ''} aria-label="${r + 1}행 ${c + 1}열">${v >= 0 ? `<i class="st${v}${i === st.last ? ' last' : ''}${win.has(i) ? ' win' : ''}"></i>` : ''}</button>`;
+        let stone = '';
+        if (v >= 0) stone = `<i class="st${v}${i === st.last ? ' last placed' : ''}${win.has(i) ? ' win' : ''}"></i>`;
+        else if (i === pending && mySide === st.turn) stone = `<i class="st${mySide} pending${lifted ? ' lifted' : ''}"></i>`;
+        h += `<button class="${cls}" data-mv="${i}" ${v >= 0 || st.over ? 'tabindex="-1"' : ''} aria-label="${r + 1}행 ${c + 1}열">${stone}</button>`;
       }
       return h + '</div>';
     },
@@ -123,12 +128,19 @@
       for (const m of st.can) { const s = WEIGHT[m] + flips(st.b, m, st.turn).length * 2 + Math.random(); if (s > bs) { bs = s; best = m; } }
       return best;
     },
-    view(st, spec, mySide) {
+    view(st, spec, mySide, nameOf, colorOf, ui) {
       const can = new Set(mySide === st.turn ? st.can : []);
+      const pending = ui && ui.pending >= 0 && can.has(ui.pending) && !st.over ? ui.pending : -1;
+      const lifted = ui && ui.lifted;
+      const pf = pending >= 0 ? new Set(flips(st.b, pending, st.turn)) : new Set();
+      const flipped = (ui && ui.flipped) || new Set();
       let h = `<div class="mgb oth" style="--n:${RN}">`;
       for (let i = 0; i < RN * RN; i++) {
         const v = st.b[i];
-        h += `<button class="sq${can.has(i) ? ' can' : ''}" data-mv="${i}" aria-label="${Math.floor(i / RN) + 1}행 ${i % RN + 1}열">${v >= 0 ? `<i class="st${v}${i === st.last ? ' last' : ''}"></i>` : ''}</button>`;
+        let stone = '';
+        if (v >= 0) stone = `<i class="st${v}${i === st.last ? ' last placed' : ''}${flipped.has(i) ? ' flipped' : ''}"></i>`;
+        else if (i === pending && mySide === st.turn) stone = `<i class="st${mySide} pending${lifted ? ' lifted' : ''}"></i>`;
+        h += `<button class="sq${can.has(i) ? ' can' : ''}${pf.has(i) ? ' pf' : ''}" data-mv="${i}" aria-label="${Math.floor(i / RN) + 1}행 ${i % RN + 1}열">${stone}</button>`;
       }
       return h + '</div>';
     },
@@ -169,13 +181,14 @@
       }
       return best;
     },
-    view(st, spec, mySide) {
+    view(st, spec, mySide, nameOf, colorOf, ui) {
       const idx = mySide >= 0 ? mySide : 0, b = st.boards[idx];
       const done = new Set(linesOf(b, st.called).flat());
+      const hit = ui && ui.bingoHit;
       let h = `<div class="mgb bingo" style="--n:5">`;
       for (let i = 0; i < 25; i++) {
         const on = st.called.has(b[i]);
-        h += `<button class="bc${on ? ' on' : ''}${done.has(i) ? ' ln' : ''}${b[i] === st.last ? ' last' : ''}" data-mv="${b[i]}">${b[i]}</button>`;
+        h += `<button class="bc${on ? ' on' : ''}${done.has(i) ? ' ln' : ''}${b[i] === st.last ? ' last' : ''}${b[i] === hit ? ' bingo-hit' : ''}" data-mv="${b[i]}">${b[i]}</button>`;
       }
       return h + '</div>';
     },
@@ -187,6 +200,6 @@
       word: { name: '낱말 퍼즐', max: 4, min: 1, icon: '가', desc: '글자 블록으로 십자 낱말 채우기' },
       omok, othello, bingo
     },
-    linesOf, bingoBoard
+    linesOf, bingoBoard, flips
   };
 }
