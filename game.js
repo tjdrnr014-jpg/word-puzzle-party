@@ -241,7 +241,7 @@ function raceRows() { // 순위표: [{slot, name, ms, left, miss, me}]
 
 function pushPresence() {
   if (!O || !O.room) return;
-  const g = S.game, pres = { n: O.name, s: O.slot, st: O.st, h: O.host, c: O.host ? { mode: S.mode, level: S.level } : null };
+  const g = S.game, pres = { n: O.name, s: O.slot, st: O.st, h: O.host, ch: O.mine, c: O.host ? { mode: S.mode, level: S.level } : null };
   if (g && g.online) {
     const b = g.boards[0];
     Object.assign(pres, { gid: g.gid, g: O.host ? { gid: g.gid, level: g.level, num: g.num, mode: g.mode } : null, b: boardString(b), m: b.mistakes, u: HINTS - b.hints, l: leftCount(b), d: b.doneAt ? b.doneAt - g.start : 0 });
@@ -260,11 +260,11 @@ async function enterRoom(code, create) {
   let room;
   try { room = await roomNS.join('np-' + code); } catch (e) { S.err = '방에 들어가지 못했어요. 잠시 뒤 다시 해 주세요.'; render(); return; }
   if (STANDALONE) try { history.replaceState(null, '', '#' + code); } catch {}
-  O = { room, code, st: 0, slot: -1, host: create, name: nick || '플레이어', peers: [], ready: false };
+  O = { room, code, st: 0, slot: -1, host: create, name: nick || '플레이어', peers: [], ready: false, chat: [], mine: [], seen: {}, open: false, unread: 0 };
   S.err = ''; S.code = code; S.screen = 'lobby'; S.game = null;
   room.onPeers(ch => { if (O && O.room === room) { O.peers = ch.peers.filter(p => p.kind === 'viewer'); onPeersUpdate(); } }, () => { if (O && O.room === room) { S.err = '연결이 끊겼어요.'; leaveRoom(); } });
   pushPresence();
-  render();
+  render(); renderChat();
   setTimeout(() => { if (!O || O.room !== room) return; pickSlot(); O.ready = true; pushPresence(); onPeersUpdate(); }, 1500);
 }
 
@@ -277,11 +277,12 @@ function pickSlot() {
 function leaveRoom() {
   if (O && O.room) O.room.leave().catch(() => {});
   if (STANDALONE) try { history.replaceState(null, '', location.pathname); } catch {}
-  O = null; S.game = null; S.screen = 'online'; render();
+  O = null; S.game = null; S.screen = 'online'; render(); renderChat();
 }
 
 function onPeersUpdate() {
   if (!O) return;
+  readChat();
   let dirty = false;
   const others = O.peers.filter(p => !p.sameTab);
   if (O.ready) {
@@ -326,6 +327,7 @@ function render(fx) {
   else { renderGame(); if (S.screen === 'result') renderResult(); }
   if (keep) { const el = document.getElementById(keep[0]); if (el) { el.value = keep[1]; el.focus(); try { el.setSelectionRange(keep[2], keep[2]); } catch {} } }
   if (fx) applyFx(fx);
+  document.body.classList.toggle('playing', S.screen === 'play' || S.screen === 'result');
 }
 
 const logo = () => `<div class="logo">${'낱말 퍼즐 파티'.split('').map(ch => ch === ' ' ? '<span class="gap"></span>' : `<span>${ch}</span>`).join('')}</div>`;
@@ -551,6 +553,77 @@ function renderResult() {
   body += prog + (isHost ? ask : '');
   app.insertAdjacentHTML('beforeend', `<div class="modal"><div class="res">${body}${wait}<div class="btns" style="margin-top:14px">${btns}</div></div></div>`);
 }
+
+
+// ---------- 채팅 (온라인 방) ----------
+// 각자 최근 메시지 5개를 자기 상태에 실어 보내고, 받은 쪽에서 모아 보여 준다.
+const chatBox = document.createElement('div');
+chatBox.id = 'chat';
+document.body.appendChild(chatBox);
+const QUICK = ['좋아요!', '잠깐만요', '한 판 더!', '어려워요 ㅠㅠ'];
+
+function readChat() {
+  let added = false;
+  for (const p of O.peers) {
+    if (p.sameTab || !Array.isArray(p.presence.ch)) continue;
+    for (const m of p.presence.ch.slice(-5)) {
+      if (!Array.isArray(m) || typeof m[1] !== 'string') continue;
+      const id = p.peer + ':' + m[0];
+      if (O.seen[id]) continue;
+      O.seen[id] = 1;
+      const s = p.presence.s;
+      O.chat.push({ slot: s >= 0 && s < 4 ? s : -1, name: String(p.presence.n || '플레이어').slice(0, 8), text: m[1].slice(0, 80), t: +m[0] || 0 });
+      added = true;
+      if (!O.open) O.unread++;
+    }
+  }
+  if (added) { O.chat = O.chat.slice(-60); renderChat(); }
+}
+
+function sendChat(text) {
+  text = String(text || '').replace(/\s+/g, ' ').trim().slice(0, 80);
+  if (!O || !text) return;
+  const t = Date.now();
+  O.mine = O.mine.concat([[t, text]]).slice(-5);
+  O.chat.push({ slot: O.slot, name: O.name, text, t, me: true });
+  O.chat = O.chat.slice(-60);
+  pushPresence();
+  renderChat(true);
+}
+
+function renderChat(focus) {
+  document.body.classList.toggle('online', !!O);
+  if (!O) { chatBox.innerHTML = ''; return; }
+  const inp = document.getElementById('chatIn');
+  const draft = inp ? inp.value : '', hadFocus = inp && document.activeElement === inp;
+  if (!O.open) {
+    chatBox.innerHTML = `<button class="chatbtn" id="chatOpen" aria-label="채팅 열기"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/></svg>${O.unread ? `<b>${O.unread > 9 ? '9+' : O.unread}</b>` : ''}</button>`;
+    return;
+  }
+  const last = O.chat[O.chat.length - 1];
+  chatBox.innerHTML = `<div class="chatpanel" role="dialog" aria-label="채팅">
+    <div class="chathead"><span>채팅</span><button id="chatClose" aria-label="채팅 닫기">✕</button></div>
+    <div class="chatlog" id="chatLog">${O.chat.length ? O.chat.map(m => `<div class="msg${m.me ? ' me' : ''}" style="--pc:${m.slot >= 0 ? COLORS[m.slot] : 'var(--muted)'}"><span class="nm">${esc(m.me ? '나' : m.name)}</span><span class="tx">${esc(m.text)}</span></div>`).join('') : '<p class="sub">아직 메시지가 없어요. 인사해 보세요!</p>'}</div>
+    <div class="quick">${QUICK.map(q => `<button data-quick="${esc(q)}">${esc(q)}</button>`).join('')}</div>
+    <form class="chatform" id="chatForm"><input id="chatIn" maxlength="80" placeholder="메시지 보내기" autocomplete="off" value="${esc(focus === true ? '' : draft)}"><button class="btn small">보내기</button></form>
+  </div>`;
+  const log = document.getElementById('chatLog');
+  log.scrollTop = log.scrollHeight;
+  if (focus === true || hadFocus) document.getElementById('chatIn').focus();
+}
+
+chatBox.addEventListener('click', e => {
+  const t = e.target.closest('button');
+  if (!t || !O) return;
+  if (t.id === 'chatOpen') { O.open = true; O.unread = 0; renderChat(true); }
+  else if (t.id === 'chatClose') { O.open = false; renderChat(); }
+  else if (t.dataset.quick) sendChat(t.dataset.quick);
+});
+chatBox.addEventListener('submit', e => {
+  e.preventDefault();
+  const el = document.getElementById('chatIn');
+  if (el) { sendChat(el.value); }
+});
 
 // ---------- 입력 ----------
 app.addEventListener('pointerdown', e => {
