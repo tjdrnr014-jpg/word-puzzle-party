@@ -339,7 +339,9 @@ function onPeersUpdate() {
     const h = others.filter(p => p.presence.h).sort((a, z) => a.presence.s - z.presence.s)[0];
     const spec = h && h.presence.g;
     if (spec && typeof spec.gid === 'string' && spec.gid !== O.skip && spec.kind && spec.kind !== 'word' && MG.games[spec.kind] && Array.isArray(spec.pl) && (!O.mg || O.mg.spec.gid !== spec.gid)) {
-      startMini({ gid: spec.gid, kind: spec.kind, pl: spec.pl.slice(0, 4).map(x => +x), opt: { lines: spec.opt && +spec.opt.lines === 5 ? 5 : 3 }, seed: +spec.seed | 0 });
+      const bank = {};
+      if (spec.opt && spec.opt.bank && typeof spec.opt.bank === 'object') for (const k in spec.opt.bank) if (/^\d$/.test(k) && isFinite(+spec.opt.bank[k])) bank[k] = Math.round(+spec.opt.bank[k]);
+      startMini({ gid: spec.gid, kind: spec.kind, pl: spec.pl.slice(0, 4).map(x => +x), opt: { lines: spec.opt && +spec.opt.lines === 5 ? 5 : 3, bank }, seed: +spec.seed | 0 });
       return;
     }
     if (spec && typeof spec.gid === 'string' && spec.gid !== O.skip && !spec.kind && (!S.game || S.game.gid !== spec.gid) && (spec.mode === 'coop' || spec.mode === 'race')) {
@@ -367,10 +369,21 @@ function hostStartMini() {
   const G = MG.games[O.kind];
   let pl = players().map(p => p.presence.s).filter(s => s >= 0 && s < G.max);
   if (pl.length < 2) pl = [O.slot, 9]; // 혼자면 컴퓨터와 둔다
-  const r = O.round % pl.length; // 판마다 먼저 두는 사람이 바뀐다
+  // 칩·돈은 같은 게임의 지난 판에서 이어진다
+  const prev = O.lastEnd && O.lastEnd.kind === O.kind ? O.lastEnd : null;
+  let bank = {};
+  if (G.bank !== undefined) {
+    pl.forEach(s => { bank[s] = prev && prev.bank[s] !== undefined ? prev.bank[s] : G.bank; });
+    if (O.kind === 'poker') {
+      const ok = pl.filter(s => bank[s] >= 100);
+      if (ok.length >= 2) pl = ok; else pl.forEach(s => { bank[s] = G.bank; }); // 칩이 모자라면 모두 다시 1만 칩
+    }
+  }
+  let r = O.round % pl.length; // 판마다 먼저 두는 사람이 바뀐다
+  if (O.kind === 'gostop' && prev && pl.includes(prev.winner)) r = pl.indexOf(prev.winner); // 고스톱: 이긴 사람이 선
   O.round++;
   pl = pl.slice(r).concat(pl.slice(0, r));
-  startMini({ gid: Math.random().toString(36).slice(2, 10), kind: O.kind, pl, opt: { lines: S.lines }, seed: Math.floor(Math.random() * 1e9) });
+  startMini({ gid: Math.random().toString(36).slice(2, 10), kind: O.kind, pl, opt: { lines: S.lines, bank }, seed: Math.floor(Math.random() * 1e9) });
 }
 function startMini(spec) {
   S.game = null;
@@ -386,7 +399,15 @@ function mergeMoves() {
   let n = 0; while (all[n] !== undefined) n++;
   m.moves = all.slice(0, n);
   m.st = G.replay(m.spec, m.moves);
-  if (m.st.over) return;
+  if (m.st.over) {
+    if (m.st.delta && (!O.lastEnd || O.lastEnd.gid !== m.spec.gid)) {
+      const bank = {};
+      m.spec.pl.forEach((s, i) => { bank[s] = (m.spec.opt.bank && m.spec.opt.bank[s] !== undefined ? m.spec.opt.bank[s] : G.bank) + m.st.delta[i]; });
+      const prevWin = O.lastEnd && O.lastEnd.kind === m.spec.kind ? O.lastEnd.winner : undefined;
+      O.lastEnd = { kind: m.spec.kind, gid: m.spec.gid, bank, winner: m.st.winners.length ? m.st.winners[0] : prevWin };
+    }
+    return;
+  }
   // 컴퓨터 차례면 방장이 대신 둔다
   if (m.spec.pl[m.st.turn] === 9 && O.host && !m.cpuT) {
     m.cpuT = setTimeout(() => {
@@ -505,6 +526,8 @@ function optionCard() {
   if (O.kind === 'word') return modeCard(Math.max(2, players().length), true);
   if (O.kind === 'bingo') return `<section class="card"><h2>어떻게 할까요?</h2><div class="modes">
       ${[3, 5].map(n => `<button class="mode" data-lines="${n}" aria-pressed="${S.lines === n}"><b>${n}줄 빙고</b><small>${n === 3 ? '빠르게 한 판' : '길게 즐기기'}</small></button>`).join('')}</div></section>`;
+  if (O.kind === 'poker') return `<section class="card"><h2>규칙</h2><p class="sub" style="text-align:left;margin:0">모두 1만 칩으로 시작하고 한 판에 100칩씩 내요. 카드를 받을 때마다 체크/콜, 하프, 다이 중에 골라요. 7장 중 가장 좋은 5장으로 겨뤄요. 칩은 다음 판으로 이어져요.</p></section>`;
+  if (O.kind === 'gostop') return `<section class="card"><h2>규칙</h2><p class="sub" style="text-align:left;margin:0">점 100원. 2명은 맞고(7점), 3~4명은 3점부터 고/스톱. 4명이면 마지막 사람이 광팔이로 광·쌍피·조커 한 장마다 500원씩 받아요. 이긴 사람이 선이에요.</p></section>`;
   return `<section class="card"><h2>규칙</h2><p class="sub" style="text-align:left;margin:0">${O.kind === 'omok' ? '흑이 먼저 둬요. 가로, 세로, 대각선으로 다섯 알을 먼저 이으면 이겨요.' : '흑이 먼저 둬요. 상대 돌을 내 돌 사이에 끼우면 뒤집혀요. 끝났을 때 돌이 많은 쪽이 이겨요.'} 판마다 먼저 두는 사람이 바뀌어요.</p></section>`;
 }
 
@@ -540,7 +563,8 @@ function renderMini() {
     let v = '';
     if (m.spec.kind === 'othello') v = st.count[i] + '개';
     else if (m.spec.kind === 'bingo') v = st.lines[i] + '/' + st.goal + '줄';
-    return `<div class="pr${s === turnSlot ? ' turn' : ''}" style="--pc:${colorOf(s)}">${m.spec.kind !== 'bingo' ? `<i class="st${i}"></i>` : '<i class="dot"></i>'}<span>${esc(nameOf(s))}${s === O.slot ? '(나)' : ''}${G.side(i) ? ' · ' + G.side(i) : ''}</span>${v ? `<b>${v}</b>` : ''}${s === turnSlot ? '<em>차례</em>' : ''}</div>`;
+    else if (G.rowVal) v = G.rowVal(st, i);
+    return `<div class="pr${s === turnSlot ? ' turn' : ''}" style="--pc:${colorOf(s)}">${m.spec.kind === 'omok' || m.spec.kind === 'othello' ? `<i class="st${i}"></i>` : '<i class="dot"></i>'}<span>${esc(nameOf(s))}${s === O.slot ? '(나)' : ''}${G.side(i) ? ' · ' + G.side(i) : ''}</span>${v ? `<b>${v}</b>` : ''}${s === turnSlot ? '<em>차례</em>' : ''}</div>`;
   }).join('');
   const gone = pl.filter(s => s !== 9 && !players().some(p => p.presence.s === s));
   let msg;
@@ -548,13 +572,14 @@ function renderMini() {
   else if (gone.length) msg = `${gone.map(nameOf).join(', ')}님이 나갔어요.`;
   else if (turnSlot === O.slot) msg = m.spec.kind === 'bingo' ? '내 차례예요. 부를 숫자를 누르세요!' : st.passed ? '상대가 둘 곳이 없어서 한 번 더 둬요!' : '내 차례예요!';
   else msg = mySide < 0 ? '구경하는 중이에요.' : `${nameOf(turnSlot)} 차례예요…`;
+  if (!st.over && !gone.length && G.msg) msg = G.msg(st, m.spec, mySide, nameOf) || msg;
   const last = O.chat.slice(-2);
   app.innerHTML = `<div class="top"><button class="home" id="home" aria-label="대기실로"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linejoin="round"><path d="M3 11 12 3l9 8v10h-6v-6H9v6H3z"/></svg></button>
     <h1>${G.name}${m.spec.kind === 'bingo' ? ' · ' + st.goal + '줄' : ''}</h1>${m.spec.kind === 'bingo' && st.last ? `<span class="time">${st.last}</span>` : ''}</div>
     <div class="mgwrap"><div class="mgpanel">
-      <div class="prs">${rows}</div>
+      <div class="prs${G.rowVal ? ' col' : ''}">${rows}</div>
       <p class="mgmsg${turnSlot === O.slot ? ' mine' : ''}">${esc(msg)}</p>
-      <div class="mgbox" id="mgbox">${G.view(st, m.spec, mySide)}</div>
+      <div class="mgbox" id="mgbox">${G.view(st, m.spec, mySide, nameOf, colorOf)}</div>
       ${m.spec.kind === 'bingo' && st.called.size ? `<p class="called">부른 숫자: ${[...st.called].join(', ')}</p>` : ''}
       <button class="chatline" id="chatOpen2">${last.length ? last.map(x => `<div style="--pc:${x.slot >= 0 ? COLORS[x.slot] : 'var(--muted)'}"><b>${esc(x.me ? '나' : x.name)}</b> ${esc(x.text)}</div>`).join('') : '<div class="dim">채팅을 누르면 메시지를 보낼 수 있어요</div>'}</button>
     </div></div>`;
@@ -566,7 +591,7 @@ function renderMini() {
   }
   if (m.shown && !m.dismissed) {
     const isHost = O.host;
-    const sub = m.spec.kind === 'othello' ? `흑 ${st.count[0]} : 백 ${st.count[1]}` : m.spec.kind === 'bingo' ? `${st.called.size}개 불렀어요` : `${st.n}수`;
+    const sub = G.resultSub ? G.resultSub(st, m.spec, nameOf) : m.spec.kind === 'othello' ? `흑 ${st.count[0]} : 백 ${st.count[1]}` : m.spec.kind === 'bingo' ? `${st.called.size}개 불렀어요` : `${st.n}수`;
     app.insertAdjacentHTML('beforeend', `<div class="modal"><div class="res"><h2>${esc(msg)}</h2><p class="sub">${sub}</p>
       ${pl.includes(O.slot) ? `<div class="stars" style="letter-spacing:0">${st.winners.includes(O.slot) ? '🎉' : st.winners.length ? '😢' : '🤝'}</div>` : ''}
       ${isHost ? '' : '<p class="sub">방장이 한 판 더를 누르면 바로 시작해요.</p>'}
