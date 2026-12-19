@@ -10,6 +10,15 @@
           }
         }
       }
+    },
+    "lobby": {
+      ".read": true,
+      "$room": {
+        "$id": {
+          ".write": "$room.matches(/^np-[a-z0-9]{4}$/) && $id.matches(/^[a-z0-9]{1,12}$/)",
+          ".validate": "!newData.exists() || (newData.child('k').isString() && newData.child('k').val().length <= 10 && newData.child('nm').isString() && newData.child('nm').val().length <= 20 && newData.child('t').isNumber())"
+        }
+      }
     }
   }
 }

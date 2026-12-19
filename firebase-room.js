@@ -12,6 +12,9 @@
     async function join(name) {
       const roomRef = db.ref('rooms/' + name + '/p');
       const myRef = roomRef.child(myId);
+      const lobbyRef = db.ref('lobby/' + name + '/' + myId);
+      let meta = null;
+      const sendMeta = () => { if (meta && !left) { lobbyRef.onDisconnect().remove(); lobbyRef.set(Object.assign({}, meta, { t: firebase.database.ServerValue.TIMESTAMP })).catch(() => {}); } };
       // 연결이 되는지 먼저 확인 (8초)
       await new Promise((resolve, reject) => {
         const t = setTimeout(() => { db.ref('.info/connected').off('value', h); reject(new Error('upstream_error')); }, 8000);
@@ -28,7 +31,7 @@
       const send = () => { timer = 0; if (!left) myRef.set({ j: JSON.stringify(mine), t: firebase.database.ServerValue.TIMESTAMP }).catch(() => {}); };
       myRef.onDisconnect().remove();
       // 다시 연결되면 내 상태를 다시 올리고 끊김 시 지우기도 다시 건다
-      const onConn = s => { if (s.val() === true && !left) { myRef.onDisconnect().remove(); send(); } };
+      const onConn = s => { if (s.val() === true && !left) { myRef.onDisconnect().remove(); send(); sendMeta(); } };
       db.ref('.info/connected').on('value', onConn);
       const onVal = s => {
         const v = s.val() || {}, next = {};
@@ -48,16 +51,40 @@
           return Promise.resolve();
         },
         peers: () => snap || build(),
+        // 방 목록(lobby/방이름/내아이디)에 보일 정보
+        meta(d) { meta = { k: String(d.k || 'word').slice(0, 10), nm: String(d.nm || '').slice(0, 20), h: d.h ? 1 : 0, p: d.p ? 1 : 0, s: d.s ? 1 : 0 }; sendMeta(); },
         onPeers(h) { handlers.push(h); fire(); return () => { handlers = handlers.filter(x => x !== h); }; },
         connected: () => true, onConnection: () => () => {},
         emit: () => Promise.resolve(), on: () => () => {},
         leave() {
           if (left) return Promise.resolve();
           left = true; roomRef.off('value', onVal); db.ref('.info/connected').off('value', onConn);
+          lobbyRef.remove().catch(() => {}); lobbyRef.onDisconnect().cancel().catch(() => {});
           return myRef.remove().catch(() => {});
         }
       };
     }
     window.claude = { use: async n => (n === 'room' ? { join } : null) };
+    // 열린 방 목록: lobby/np-xxxx/<아이디> = { k: 게임, nm: 방 이름, h: 방장, p: 게임 중, s: 자리 있음, t }
+    window.NP_LOBBY = {
+      watch(cb, onErr) {
+        const ref = db.ref('lobby');
+        const h = snap => {
+          const v = snap.val() || {}, out = [], old = Date.now() - 12 * 3600e3;
+          for (const room in v) {
+            const m = /^np-([a-z0-9]{4})$/.exec(room);
+            if (!m || !v[room]) continue;
+            const es = Object.values(v[room]).filter(e => e && typeof e.k === 'string' && !(e.t < old));
+            if (!es.length) continue;
+            const host = es.find(e => e.h) || es[0];
+            out.push({ code: m[1], k: host.k, nm: String(host.nm || ''), n: es.filter(e => e.s).length, playing: es.some(e => e.p), t: Math.min(...es.map(e => +e.t || 0)) });
+          }
+          out.sort((a, z) => z.t - a.t);
+          cb(out);
+        };
+        ref.on('value', h, e => onErr && onErr(e));
+        return () => ref.off('value', h);
+      }
+    };
   }
 }

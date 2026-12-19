@@ -19,7 +19,7 @@ const key = (r, c) => r + ',' + c;
 
 function freshState() {
   return {
-    screen: 'menu', count: 2, mode: 'coop', level: 6,
+    screen: 'home', count: 2, mode: 'coop', level: 6, lines: 3, kind: 'word', rooms: null, roomsErr: '', joinCode: '', rname: '',
     names: store.get('names2', DEFAULT_NAMES.slice()), flip: false, auto: true,
     nick: store.get('nick', ''), code: '', err: '', game: null, clears: store.get('clears', {})
   };
@@ -204,7 +204,8 @@ function players() { // 자리(색)가 있는 사람 모두, 나 포함
   if (!O) return [];
   return O.peers.filter(p => p.presence.s >= 0 && p.presence.s < 4).sort((a, z) => a.presence.s - z.presence.s);
 }
-const nameOf = slot => { const p = players().find(p => p.presence.s === slot); return p ? String(p.presence.n || DEFAULT_NAMES[slot]).slice(0, 8) : DEFAULT_NAMES[slot]; };
+const colorOf = s => s === 9 ? 'var(--muted)' : COLORS[s] || 'var(--muted)';
+const nameOf = slot => { if (slot === 9) return '컴퓨터'; const p = players().find(p => p.presence.s === slot); return p ? String(p.presence.n || DEFAULT_NAMES[slot]).slice(0, 8) : DEFAULT_NAMES[slot]; };
 
 // 칸마다 "블록번호.사람.시각" 을 | 로 이어 보낸다. 빈칸은 비워 둔다.
 function boardString(b) {
@@ -260,27 +261,38 @@ function raceRows() { // 순위표: [{slot, name, ms, left, miss, me}]
 
 function pushPresence() {
   if (!O || !O.room) return;
-  const g = S.game, pres = { n: O.name, s: O.slot, st: O.st, h: O.host, ch: O.mine, c: O.host ? { mode: S.mode, level: S.level } : null };
-  if (g && g.online) {
+  const g = S.game, pres = { n: O.name, s: O.slot, st: O.st, h: O.host, ch: O.mine, k: O.kind, rn: O.rname, c: O.host ? { mode: S.mode, lines: S.lines } : null, mv: null };
+  if (O.mg) {
+    Object.assign(pres, { gid: O.mg.spec.gid, g: O.host ? O.mg.spec : null, mv: O.mg.mine, b: null, m: 0, u: 0, l: 0, d: 0 });
+  } else if (g && g.online) {
     const b = g.boards[0];
     Object.assign(pres, { gid: g.gid, g: O.host ? { gid: g.gid, level: g.level, num: g.num, mode: g.mode } : null, b: boardString(b), m: b.mistakes, u: HINTS - b.hints, l: leftCount(b), d: b.doneAt ? b.doneAt - g.start : 0 });
   } else Object.assign(pres, { gid: null, g: null, b: null, m: 0, u: 0, l: 0, d: 0 });
   O.room.presence(pres).catch(() => {});
+  // 방 목록에 보일 정보 (바뀌었을 때만 보낸다)
+  if (O.room.meta) {
+    const meta = { k: O.kind, nm: O.rname || '', h: O.host ? 1 : 0, p: (O.mg && !O.mg.st.over) || (g && g.online && !g.end) ? 1 : 0, s: O.slot >= 0 ? 1 : 0 };
+    const ms = JSON.stringify(meta);
+    if (ms !== O.metaStr) { O.metaStr = ms; O.room.meta(meta); }
+  }
 }
 
 const CODE_CH = 'abcdefghjkmnpqrstuvwxyz23456789';
-async function enterRoom(code, create) {
+async function enterRoom(code, create, kind, rname) {
   const nick = (document.getElementById('nick')?.value || S.nick || '').trim().slice(0, 8);
   S.nick = nick; store.set('nick', nick);
   if (!roomNS) return;
   code = code.toLowerCase().replace(/[^a-z0-9]/g, '');
   if (code.length < 4) { S.err = '방 코드 4자리를 넣어 주세요.'; render(); return; }
+  if (!create && S.joinCode && S.joinCode !== '*' && code !== S.joinCode) { S.err = '방 코드가 맞지 않아요.'; render(); return; }
+  if (!create && !kind && S.rooms) { const r = S.rooms.find(r => r.code === code); if (r) { kind = r.k; rname = r.nm; } }
   S.err = '방에 들어가는 중…'; render();
   let room;
   try { room = await roomNS.join('np-' + code); } catch (e) { S.err = '방에 들어가지 못했어요. 잠시 뒤 다시 해 주세요.'; render(); return; }
   if (STANDALONE) try { history.replaceState(null, '', '#' + code); } catch {}
-  O = { room, code, st: 0, slot: -1, host: create, name: nick || '플레이어', peers: [], ready: false, chat: [], mine: [], seen: {}, open: false, unread: 0 };
-  S.err = ''; S.code = code; S.screen = 'lobby'; S.game = null;
+  O = { room, code, st: 0, slot: -1, host: create, name: nick || '플레이어', peers: [], ready: false, chat: [], mine: [], seen: {}, open: false, unread: 0,
+    kind: MG.games[kind] ? kind : 'word', rname: String(rname || '').slice(0, 20), mg: null, round: 0, skip: '', metaStr: '' };
+  S.err = ''; S.code = code; S.screen = 'lobby'; S.game = null; S.joinCode = '';
   room.onPeers(ch => { if (O && O.room === room) { O.peers = ch.peers.filter(p => p.kind === 'viewer'); onPeersUpdate(); } }, () => { if (O && O.room === room) { S.err = '연결이 끊겼어요.'; leaveRoom(); } });
   pushPresence();
   render(); renderChat();
@@ -288,20 +300,28 @@ async function enterRoom(code, create) {
 }
 
 function pickSlot() {
+  learnKind();
   const taken = O.peers.filter(p => !p.sameTab).map(p => p.presence.s);
-  O.slot = [0, 1, 2, 3].find(s => !taken.includes(s)) ?? -1;
+  O.slot = [0, 1, 2, 3].slice(0, MG.games[O.kind].max).find(s => !taken.includes(s)) ?? -1;
   O.st = Date.now();
 }
 
 function leaveRoom() {
   if (O && O.room) O.room.leave().catch(() => {});
   if (STANDALONE) try { history.replaceState(null, '', location.pathname); } catch {}
-  O = null; S.game = null; S.screen = 'online'; render(); renderChat();
+  O = null; S.game = null; S.screen = 'home'; render(); renderChat();
+}
+// 방장(또는 먼저 온 사람)의 상태에서 방의 게임 종류와 이름을 배운다
+function learnKind() {
+  if (O.host) return;
+  const src = O.peers.filter(p => !p.sameTab && MG.games[p.presence.k]).sort((a, z) => (z.presence.h ? 1 : 0) - (a.presence.h ? 1 : 0))[0];
+  if (src) { O.kind = src.presence.k; if (src.presence.rn) O.rname = String(src.presence.rn).slice(0, 20); }
 }
 
 function onPeersUpdate() {
   if (!O) return;
   readChat();
+  learnKind();
   let dirty = false;
   const others = O.peers.filter(p => !p.sameTab);
   if (O.ready) {
@@ -318,20 +338,73 @@ function onPeersUpdate() {
   if (!O.host) {
     const h = others.filter(p => p.presence.h).sort((a, z) => a.presence.s - z.presence.s)[0];
     const spec = h && h.presence.g;
-    if (spec && typeof spec.gid === 'string' && (!S.game || S.game.gid !== spec.gid) && (spec.mode === 'coop' || spec.mode === 'race')) {
+    if (spec && typeof spec.gid === 'string' && spec.gid !== O.skip && spec.kind && spec.kind !== 'word' && MG.games[spec.kind] && Array.isArray(spec.pl) && (!O.mg || O.mg.spec.gid !== spec.gid)) {
+      startMini({ gid: spec.gid, kind: spec.kind, pl: spec.pl.slice(0, 4).map(x => +x), opt: { lines: spec.opt && +spec.opt.lines === 5 ? 5 : 3 }, seed: +spec.seed | 0 });
+      return;
+    }
+    if (spec && typeof spec.gid === 'string' && spec.gid !== O.skip && !spec.kind && (!S.game || S.game.gid !== spec.gid) && (spec.mode === 'coop' || spec.mode === 'race')) {
       startGame({ gid: spec.gid, level: Math.max(1, Math.min(6, +spec.level || 1)), num: Math.max(1, Math.floor(+spec.num || 1)), mode: spec.mode });
       return;
     }
   }
   mergePeers();
+  if (O.mg) mergeMoves();
   if (dirty) pushPresence();
-  if (S.screen === 'lobby' || S.screen === 'play' || S.screen === 'result') render();
+  if (S.screen === 'lobby' || S.screen === 'play' || S.screen === 'result' || S.screen === 'mg') render();
 }
 function myPeer() { const me = O.peers.find(p => p.sameTab); return me ? me.peer : ''; }
 
 function hostStart(level, num) {
   S.level = level;
+  if (O && O.kind !== 'word') { hostStartMini(); return; }
+  if (O) O.mg = null;
   startGame({ gid: Math.random().toString(36).slice(2, 10), level, num: num || newNum(), mode: S.mode });
+}
+
+// ---------- 오목 · 오셀로 · 빙고 (온라인 방) ----------
+// 각자 자기가 둔 수를 [순번, 수] 로 상태에 싣고, 모두의 수를 순번대로 모아 판을 다시 만든다.
+function hostStartMini() {
+  const G = MG.games[O.kind];
+  let pl = players().map(p => p.presence.s).filter(s => s >= 0 && s < G.max);
+  if (pl.length < 2) pl = [O.slot, 9]; // 혼자면 컴퓨터와 둔다
+  const r = O.round % pl.length; // 판마다 먼저 두는 사람이 바뀐다
+  O.round++;
+  pl = pl.slice(r).concat(pl.slice(0, r));
+  startMini({ gid: Math.random().toString(36).slice(2, 10), kind: O.kind, pl, opt: { lines: S.lines }, seed: Math.floor(Math.random() * 1e9) });
+}
+function startMini(spec) {
+  S.game = null;
+  O.mg = { spec, mine: [], moves: [], st: MG.games[spec.kind].replay(spec, []), shown: false };
+  S.screen = 'mg';
+  mergeMoves(); pushPresence(); render();
+}
+function mergeMoves() {
+  const m = O.mg, G = MG.games[m.spec.kind], all = [];
+  const add = list => { if (Array.isArray(list)) for (const x of list) if (Array.isArray(x) && x[0] >= 0 && x[0] < 700 && all[x[0]] === undefined) all[x[0]] = +x[1]; };
+  add(m.mine);
+  O.peers.forEach(p => { if (!p.sameTab && p.presence.gid === m.spec.gid) add(p.presence.mv); });
+  let n = 0; while (all[n] !== undefined) n++;
+  m.moves = all.slice(0, n);
+  m.st = G.replay(m.spec, m.moves);
+  if (m.st.over) return;
+  // 컴퓨터 차례면 방장이 대신 둔다
+  if (m.spec.pl[m.st.turn] === 9 && O.host && !m.cpuT) {
+    m.cpuT = setTimeout(() => {
+      if (!O || O.mg !== m) return;
+      m.cpuT = 0;
+      if (m.st.over || m.spec.pl[m.st.turn] !== 9) return;
+      m.mine.push([m.moves.length, G.cpu(m.st)]);
+      mergeMoves(); pushPresence(); render();
+    }, 650);
+  }
+}
+function miniMove(v) {
+  const m = O && O.mg;
+  if (!m) return;
+  const G = MG.games[m.spec.kind];
+  if (m.st.over || m.spec.pl[m.st.turn] !== O.slot || !G.legal(m.st, v)) return;
+  m.mine.push([m.moves.length, v]);
+  mergeMoves(); pushPresence(); render();
 }
 
 // ---------- 화면 그리기 ----------
@@ -339,14 +412,17 @@ const fmt = ms => { const s = Math.max(0, Math.floor(ms / 1000)); return Math.fl
 
 function render(fx) {
   const ae = document.activeElement, keep = ae && ae.id && ae.tagName === 'INPUT' ? [ae.id, ae.value, ae.selectionStart] : null;
-  if (S.screen === 'menu') renderMenu();
-  else if (S.screen === 'online') renderOnline();
+  if (S.screen === 'menu' || S.screen === 'online') S.screen = 'home';
+  if (S.screen !== 'home' && S.screen !== 'create' && !O) S.screen = 'home';
+  if (S.screen === 'home') renderHome();
+  else if (S.screen === 'create') renderCreate();
   else if (S.screen === 'lobby') renderLobby();
-  else if (!S.game) { S.screen = 'menu'; renderMenu(); }
+  else if (S.screen === 'mg') { if (O && O.mg) renderMini(); else { S.screen = 'lobby'; renderLobby(); } }
+  else if (!S.game) { S.screen = 'lobby'; renderLobby(); }
   else { renderGame(); if (S.screen === 'result') renderResult(); }
   if (keep) { const el = document.getElementById(keep[0]); if (el) { el.value = keep[1]; el.focus(); try { el.setSelectionRange(keep[2], keep[2]); } catch {} } }
   if (fx) applyFx(fx);
-  document.body.classList.toggle('playing', S.screen === 'play' || S.screen === 'result');
+  document.body.classList.toggle('playing', S.screen === 'play' || S.screen === 'result' || S.screen === 'mg');
 }
 
 const logo = () => `<div class="logo">${'낱말 퍼즐 파티'.split('').map(ch => ch === ' ' ? '<span class="gap"></span>' : `<span>${ch}</span>`).join('')}</div>`;
@@ -384,47 +460,118 @@ const levelCard = () => `<section class="card"><h2>난이도</h2>
     </section>`;
 const newNum = () => 1 + Math.floor(Math.random() * 99999);
 
-function renderOnline() {
-  app.innerHTML = `<div class="menu"><div class="menu-in">
-    <div class="sharebar"><button class="back" id="toMenu">← 처음으로</button>${SHARE}</div>
-    ${logo()}
-    <section class="card"><h2>온라인으로 하기</h2>
-      <label class="field"><span>내 이름</span><input id="nick" maxlength="8" placeholder="이름 (8자까지)" value="${esc(S.nick)}"></label>
-      <button class="btn" id="mkRoom" style="margin-top:14px" ${roomState !== 'ok' ? 'disabled' : ''}>${roomState === 'wait' ? '연결 확인 중…' : '방 만들기'}</button>
-      <div class="or">또는 친구 방에 들어가기</div>
-      <div class="row"><input id="code" class="codein" maxlength="4" placeholder="방 코드" value="${esc(S.code.toUpperCase())}" autocomplete="off" autocapitalize="characters"><button class="btn small" id="joinRoom" ${roomState !== 'ok' ? 'disabled' : ''}>들어가기</button></div>
-      ${S.err ? `<p class="err">${esc(S.err)}</p>` : ''}
+const TITLE = '어서와 우리의 게임 이야';
+const gameIcon = k => `<span class="gico g-${k}">${MG.games[k].icon}</span>`;
+const newCode = () => { let c = ''; for (let i = 0; i < 4; i++) c += CODE_CH[Math.floor(Math.random() * CODE_CH.length)]; return c; };
+
+// 첫 화면: 열린 방 목록 + 방 만들기
+function renderHome() {
+  const off = roomState !== 'ok';
+  const rooms = S.rooms || [];
+  const codeRow = `<div class="row join"><input id="code" class="codein" maxlength="4" placeholder="방 코드" value="${esc(S.code.toUpperCase())}" autocomplete="off" autocapitalize="characters"><button class="btn small" id="joinRoom" ${off ? 'disabled' : ''}>입장</button></div>${S.err ? `<p class="err">${esc(S.err)}</p>` : ''}`;
+  const list = rooms.map(r => {
+    const G = MG.games[r.k] || MG.games.word;
+    const open = S.joinCode === r.code;
+    return `<div class="room${open ? ' open' : ''}"><button class="rhead" data-room="${esc(r.code)}">${gameIcon(MG.games[r.k] ? r.k : 'word')}<span class="rt"><b>${esc(r.nm || '이름 없는 방')}</b><small>${esc(G.name)} · ${r.n}/${G.max}명 입장${r.playing ? ' · 게임 중' : ''}</small></span><em>${open ? '닫기' : '입장'}</em></button>${open ? codeRow : ''}</div>`;
+  }).join('');
+  const empty = S.roomsErr ? `<p class="sub">${esc(S.roomsErr)}</p>` : S.rooms ? '<p class="sub">아직 열린 방이 없어요.<br>아래에서 방을 만들어 보세요!</p>' : '<p class="sub">방 목록을 불러오는 중…</p>';
+  app.innerHTML = `<div class="menu fit"><div class="menu-in">
+    <div class="sharebar">${SHARE}</div>
+    <h1 class="title">${TITLE.split(' ').map(w => `<span>${esc(w)}</span>`).join(' ')}</h1>
+    <label class="namebar"><span>내 이름</span><input id="nick" maxlength="8" placeholder="이름 (8자까지)" value="${esc(S.nick)}"></label>
+    <section class="card rooms"><h2>방 목록 <small>${rooms.length ? rooms.length + '개' : ''}</small></h2>
+      <div class="rlist">${list || empty}
+        ${S.joinCode === '*' ? `<div class="room open"><div class="rhead plain"><span class="rt"><b>코드로 들어가기</b><small>친구에게 받은 방 코드 4자리</small></span></div>${codeRow}</div>` : ''}
+      </div>
+      ${S.joinCode === '*' ? '' : '<button class="linkbtn" id="byCode">코드로 들어가기</button>'}
     </section>
-    ${STANDALONE ? `<section class="card note"><h2>친구 부르는 법</h2>
-      <p>1. 방을 만들면 대기실에 "초대 링크 복사" 버튼이 나와요.</p>
-      <p>2. 그 링크를 카톡 등으로 보내면 친구는 로그인 없이 링크만 눌러서 같은 방에 들어와요. 방 코드 4자리를 직접 넣어도 돼요.</p>
-      <p>3. 최대 4명까지 색이 정해지고, 그 뒤로 들어온 사람은 구경만 해요.</p>
-    </section>` : `<section class="card note"><h2>친구 부르는 법</h2>
-      <p>1. 오른쪽 위 공유 버튼으로 친구를 이 게임에 초대해요. 친구도 Claude에 로그인해야 들어올 수 있어요.</p>
-      <p>2. 방을 만들고 방 코드 4자리를 친구에게 알려 줘요.</p>
-      <p>3. 친구가 같은 게임을 열고 코드를 넣으면 같은 방에서 만나요. 최대 4명까지 색이 정해지고, 그 뒤로 들어온 사람은 구경만 해요.</p>
-    </section>`}
+    <button class="btn" id="mkRoom" ${off ? 'disabled' : ''}>${roomState === 'wait' ? '연결 확인 중…' : roomState === 'none' ? '온라인 연결 안 됨' : '방 만들기'}</button>
   </div></div>`;
 }
 
+// 방 만들기: 게임 고르기
+function renderCreate() {
+  const def = (S.nick || '플레이어') + '의 방';
+  app.innerHTML = `<div class="menu fit"><div class="menu-in">
+    <div class="sharebar"><button class="back" id="toHome">← 처음으로</button>${SHARE}</div>
+    <h1 class="title small">게임 고르기</h1>
+    <label class="namebar"><span>방 이름</span><input id="rname" maxlength="20" placeholder="${esc(def)}" value="${esc(S.rname)}"></label>
+    <div class="games">${Object.keys(MG.games).map(k => { const G = MG.games[k]; return `<button class="gcard" data-game="${k}">${gameIcon(k)}<b>${G.name}</b><small>${G.desc}</small><em>${G.min === 1 ? '1~' + G.max : G.max === 2 ? '2' : '2~' + G.max}명${k !== 'word' ? ' · 혼자면 컴퓨터와' : ''}</em></button>`; }).join('')}</div>
+    ${S.err ? `<p class="err">${esc(S.err)}</p>` : ''}
+  </div></div>`;
+}
+
+function optionCard() {
+  if (O.kind === 'word') return modeCard(Math.max(2, players().length), true);
+  if (O.kind === 'bingo') return `<section class="card"><h2>어떻게 할까요?</h2><div class="modes">
+      ${[3, 5].map(n => `<button class="mode" data-lines="${n}" aria-pressed="${S.lines === n}"><b>${n}줄 빙고</b><small>${n === 3 ? '빠르게 한 판' : '길게 즐기기'}</small></button>`).join('')}</div></section>`;
+  return `<section class="card"><h2>규칙</h2><p class="sub" style="text-align:left;margin:0">${O.kind === 'omok' ? '흑이 먼저 둬요. 가로, 세로, 대각선으로 다섯 알을 먼저 이으면 이겨요.' : '흑이 먼저 둬요. 상대 돌을 내 돌 사이에 끼우면 뒤집혀요. 끝났을 때 돌이 많은 쪽이 이겨요.'} 판마다 먼저 두는 사람이 바뀌어요.</p></section>`;
+}
+
 function renderLobby() {
+  const G = MG.games[O.kind], max = G.max;
   const ps = players(), watchers = O ? O.peers.filter(p => !(p.presence.s >= 0)).length : 0;
   const host = O.peers.filter(p => p.presence.h).sort((a, z) => a.presence.s - z.presence.s)[0];
   const hc = host && !host.sameTab && host.presence.c;
-  app.innerHTML = `<div class="menu"><div class="menu-in">
+  const hostText = !hc ? '방장이 시작하면 바로 게임이 열려요.' : O.kind === 'word' ? `방장이 고른 것: ${hc.mode === 'race' ? '먼저 풀기' : '함께 풀기'}` : O.kind === 'bingo' ? `방장이 고른 것: ${+hc.lines === 5 ? 5 : 3}줄 빙고` : '방장이 시작하면 바로 게임이 열려요.';
+  app.innerHTML = `<div class="menu fit"><div class="menu-in">
     <div class="sharebar"><button class="back" id="leave">← 방 나가기</button>${SHARE}</div>
-    <section class="card"><h2>방 코드</h2>
+    <div class="rtitle">${gameIcon(O.kind)}<span><b>${esc(O.rname || G.name)}</b><small>${esc(G.name)}</small></span></div>
+    <section class="card"><h2>방 코드 <small>(비밀번호)</small></h2>
       <div class="codebox">${O.code.toUpperCase().split('').map(ch => `<span>${esc(ch)}</span>`).join('')}<button class="hint" id="copy">복사</button></div>
-      ${STANDALONE ? '<button class="btn small" id="copyLink" style="width:100%;margin-top:14px">초대 링크 복사</button><p class="sub">링크를 받은 친구는 로그인 없이 바로 들어와요.</p>' : '<p class="sub">친구에게 이 코드를 알려 주세요.</p>'}
+      ${STANDALONE ? '<button class="btn small" id="copyLink" style="width:100%;margin-top:10px">초대 링크 복사</button>' : ''}
     </section>
-    <section class="card"><h2>참가자 ${ps.length}/4</h2>
-      <div class="plist">${[0, 1, 2, 3].map(s => { const p = ps.find(p => p.presence.s === s); return `<div class="pl${p ? '' : ' empty'}" style="--pc:${COLORS[s]}"><i></i><span>${p ? esc(nameOf(s)) : '빈자리'}</span>${p && p.sameTab ? '<em>나</em>' : ''}${p && p.presence.h ? '<em>방장</em>' : ''}</div>`; }).join('')}</div>
+    <section class="card"><h2>참가자 ${ps.length}/${max}</h2>
+      <div class="plist">${[0, 1, 2, 3].slice(0, max).map(s => { const p = ps.find(p => p.presence.s === s); return `<div class="pl${p ? '' : ' empty'}" style="--pc:${COLORS[s]}"><i></i><span>${p ? esc(nameOf(s)) : '빈자리'}</span>${p && p.sameTab ? '<em>나</em>' : ''}${p && p.presence.h ? '<em>방장</em>' : ''}</div>`; }).join('')}</div>
       ${!O.ready ? '<p class="sub">자리를 정하는 중…</p>' : O.slot < 0 ? '<p class="sub">자리가 다 찼어요. 구경만 할 수 있어요.</p>' : ''}
       ${watchers ? `<p class="sub">구경하는 사람 ${watchers}명</p>` : ''}
     </section>
-    ${O.host ? modeCard(Math.max(2, ps.length), true) + '<button class="btn" id="hostGo">다 같이 시작하기</button>'
-      : `<section class="card"><h2>방장을 기다리는 중</h2><p class="sub" style="text-align:left">${hc ? `방장이 고른 것: ${hc.mode === 'race' ? '먼저 풀기' : '함께 풀기'}` : '방장이 시작하면 바로 게임이 열려요.'}</p></section>`}
+    ${O.host ? optionCard() + `<button class="btn" id="hostGo">다함께 시작</button>${G.min > 1 && ps.length < 2 ? '<p class="sub light">혼자 시작하면 컴퓨터와 둬요.</p>' : ''}`
+      : `<section class="card"><h2>방장을 기다리는 중</h2><p class="sub" style="text-align:left;margin:0">${hostText}</p></section>`}
   </div></div>`;
+}
+
+// 오목 · 오셀로 · 빙고 화면
+function renderMini() {
+  const m = O.mg, G = MG.games[m.spec.kind], st = m.st, pl = m.spec.pl;
+  const mySide = pl.indexOf(O.slot);
+  const turnSlot = st.over ? -1 : pl[st.turn];
+  const rows = pl.map((s, i) => {
+    let v = '';
+    if (m.spec.kind === 'othello') v = st.count[i] + '개';
+    else if (m.spec.kind === 'bingo') v = st.lines[i] + '/' + st.goal + '줄';
+    return `<div class="pr${s === turnSlot ? ' turn' : ''}" style="--pc:${colorOf(s)}">${m.spec.kind !== 'bingo' ? `<i class="st${i}"></i>` : '<i class="dot"></i>'}<span>${esc(nameOf(s))}${s === O.slot ? '(나)' : ''}${G.side(i) ? ' · ' + G.side(i) : ''}</span>${v ? `<b>${v}</b>` : ''}${s === turnSlot ? '<em>차례</em>' : ''}</div>`;
+  }).join('');
+  const gone = pl.filter(s => s !== 9 && !players().some(p => p.presence.s === s));
+  let msg;
+  if (st.over) msg = st.winners.length ? st.winners.map(nameOf).join(', ') + ' 승리!' : '무승부!';
+  else if (gone.length) msg = `${gone.map(nameOf).join(', ')}님이 나갔어요.`;
+  else if (turnSlot === O.slot) msg = m.spec.kind === 'bingo' ? '내 차례예요. 부를 숫자를 누르세요!' : st.passed ? '상대가 둘 곳이 없어서 한 번 더 둬요!' : '내 차례예요!';
+  else msg = mySide < 0 ? '구경하는 중이에요.' : `${nameOf(turnSlot)} 차례예요…`;
+  const last = O.chat.slice(-2);
+  app.innerHTML = `<div class="top"><button class="home" id="home" aria-label="대기실로"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linejoin="round"><path d="M3 11 12 3l9 8v10h-6v-6H9v6H3z"/></svg></button>
+    <h1>${G.name}${m.spec.kind === 'bingo' ? ' · ' + st.goal + '줄' : ''}</h1>${m.spec.kind === 'bingo' && st.last ? `<span class="time">${st.last}</span>` : ''}</div>
+    <div class="mgwrap"><div class="mgpanel">
+      <div class="prs">${rows}</div>
+      <p class="mgmsg${turnSlot === O.slot ? ' mine' : ''}">${esc(msg)}</p>
+      <div class="mgbox" id="mgbox">${G.view(st, m.spec, mySide)}</div>
+      ${m.spec.kind === 'bingo' && st.called.size ? `<p class="called">부른 숫자: ${[...st.called].join(', ')}</p>` : ''}
+      <button class="chatline" id="chatOpen2">${last.length ? last.map(x => `<div style="--pc:${x.slot >= 0 ? COLORS[x.slot] : 'var(--muted)'}"><b>${esc(x.me ? '나' : x.name)}</b> ${esc(x.text)}</div>`).join('') : '<div class="dim">채팅을 누르면 메시지를 보낼 수 있어요</div>'}</button>
+    </div></div>`;
+  const box = document.getElementById('mgbox');
+  const side = Math.floor(Math.min(box.clientWidth, Math.max(200, innerHeight - box.getBoundingClientRect().top - 90)));
+  box.style.setProperty('--bs', side + 'px');
+  if (st.over && !m.shown) {
+    m.shownT = m.shownT || setTimeout(() => { if (O && O.mg === m) { m.shown = true; render(); } }, 900);
+  }
+  if (m.shown && !m.dismissed) {
+    const isHost = O.host;
+    const sub = m.spec.kind === 'othello' ? `흑 ${st.count[0]} : 백 ${st.count[1]}` : m.spec.kind === 'bingo' ? `${st.called.size}개 불렀어요` : `${st.n}수`;
+    app.insertAdjacentHTML('beforeend', `<div class="modal"><div class="res"><h2>${esc(msg)}</h2><p class="sub">${sub}</p>
+      ${pl.includes(O.slot) ? `<div class="stars" style="letter-spacing:0">${st.winners.includes(O.slot) ? '🎉' : st.winners.length ? '😢' : '🤝'}</div>` : ''}
+      ${isHost ? '' : '<p class="sub">방장이 한 판 더를 누르면 바로 시작해요.</p>'}
+      <div class="btns" style="margin-top:14px"><button class="btn ghost" id="home">대기실</button>${isHost ? '<button class="btn" id="hostGo">한 판 더</button>' : '<button class="btn ghost" id="seeBoard">판 보기</button>'}</div></div></div>`);
+  }
 }
 
 function stageLayout(n) {
@@ -665,6 +812,8 @@ chatBox.addEventListener('submit', e => {
 app.addEventListener('pointerdown', e => {
   if (e.button > 0) return;
   const t = e.target.closest('[data-tile],[data-cell],[data-hint]');
+  const mv = e.target.closest('[data-mv]');
+  if (mv && S.screen === 'mg') { e.preventDefault(); miniMove(+mv.dataset.mv); return; }
   if (!t || !S.game || S.screen !== 'play') return;
   e.preventDefault();
   if (t.dataset.tile != null) place(+t.dataset.b, +t.dataset.tile);
@@ -681,7 +830,13 @@ app.addEventListener('click', e => {
   else if (id === 'go') { saveNames(); startGame(); }
   else if (id === 'goOnline') { saveNames(); S.err = ''; S.screen = 'online'; render(); }
   else if (id === 'toMenu') { S.screen = 'menu'; render(); }
-  else if (id === 'mkRoom') { let c = ''; for (let i = 0; i < 4; i++) c += CODE_CH[Math.floor(Math.random() * CODE_CH.length)]; enterRoom(c, true); }
+  else if (id === 'mkRoom') { saveNick(); S.err = ''; S.screen = 'create'; render(); }
+  else if (id === 'toHome') { S.err = ''; S.screen = 'home'; render(); }
+  else if (t.dataset.game) { const el = document.getElementById('rname'); S.rname = el ? el.value.trim().slice(0, 20) : ''; enterRoom(newCode(), true, t.dataset.game, S.rname || (S.nick || '플레이어') + '의 방'); }
+  else if (t.dataset.room) { saveNick(); S.err = ''; S.joinCode = S.joinCode === t.dataset.room ? '' : t.dataset.room; S.code = ''; render(); document.getElementById('code')?.focus(); }
+  else if (id === 'byCode') { saveNick(); S.err = ''; S.joinCode = '*'; render(); document.getElementById('code')?.focus(); }
+  else if (t.dataset.lines) { S.lines = +t.dataset.lines === 5 ? 5 : 3; if (O && O.host) pushPresence(); render(); }
+  else if (id === 'seeBoard' && O && O.mg) { O.mg.dismissed = true; render(); }
   else if (id === 'joinRoom') enterRoom(document.getElementById('code').value, false);
   else if (id === 'leave') leaveRoom();
   else if (id === 'chatOpen2' && O) { O.open = true; O.unread = 0; renderChat(true); }
@@ -689,7 +844,13 @@ app.addEventListener('click', e => {
   else if (id === 'copy') { navigator.clipboard?.writeText(O.code.toUpperCase()).then(() => { t.textContent = '복사됨'; }, () => {}); }
   else if (id === 'hostGo') hostStart(S.level);
   else if (id === 'home') {
-    if (S.game && S.game.online && O) { S.game = null; S.screen = 'lobby'; pushPresence(); render(); }
+    if (O && (S.game || O.mg)) {
+      // 대기실로: 방장이 아니면 지금 판을 다시 따라 들어가지 않게 표시해 둔다
+      O.skip = S.game ? S.game.gid : O.mg.spec.gid;
+      if (O.mg && O.mg.cpuT) clearTimeout(O.mg.cpuT);
+      S.game = null; O.mg = null; S.screen = 'lobby'; pushPresence(); render();
+    }
+    else if (O) { S.screen = 'lobby'; render(); }
     else { S.screen = 'menu'; S.game = null; render(); }
   }
   else if (t.dataset.turn != null && S.game) { S.game.turn = +t.dataset.turn; render(); }
@@ -706,12 +867,16 @@ app.addEventListener('change', e => {
   if (e.target.id === 'flip') { saveNames(); S.flip = e.target.checked; }
   if (e.target.id === 'nick') { S.nick = e.target.value.trim().slice(0, 8); store.set('nick', S.nick); }
 });
+function saveNick() {
+  const el = document.getElementById('nick');
+  if (el) { S.nick = el.value.trim().slice(0, 8); store.set('nick', S.nick); }
+}
 function saveNames() {
   if (S.screen !== 'menu') return;
   for (let i = 0; i < 4; i++) { const el = document.getElementById('name' + i); if (el) S.names[i] = el.value.trim() || DEFAULT_NAMES[i]; }
   store.set('names2', S.names);
 }
-addEventListener('resize', () => { if (S.screen === 'play' || S.screen === 'result') render(); });
+addEventListener('resize', () => { if (S.screen === 'play' || S.screen === 'result' || S.screen === 'mg') render(); });
 setInterval(() => {
   const el = document.getElementById('time');
   if (el && S.game && !S.game.end) el.textContent = fmt(Date.now() - S.game.start);
@@ -723,14 +888,16 @@ function boot(data) {
   if (S.game && !S.game.num) S.game = null;
   // 온라인 방은 새로 고치면 끊기므로 입장 화면으로 돌아간다
   if (S.game && S.game.online) S.game = null;
-  if (S.screen === 'lobby' || (!S.game && (S.screen === 'play' || S.screen === 'result'))) S.screen = S.code ? 'online' : 'menu';
+  S.screen = 'home'; S.game = null; S.err = ''; S.joinCode = ''; S.rooms = null; S.roomsErr = '';
   const hm = STANDALONE && /^#([a-z0-9]{4})$/i.exec(location.hash);
-  if (hm) { S.code = hm[1].toLowerCase(); S.screen = 'online'; S.game = null; }
+  if (hm) { S.code = hm[1].toLowerCase(); S.joinCode = '*'; }
+  if (window.NP_LOBBY) window.NP_LOBBY.watch(list => { S.rooms = list; S.roomsErr = ''; if (S.screen === 'home') render(); }, () => { S.rooms = null; S.roomsErr = '방 목록을 불러오지 못했어요. 코드로 들어가 주세요.'; if (S.screen === 'home') render(); });
+  else S.roomsErr = '방 목록은 볼 수 없어요. 코드로 들어가 주세요.';
   render();
   window.claude?.hot?.snapshot?.(() => { if (S.screen === 'menu') saveNames(); return S; });
   const use = window.claude?.use;
   if (!use) { roomState = 'none'; render(); return; }
-  use('room').then(r => { roomNS = r; roomState = r ? 'ok' : 'none'; if (S.screen === 'menu' || S.screen === 'online') render(); }, () => { roomState = 'none'; render(); });
+  use('room').then(r => { roomNS = r; roomState = r ? 'ok' : 'none'; if (S.screen === 'home' || S.screen === 'create') render(); }, () => { roomState = 'none'; render(); });
 }
 window.__puzzle = () => P;
 window.claude?.hot?.ready ? window.claude.hot.ready(boot) : boot(window.claude?.hot?.data ?? {});
