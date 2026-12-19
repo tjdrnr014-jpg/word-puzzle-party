@@ -194,7 +194,7 @@ div.chip{cursor:default}
 .chatform .btn.small{height:44px;font-size:18px;padding:0 14px}
 
 /* 첫 화면 · 방 목록 · 게임 고르기 (폰 한 화면) */
-.menu.fit{padding:8px 14px 12px;overflow:hidden}
+.menu.fit{padding:8px 14px 12px;overflow-x:hidden;overflow-y:auto}
 .menu.fit .menu-in{height:100%;gap:10px}
 .fit .sharebar{min-height:30px}
 .title{color:#fff;text-align:center;font:clamp(28px,8.4vw,42px)/1.15 "Jua";margin:0;text-shadow:0 4px 0 var(--bg2)}
@@ -241,6 +241,7 @@ div.chip{cursor:default}
 .fit .mode{padding:9px 10px}.fit .mode b{font-size:19px;margin:0}.fit .mode small{font-size:13px}
 .fit .btn{flex:none;height:56px}
 .sub.light{color:#dfe5ff;margin:0}
+@media(max-height:700px){.fit .rulecard{display:none}}
 @media(max-height:680px){.fit .mode small{display:none}.fit .codebox span{height:44px;font-size:28px}.title{font-size:26px}}
 /* 오목 · 오셀로 · 빙고 */
 .mgwrap{flex:1;min-height:0;padding:0 8px 8px;display:flex;justify-content:center}

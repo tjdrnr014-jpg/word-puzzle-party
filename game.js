@@ -525,9 +525,9 @@ function optionCard() {
   if (O.kind === 'word') return modeCard(Math.max(2, players().length), true);
   if (O.kind === 'bingo') return `<section class="card"><h2>어떻게 할까요?</h2><div class="modes">
       ${[3, 5].map(n => `<button class="mode" data-lines="${n}" aria-pressed="${S.lines === n}"><b>${n}줄 빙고</b><small>${n === 3 ? '빠르게 한 판' : '길게 즐기기'}</small></button>`).join('')}</div></section>`;
-  if (O.kind === 'poker') return `<section class="card"><h2>규칙</h2><p class="sub" style="text-align:left;margin:0">모두 1만 칩으로 시작하고 한 판에 100칩씩 내요. 카드를 받을 때마다 체크/콜, 하프, 다이 중에 골라요. 7장 중 가장 좋은 5장으로 겨뤄요. 칩은 다음 판으로 이어져요.</p></section>`;
-  if (O.kind === 'gostop') return `<section class="card"><h2>규칙</h2><p class="sub" style="text-align:left;margin:0">점 100원. 2명은 맞고(7점), 3~4명은 3점부터 고/스톱. 4명이면 마지막 사람이 광팔이로 광·쌍피·조커 한 장마다 500원씩 받아요. 이긴 사람이 선이에요.</p></section>`;
-  return `<section class="card"><h2>규칙</h2><p class="sub" style="text-align:left;margin:0">${O.kind === 'omok' ? '흑이 먼저 둬요. 가로, 세로, 대각선으로 다섯 알을 먼저 이으면 이겨요.' : '흑이 먼저 둬요. 상대 돌을 내 돌 사이에 끼우면 뒤집혀요. 끝났을 때 돌이 많은 쪽이 이겨요.'} 판마다 먼저 두는 사람이 바뀌어요.</p></section>`;
+  if (O.kind === 'poker') return `<section class="card rulecard"><h2>규칙</h2><p class="sub" style="text-align:left;margin:0">1만 칩으로 시작, 판마다 100칩. 체크/콜·하프·다이 중에 골라요.</p></section>`;
+  if (O.kind === 'gostop') return `<section class="card rulecard"><h2>규칙</h2><p class="sub" style="text-align:left;margin:0">점 100원. 2명은 7점, 3~4명은 3점부터 고/스톱. 4명이면 마지막 사람이 광팔이.</p></section>`;
+  return `<section class="card rulecard"><h2>규칙</h2><p class="sub" style="text-align:left;margin:0">${O.kind === 'omok' ? '흑이 먼저 둬요. 가로, 세로, 대각선으로 다섯 알을 먼저 이으면 이겨요.' : '흑이 먼저 둬요. 상대 돌을 내 돌 사이에 끼우면 뒤집혀요. 끝났을 때 돌이 많은 쪽이 이겨요.'} 판마다 먼저 두는 사람이 바뀌어요.</p></section>`;
 }
 
 function renderLobby() {
