@@ -235,6 +235,13 @@ div.chip{cursor:default}
 .rtitle span{display:flex;flex-direction:column;min-width:0}
 .rtitle b{font:24px "Jua";line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .rtitle small{color:#dfe5ff}
+.swbtn{margin-left:auto;flex:none;background:var(--gold);color:var(--ink);font:15px "Jua";border-radius:12px;padding:6px 12px;box-shadow:0 3px 0 #c99a00}
+.picking .rulecard{display:none}
+.gamerow{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;flex:none}
+.gsw{background:var(--panel);border-radius:12px;padding:6px 2px;display:flex;flex-direction:column;align-items:center;gap:2px;border:3px solid transparent}
+.gsw.on{border-color:var(--gold)}
+.gsw .gico{width:34px;height:34px;font-size:19px}
+.gsw small{font:12px "Jua";white-space:nowrap}
 .fit .card{padding:12px 14px;border-radius:16px;flex:none}
 .fit .card.rooms{flex:1}
 .fit .card h2{font-size:19px;margin:0 0 8px}
@@ -282,7 +289,7 @@ i.st1{background:radial-gradient(circle at 35% 30%,#fff,#d4d4d4);box-shadow:0 0 
 .bc.last{outline:4px solid var(--gold);outline-offset:-2px}
 .called{margin:0;font-size:13px;color:var(--muted);text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
-.g-poker{background:#18203f;color:#fff}.g-gostop{background:#c92a2a;color:#fff}
+.g-poker{background:#18203f;color:#fff}.g-holdem{background:#1d45b0;color:#fff}.g-gostop{background:#c92a2a;color:#fff}
 .games{gap:8px}
 .gcard{padding:9px 8px;gap:2px}
 .gcard .gico{width:42px;height:42px;font-size:24px}
@@ -347,6 +354,105 @@ i.st1{background:radial-gradient(circle at 35% 30%,#fff,#d4d4d4);box-shadow:0 0 
 .hwb .hw b{font-size:clamp(18px,5.5vw,26px)}.hwb .hw i{font-size:clamp(11px,3.2vw,15px)}
 .hwb.match .hw{box-shadow:0 0 0 3px var(--gold)}
 .hwb:active{transform:translateY(2px)}
+
+/* 카드 게임 테이블 공통 */
+.top.slim{padding:4px 10px;gap:8px}
+.top.slim .home{width:36px;height:36px}
+.top.slim h1{font-size:18px;flex:none}
+.chatmini{flex:1;min-width:0;text-align:left;background:rgba(255,255,255,.14);color:#fff;border-radius:10px;padding:0 10px;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;height:34px}
+.chatmini b{font:13px "Jua";font-weight:400}
+.tbl{flex:1;min-height:0;display:flex;flex-direction:column;position:relative}
+.tbl-poker,.tbl-holdem{background:#20232c repeating-linear-gradient(90deg,transparent 0 46px,rgba(255,255,255,.03) 46px 48px)}
+/* 포커 테이블 */
+.ptable{position:relative;flex:1;min-height:0;overflow:hidden}
+.oval{position:absolute;left:7%;right:7%;top:8%;bottom:26%;border-radius:46%/30%;background:radial-gradient(ellipse at 50% 50%,#3a7bf0,#1d45b0 72%);box-shadow:0 0 0 10px #15171f,0 0 0 13px #3b4055,inset 0 0 40px rgba(0,0,0,.35)}
+.seat{position:absolute;display:flex;flex-direction:column;align-items:center;gap:1px;width:116px;transform:translateX(-50%);color:#fff;text-align:center;z-index:2}
+.seat.top{left:50%;top:1%}.seat.left{left:16%;top:17%}.seat.right{left:84%;top:17%}
+.av{width:44px;height:44px;border-radius:50%;background:var(--pc);display:grid;place-items:center;font:22px "Jua";color:#fff;border:3px solid rgba(255,255,255,.25)}
+.av.big{width:56px;height:56px;font-size:28px}
+.seat.turn .av,.mezone.turn .av{box-shadow:0 0 0 3px var(--gold),0 0 16px var(--gold)}
+.seat.won .av,.mezone.won .av{box-shadow:0 0 0 3px #40c057}
+.seat.fold,.mezone.fold .meinfo{opacity:.5}
+.bub{background:#2fb344;color:#fff;font:14px "Jua";border-radius:10px;padding:0 10px;box-shadow:0 2px 0 #1e7a2e;white-space:nowrap}
+.bub.no{background:#868e96;box-shadow:0 2px 0 #555}
+.seat .nm,.meinfo .nm{font:14px "Jua";font-weight:400;max-width:104px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chp{font:13px "Jua";color:#ffe08a}
+.avrow{display:flex;align-items:center;gap:3px;position:relative}
+.dl{font:11px/18px "Jua";font-style:normal;background:#fff;color:#000;border-radius:50%;width:18px;height:18px;text-align:center}
+.meinfo .dl{position:absolute;right:-4px;top:18px}
+.sc{display:flex;gap:1px}
+.hnm{font:12px "Jua";font-style:normal;color:var(--gold)}
+.pc.sm{width:18px;height:25px;border-radius:3px}.pc.sm b{font-size:10px}.pc.sm i{font-size:9px}
+.pc.md{width:clamp(34px,11vw,48px);height:auto;aspect-ratio:5/7;border-radius:6px}.pc.md b{font-size:clamp(15px,5vw,22px)}.pc.md i{font-size:clamp(13px,4.4vw,19px)}
+.pc.slot{background:rgba(255,255,255,.1);border:1px dashed rgba(255,255,255,.35)}
+.pcenter{position:absolute;left:50%;top:40%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:4px;color:#fff;width:86%;z-index:1}
+.potl{font:14px "Jua";color:var(--gold)}
+.potv{font:22px "Jua";font-weight:400;background:rgba(0,0,0,.25);border-radius:14px;padding:0 24px}
+.board{display:flex;gap:4px}
+.pcenter small{color:#c5d3ff;font-size:12px}
+.mezone{position:absolute;left:0;right:0;bottom:64px;display:flex;align-items:flex-end;justify-content:center;gap:10px;padding:0 10px;z-index:2}
+.meinfo{display:flex;flex-direction:column;align-items:center;color:#fff;position:relative;flex:none}
+.mec{display:flex;flex-direction:column;align-items:center;flex:0 1 auto;min-width:0}
+.mecards{display:flex;gap:3px}
+.mecards .slotc{flex:0 1 62px;width:62px}
+.tbl-poker .mecards .slotc{width:38px}
+.mecards .pc.big{width:100%}
+.mec .hn{color:var(--gold);margin:0}
+.slotc.hid::after{background:#000;}
+.pacts{position:absolute;left:8px;right:8px;bottom:6px;z-index:3}
+.pacts.wait span{flex:1;text-align:center;color:#c5d3ff;font:16px/52px "Jua"}
+/* 고스톱 판 */
+.tbl-gostop{background:#0c3320}
+.gtable{flex:1;min-height:0;display:flex;flex-direction:column;gap:4px;padding:2px 6px 6px}
+.gbar{color:#d8f5e0;font:13px "Jua";text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gopps{display:grid;gap:4px;flex:0 0 21%;min-height:0}
+.gopps.c1{grid-template-columns:1fr}.gopps.c2{grid-template-columns:1fr 1fr}.gopps.c3{grid-template-columns:1fr 1fr 1fr}
+.gpanel{background:#10261a;border:2px solid #1f4d33;border-radius:8px;padding:2px 5px;display:flex;flex-direction:column;min-height:0;overflow:hidden}
+.gpanel.turn{border-color:var(--gold)}
+.gph{display:flex;align-items:center;gap:4px;font:12px "Jua";color:#cfe;white-space:nowrap;min-height:18px}
+.gph .nm{color:#fff;font-weight:400;overflow:hidden;text-overflow:ellipsis;border-bottom:2px solid var(--pc)}
+.gph .pt{color:var(--gold);font-weight:400}
+.gph .sun{font-style:normal;background:#c92a2a;color:#fff;border-radius:4px;padding:0 3px}
+.gph .go{font-style:normal;background:var(--gold);color:#000;border-radius:4px;padding:0 3px}
+.backs{margin-left:auto;display:flex;padding-left:4px}
+.backs i{width:7px;height:13px;background:#c92a2a;border:1px solid #ffb3b3;margin-left:-2px;border-radius:1px}
+.gcap{display:flex;flex-wrap:wrap;gap:3px 6px;align-content:flex-start;overflow:hidden;flex:1;padding-top:2px}
+.cgrp{display:flex;align-items:flex-end}
+.cgrp .hc.xs+.hc.xs{margin-left:-11px}
+.cgrp em{font:11px "Jua";color:#fff;background:rgba(0,0,0,.6);border-radius:6px;padding:0 3px;margin-left:1px;font-style:normal}
+.gfloor{flex:1;min-height:110px;background:radial-gradient(#2f8f4e,#1f6636);border:2px solid #3aa55e;border-radius:10px;display:flex;align-items:center;justify-content:center;gap:8px;position:relative;padding:6px 6px 18px}
+.fside{flex:1;display:flex;flex-wrap:wrap;gap:6px;justify-content:center;align-content:center}
+.fgrp{display:flex}
+.fgrp .hc+.hc{margin-left:-22px}
+.deck{width:44px;height:62px;border-radius:6px;background:repeating-linear-gradient(45deg,#c92a2a 0 5px,#a61e1e 5px 10px);border:2px solid #ffc9c9;display:grid;place-items:end center;color:#fff;font:17px "Jua";box-shadow:3px 3px 0 #7a1414;flex:none}
+.glog{position:absolute;left:0;right:0;bottom:1px;margin:0;text-align:center;color:#fff;font:13px "Jua";text-shadow:0 1px 2px #000;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 6px}
+.gogo{position:absolute;inset:0;background:rgba(0,0,0,.65);border-radius:8px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;color:#fff;font:20px "Jua";padding:0 20px;z-index:3}
+.gogo p{margin:0}.gogo .acts{width:100%}
+.gbottom{flex:none;display:grid;grid-template-columns:44% 56%;gap:4px}
+.gbottom .gpanel{min-height:100px}
+.ghand2{display:grid;gap:3px;align-content:end;justify-items:center}
+.ghand2.n4{grid-template-columns:repeat(4,1fr)}.ghand2.n5{grid-template-columns:repeat(5,1fr)}
+.hcb{padding:0;display:block}
+.ghand2.n4 .hc{--w:46px}.ghand2.n5 .hc{--w:38px}
+.hcb.match .hc{box-shadow:0 0 0 2px var(--gold),0 0 10px var(--gold)}
+.hcb:active{transform:translateY(2px)}
+.gmoney{display:flex;gap:4px 10px;justify-content:center;flex-wrap:wrap;font:12px "Jua";color:#fff}
+.gmoney span{border-bottom:2px solid var(--pc)}
+/* 화투 그림 */
+.hc{--w:36px;position:relative;width:var(--w);height:calc(var(--w)*1.4);border-radius:calc(var(--w)*.12);background:#fffaf0;border:2px solid #c92a2a;display:flex;align-items:center;justify-content:center;overflow:hidden;flex:none;box-shadow:1px 1px 0 rgba(0,0,0,.3);line-height:1}
+.hc.xs{--w:16px;border-width:1px}.hc.md{--w:34px}
+.hc .mo{font-size:calc(var(--w)*.56);font-weight:400}
+.hc .mo.p{font-size:calc(var(--w)*.5)}
+.hc .pl{position:absolute;bottom:1px;right:1px;font-size:calc(var(--w)*.3)}
+.hc .mn{position:absolute;top:1px;left:2px;font:calc(var(--w)*.28) "Jua";color:#c92a2a;font-style:normal}
+.hc .gw{position:absolute;top:1px;right:1px;width:calc(var(--w)*.36);height:calc(var(--w)*.36);border-radius:50%;background:#e03131;color:#fff;font:calc(var(--w)*.24)/calc(var(--w)*.36) serif;font-style:normal;text-align:center}
+.hc .rib{position:absolute;left:32%;top:10%;width:30%;height:66%;background:#e03131;border-radius:2px;color:#fff;writing-mode:vertical-rl;font:calc(var(--w)*.2) "Jua";display:flex;align-items:center;justify-content:center;letter-spacing:1px}
+.hc .rib.Db{background:#1c7ed6}
+.hc .pp{position:absolute;bottom:1px;left:1px;font:calc(var(--w)*.26) "Jua";font-style:normal;color:#fff;background:#7048e8;border-radius:3px;padding:0 2px}
+.hc.jk{border-color:#7048e8;background:#f3f0ff}.hc.jk .mo{color:#7048e8}
+.hc.jk small{position:absolute;top:1px;font:calc(var(--w)*.2) "Jua";color:#7048e8}
+.hc.xs .pl,.hc.xs .mn,.hc.xs small,.hc.xs .gw{display:none}
+.hc.xs .rib{font-size:0}
 @keyframes pop{50%{transform:scale(1.15)}}
 @keyframes shake{20%,60%{transform:translateX(-6px)}40%,80%{transform:translateX(6px)}}
 @media (prefers-reduced-motion:reduce){.pop,.shake{animation:none}}

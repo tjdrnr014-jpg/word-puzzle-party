@@ -302,7 +302,7 @@ async function enterRoom(code, create, kind, rname) {
 function pickSlot() {
   learnKind();
   const taken = O.peers.filter(p => !p.sameTab).map(p => p.presence.s);
-  O.slot = [0, 1, 2, 3].slice(0, MG.games[O.kind].max).find(s => !taken.includes(s)) ?? -1;
+  O.slot = [0, 1, 2, 3].find(s => !taken.includes(s)) ?? -1; // 게임을 바꿔도 자리가 남도록 늘 4자리
   O.st = Date.now();
 }
 
@@ -338,6 +338,11 @@ function onPeersUpdate() {
   if (!O.host) {
     const h = others.filter(p => p.presence.h).sort((a, z) => a.presence.s - z.presence.s)[0];
     const spec = h && h.presence.g;
+    // 판이 끝난 뒤 방장이 대기실로 가면 같이 대기실로
+    if (h && !spec && ((O.mg && O.mg.st.over) || (S.game && S.game.end))) {
+      if (O.mg && O.mg.cpuT) clearTimeout(O.mg.cpuT);
+      O.mg = null; S.game = null; S.screen = 'lobby'; pushPresence(); render(); return;
+    }
     if (spec && typeof spec.gid === 'string' && spec.gid !== O.skip && spec.kind && spec.kind !== 'word' && MG.games[spec.kind] && Array.isArray(spec.pl) && (!O.mg || O.mg.spec.gid !== spec.gid)) {
       const bank = {};
       if (spec.opt && spec.opt.bank && typeof spec.opt.bank === 'object') for (const k in spec.opt.bank) if (/^\d$/.test(k) && isFinite(+spec.opt.bank[k])) bank[k] = Math.round(+spec.opt.bank[k]);
@@ -367,15 +372,15 @@ function hostStart(level, num) {
 // 각자 자기가 둔 수를 [순번, 수] 로 상태에 싣고, 모두의 수를 순번대로 모아 판을 다시 만든다.
 function hostStartMini() {
   const G = MG.games[O.kind];
-  let pl = players().map(p => p.presence.s).filter(s => s >= 0 && s < G.max);
+  let pl = players().map(p => p.presence.s).filter(s => s >= 0 && s < 4).slice(0, G.max);
   if (pl.length < 2) pl = [O.slot, 9]; // 혼자면 컴퓨터와 둔다
   // 칩·돈은 같은 게임의 지난 판에서 이어진다
   const prev = O.lastEnd && O.lastEnd.kind === O.kind ? O.lastEnd : null;
   let bank = {};
   if (G.bank !== undefined) {
     pl.forEach(s => { bank[s] = prev && prev.bank[s] !== undefined ? prev.bank[s] : G.bank; });
-    if (O.kind === 'poker') {
-      const ok = pl.filter(s => bank[s] >= 100);
+    if (G.minBank) {
+      const ok = pl.filter(s => bank[s] >= G.minBank);
       if (ok.length >= 2) pl = ok; else pl.forEach(s => { bank[s] = G.bank; }); // 칩이 모자라면 모두 다시 1만 칩
     }
   }
@@ -526,6 +531,7 @@ function optionCard() {
   if (O.kind === 'bingo') return `<section class="card"><h2>어떻게 할까요?</h2><div class="modes">
       ${[3, 5].map(n => `<button class="mode" data-lines="${n}" aria-pressed="${S.lines === n}"><b>${n}줄 빙고</b><small>${n === 3 ? '빠르게 한 판' : '길게 즐기기'}</small></button>`).join('')}</div></section>`;
   if (O.kind === 'poker') return `<section class="card rulecard"><h2>규칙</h2><p class="sub" style="text-align:left;margin:0">1만 칩으로 시작, 판마다 100칩. 체크/콜·하프·다이 중에 골라요.</p></section>`;
+  if (O.kind === 'holdem') return `<section class="card rulecard"><h2>규칙</h2><p class="sub" style="text-align:left;margin:0">1만 칩으로 시작, 블라인드 100/200. 내 카드 2장과 공용 카드 5장으로 겨뤄요.</p></section>`;
   if (O.kind === 'gostop') return `<section class="card rulecard"><h2>규칙</h2><p class="sub" style="text-align:left;margin:0">점 100원. 2명은 7점, 3~4명은 3점부터 고/스톱. 4명이면 마지막 사람이 광팔이.</p></section>`;
   return `<section class="card rulecard"><h2>규칙</h2><p class="sub" style="text-align:left;margin:0">${O.kind === 'omok' ? '흑이 먼저 둬요. 가로, 세로, 대각선으로 다섯 알을 먼저 이으면 이겨요.' : '흑이 먼저 둬요. 상대 돌을 내 돌 사이에 끼우면 뒤집혀요. 끝났을 때 돌이 많은 쪽이 이겨요.'} 판마다 먼저 두는 사람이 바뀌어요.</p></section>`;
 }
@@ -536,15 +542,16 @@ function renderLobby() {
   const host = O.peers.filter(p => p.presence.h).sort((a, z) => a.presence.s - z.presence.s)[0];
   const hc = host && !host.sameTab && host.presence.c;
   const hostText = !hc ? '방장이 시작하면 바로 게임이 열려요.' : O.kind === 'word' ? `방장이 고른 것: ${hc.mode === 'race' ? '먼저 풀기' : '함께 풀기'}` : O.kind === 'bingo' ? `방장이 고른 것: ${+hc.lines === 5 ? 5 : 3}줄 빙고` : '방장이 시작하면 바로 게임이 열려요.';
-  app.innerHTML = `<div class="menu fit"><div class="menu-in">
+  app.innerHTML = `<div class="menu fit${S.pickGame ? ' picking' : ''}"><div class="menu-in">
     <div class="sharebar"><button class="back" id="leave">← 방 나가기</button>${SHARE}</div>
-    <div class="rtitle">${gameIcon(O.kind)}<span><b>${esc(O.rname || G.name)}</b><small>${esc(G.name)}</small></span></div>
+    <div class="rtitle">${gameIcon(O.kind)}<span><b>${esc(O.rname || G.name)}</b><small>${esc(G.name)}${ps.length > max ? ` · 이 게임은 ${max}명까지, 나머지는 구경` : ''}</small></span>${O.host ? `<button class="swbtn" id="swGame">${S.pickGame ? '닫기' : '게임 바꾸기'}</button>` : ''}</div>
+    ${O.host && S.pickGame ? `<div class="gamerow">${Object.keys(MG.games).map(k => `<button class="gsw${k === O.kind ? ' on' : ''}" data-switch="${k}">${gameIcon(k)}<small>${MG.games[k].name}</small></button>`).join('')}</div>` : ''}
     <section class="card"><h2>방 코드 <small>(비밀번호)</small></h2>
       <div class="codebox">${O.code.toUpperCase().split('').map(ch => `<span>${esc(ch)}</span>`).join('')}<button class="hint" id="copy">복사</button></div>
       ${STANDALONE ? '<button class="btn small" id="copyLink" style="width:100%;margin-top:10px">초대 링크 복사</button>' : ''}
     </section>
-    <section class="card"><h2>참가자 ${ps.length}/${max}</h2>
-      <div class="plist">${[0, 1, 2, 3].slice(0, max).map(s => { const p = ps.find(p => p.presence.s === s); return `<div class="pl${p ? '' : ' empty'}" style="--pc:${COLORS[s]}"><i></i><span>${p ? esc(nameOf(s)) : '빈자리'}</span>${p && p.sameTab ? '<em>나</em>' : ''}${p && p.presence.h ? '<em>방장</em>' : ''}</div>`; }).join('')}</div>
+    <section class="card"><h2>참가자 ${ps.length}명 <small>(최대 ${max}명)</small></h2>
+      <div class="plist">${[0, 1, 2, 3].map(s => { const p = ps.find(p => p.presence.s === s); return `<div class="pl${p ? '' : ' empty'}" style="--pc:${COLORS[s]}"><i></i><span>${p ? esc(nameOf(s)) : '빈자리'}</span>${p && p.sameTab ? '<em>나</em>' : ''}${p && p.presence.h ? '<em>방장</em>' : ''}</div>`; }).join('')}</div>
       ${!O.ready ? '<p class="sub">자리를 정하는 중…</p>' : O.slot < 0 ? '<p class="sub">자리가 다 찼어요. 구경만 할 수 있어요.</p>' : ''}
       ${watchers ? `<p class="sub">구경하는 사람 ${watchers}명</p>` : ''}
     </section>
@@ -573,7 +580,13 @@ function renderMini() {
   else msg = mySide < 0 ? '구경하는 중이에요.' : `${nameOf(turnSlot)} 차례예요…`;
   if (!st.over && !gone.length && G.msg) msg = G.msg(st, m.spec, mySide, nameOf) || msg;
   const last = O.chat.slice(-2);
-  app.innerHTML = `<div class="top"><button class="home" id="home" aria-label="대기실로"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linejoin="round"><path d="M3 11 12 3l9 8v10h-6v-6H9v6H3z"/></svg></button>
+  if (typeof G.table === 'function') {
+    // 카드 게임: 테이블 화면을 통째로 그린다
+    const lc = O.chat[O.chat.length - 1];
+    app.innerHTML = `<div class="top slim"><button class="home" id="home" aria-label="대기실로"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linejoin="round"><path d="M3 11 12 3l9 8v10h-6v-6H9v6H3z"/></svg></button>
+      <h1>${G.name}</h1><button class="chatmini" id="chatOpen2">${lc ? `<b style="color:${lc.slot >= 0 ? COLORS[lc.slot] : 'inherit'}">${esc(lc.me ? '나' : lc.name)}</b> ${esc(lc.text)}` : '채팅'}</button></div>
+      <div class="tbl tbl-${m.spec.kind}">${G.table(st, m.spec, mySide, { nameOf, colorOf, msg })}</div>`;
+  } else app.innerHTML = `<div class="top"><button class="home" id="home" aria-label="대기실로"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linejoin="round"><path d="M3 11 12 3l9 8v10h-6v-6H9v6H3z"/></svg></button>
     <h1>${G.name}${m.spec.kind === 'bingo' ? ' · ' + st.goal + '줄' : ''}</h1>${m.spec.kind === 'bingo' && st.last ? `<span class="time">${st.last}</span>` : ''}</div>
     <div class="mgwrap"><div class="mgpanel">
       <div class="prs${G.rowVal ? ' col' : ''}">${rows}</div>
@@ -583,8 +596,10 @@ function renderMini() {
       <button class="chatline" id="chatOpen2">${last.length ? last.map(x => `<div style="--pc:${x.slot >= 0 ? COLORS[x.slot] : 'var(--muted)'}"><b>${esc(x.me ? '나' : x.name)}</b> ${esc(x.text)}</div>`).join('') : '<div class="dim">채팅을 누르면 메시지를 보낼 수 있어요</div>'}</button>
     </div></div>`;
   const box = document.getElementById('mgbox');
+  if (box) {
   const side = Math.floor(Math.min(box.clientWidth, Math.max(200, innerHeight - box.getBoundingClientRect().top - 90)));
   box.style.setProperty('--bs', side + 'px');
+  }
   if (st.over && !m.shown) {
     m.shownT = m.shownT || setTimeout(() => { if (O && O.mg === m) { m.shown = true; render(); } }, 900);
   }
@@ -860,6 +875,8 @@ app.addEventListener('click', e => {
   else if (t.dataset.room) { saveNick(); S.err = ''; S.joinCode = S.joinCode === t.dataset.room ? '' : t.dataset.room; S.code = ''; render(); document.getElementById('code')?.focus(); }
   else if (id === 'byCode') { saveNick(); S.err = ''; S.joinCode = S.joinCode === '*' ? '' : '*'; render(); document.getElementById('code')?.focus(); }
   else if (t.dataset.lines) { S.lines = +t.dataset.lines === 5 ? 5 : 3; if (O && O.host) pushPresence(); render(); }
+  else if (id === 'swGame') { S.pickGame = !S.pickGame; render(); }
+  else if (t.dataset.switch && O && O.host && MG.games[t.dataset.switch]) { O.kind = t.dataset.switch; S.pickGame = false; pushPresence(); render(); }
   else if (id === 'seeBoard' && O && O.mg) { O.mg.dismissed = true; render(); }
   else if (id === 'joinRoom') enterRoom(document.getElementById('code').value, false);
   else if (id === 'leave') leaveRoom();
