@@ -501,12 +501,11 @@ function renderHome() {
     <h1 class="title">${TITLE.split(' ').map(w => `<span>${esc(w)}</span>`).join(' ')}</h1>
     <label class="namebar"><span>내 이름</span><input id="nick" maxlength="8" placeholder="이름 (8자까지)" value="${esc(S.nick)}"></label>
     <section class="card rooms"><h2>방 목록 <small>${rooms.length ? rooms.length + '개' : ''}</small></h2>
-      <div class="rlist">${list || empty}
-        ${S.joinCode === '*' ? `<div class="room open"><div class="rhead plain"><span class="rt"><b>코드로 들어가기</b><small>친구에게 받은 방 코드 4자리</small></span></div>${codeRow}</div>` : ''}
+      <div class="rlist">${S.joinCode === '*' ? `<div class="room open"><div class="rhead plain"><span class="rt"><b>코드로 들어가기</b><small>친구에게 받은 방 코드 4자리</small></span></div>${codeRow}</div>` : ''}
+        ${list || empty}
       </div>
-      ${S.joinCode === '*' ? '' : '<button class="linkbtn" id="byCode">코드로 들어가기</button>'}
     </section>
-    <button class="btn" id="mkRoom" ${off ? 'disabled' : ''}>${roomState === 'wait' ? '연결 확인 중…' : roomState === 'none' ? '온라인 연결 안 됨' : '방 만들기'}</button>
+    <div class="homebtns"><button class="btn ghost" id="byCode" ${off ? 'disabled' : ''}>코드로 들어가기</button><button class="btn" id="mkRoom" ${off ? 'disabled' : ''}>${roomState === 'wait' ? '연결 확인 중…' : roomState === 'none' ? '연결 안 됨' : '방 만들기'}</button></div>
   </div></div>`;
 }
 
@@ -859,7 +858,7 @@ app.addEventListener('click', e => {
   else if (id === 'toHome') { S.err = ''; S.screen = 'home'; render(); }
   else if (t.dataset.game) { const el = document.getElementById('rname'); S.rname = el ? el.value.trim().slice(0, 20) : ''; enterRoom(newCode(), true, t.dataset.game, S.rname || (S.nick || '플레이어') + '의 방'); }
   else if (t.dataset.room) { saveNick(); S.err = ''; S.joinCode = S.joinCode === t.dataset.room ? '' : t.dataset.room; S.code = ''; render(); document.getElementById('code')?.focus(); }
-  else if (id === 'byCode') { saveNick(); S.err = ''; S.joinCode = '*'; render(); document.getElementById('code')?.focus(); }
+  else if (id === 'byCode') { saveNick(); S.err = ''; S.joinCode = S.joinCode === '*' ? '' : '*'; render(); document.getElementById('code')?.focus(); }
   else if (t.dataset.lines) { S.lines = +t.dataset.lines === 5 ? 5 : 3; if (O && O.host) pushPresence(); render(); }
   else if (id === 'seeBoard' && O && O.mg) { O.mg.dismissed = true; render(); }
   else if (id === 'joinRoom') enterRoom(document.getElementById('code').value, false);
@@ -916,7 +915,13 @@ function boot(data) {
   S.screen = 'home'; S.game = null; S.err = ''; S.joinCode = ''; S.rooms = null; S.roomsErr = '';
   const hm = STANDALONE && /^#([a-z0-9]{4})$/i.exec(location.hash);
   if (hm) { S.code = hm[1].toLowerCase(); S.joinCode = '*'; }
-  if (window.NP_LOBBY) window.NP_LOBBY.watch(list => { S.rooms = list; S.roomsErr = ''; if (S.screen === 'home') render(); }, () => { S.rooms = null; S.roomsErr = '방 목록을 불러오지 못했어요. 코드로 들어가 주세요.'; if (S.screen === 'home') render(); });
+  // 방 목록 보기. 읽기가 거부되면(규칙을 아직 안 바꿨을 때 등) 5초마다 다시 시도한다
+  const watchList = () => window.NP_LOBBY.watch(list => { S.rooms = list; S.roomsErr = ''; if (S.screen === 'home') render(); }, () => {
+    S.rooms = null; S.roomsErr = '방 목록을 읽을 수 없어요 (Firebase 규칙 확인 필요). 다시 시도하는 중… 코드로는 들어갈 수 있어요.';
+    if (S.screen === 'home') render();
+    setTimeout(watchList, 5000);
+  });
+  if (window.NP_LOBBY) watchList();
   else S.roomsErr = '방 목록은 볼 수 없어요. 코드로 들어가 주세요.';
   render();
   window.claude?.hot?.snapshot?.(() => { if (S.screen === 'menu') saveNames(); return S; });
