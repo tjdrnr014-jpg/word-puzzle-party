@@ -790,41 +790,65 @@ const chatBox = document.createElement('div');
 chatBox.id = 'chat';
 document.body.appendChild(chatBox);
 const QUICK = ['좋아요!', '잠깐만요', '한 판 더!', '어려워요 ㅠㅠ'];
-// 이모티콘 (직접 그린 동그란 얼굴 6개 + 토끼 6개). 메시지로는 "::e번호" 를 보낸다
+// 이모티콘 (직접 그린 동물 캐릭터 7종, 18가지 표정). 메시지로는 "::e번호" 를 보낸다
 const EMO = [
-  { b: 'f', e: 'arc', m: 'smile', l: '좋아' }, { b: 'f', e: 'x', m: 'open', l: '웃겨' }, { b: 'f', e: 'dot', m: 'flat', brow: 1, l: '화나' },
-  { b: 'f', e: 'dot', m: 'o', l: '놀람' }, { b: 'f', e: 'closed', m: 'wave', x: 'tears', l: '슬퍼' }, { b: 'f', e: 'closed', m: 'smile', x: 'zz', l: '편안' },
-  { b: 'r', e: 'heart', m: 'cat', l: '사랑' }, { b: 'r', e: 'wink', m: 'cat', x: 'heart', l: '찡긋' }, { b: 'r', e: 'star', m: 'open', x: '!', l: '우와' },
-  { b: 'r', e: 'dot', m: 'flat', x: '?', l: '뭐지?' }, { b: 'r', e: 'closed', m: 'open', x: 'tears', l: '엉엉' }, { b: 'r', e: 'arc', m: 'cat', l: '헤헤' }];
+  { c: 'bear', e: 'arc', m: 'smile', l: '좋아' }, { c: 'bear', e: 'heart', m: 'cat', x: 'hearts', l: '사랑해' }, { c: 'bear', e: 'closed', m: 'o', x: 'zz', l: '졸려' },
+  { c: 'cat', e: 'x', m: 'open', l: '웃겨' }, { c: 'cat', e: 'dot', m: 'flat', brow: 1, x: 'anger', l: '흥!' }, { c: 'cat', e: 'dot', m: 'cat', x: '?', l: '뭐지?' },
+  { c: 'chick', e: 'star', m: 'open', x: '!', l: '우와' }, { c: 'chick', e: 'dot', m: 'o', x: 'sweat', l: '헉' }, { c: 'chick', e: 'arc', m: 'open', x: 'notes', l: '신나' },
+  { c: 'bunny', e: 'wink', m: 'cat', x: 'heart', l: '찡긋' }, { c: 'bunny', e: 'closed', m: 'wave', x: 'tears', l: '엉엉' }, { c: 'bunny', e: 'arc', m: 'cat', x: 'blush', l: '부끄' },
+  { c: 'dog', e: 'arc', m: 'open', x: 'spark', l: '최고' }, { c: 'dog', e: 'closed', m: 'wave', x: 'sweat', l: '미안' },
+  { c: 'peng', e: 'arc', m: 'smile', x: 'hi', l: '안녕' }, { c: 'peng', e: 'dot', m: 'flat', brow: 1, x: 'anger', l: '화나' },
+  { c: 'frog', e: 'wink', m: 'tongue', l: '메롱' }, { c: 'frog', e: 'dot', m: 'flat', x: 'sweat', l: '헐' }];
+const CHAR = {
+  bear: { ey: 50, my: 72, ck: 62, svg: '<circle cx="24" cy="26" r="13" fill="#b5835a" stroke="#5a3b22" stroke-width="2.5"/><circle cx="24" cy="26" r="6.5" fill="#e8bf95"/><circle cx="76" cy="26" r="13" fill="#b5835a" stroke="#5a3b22" stroke-width="2.5"/><circle cx="76" cy="26" r="6.5" fill="#e8bf95"/><circle cx="50" cy="56" r="40" fill="#c99366" stroke="#5a3b22" stroke-width="2.5"/><ellipse cx="50" cy="70" rx="17" ry="13" fill="#f3d9bd"/><ellipse cx="50" cy="63" rx="5" ry="3.6" fill="#3b2a1c"/>' },
+  cat: { ey: 52, my: 70, ck: 63, svg: '<path d="M14 44 L20 8 L46 28Z" fill="#f4a24f" stroke="#7a4a1c" stroke-width="2.5" stroke-linejoin="round"/><path d="M21 20 L24 33 L34 27Z" fill="#ffc9b0"/><path d="M86 44 L80 8 L54 28Z" fill="#f4a24f" stroke="#7a4a1c" stroke-width="2.5" stroke-linejoin="round"/><path d="M79 20 L76 33 L66 27Z" fill="#ffc9b0"/><ellipse cx="50" cy="58" rx="41" ry="36" fill="#f7b267" stroke="#7a4a1c" stroke-width="2.5"/><path d="M44 26 L46 36 M50 24 L50 35 M56 26 L54 36" stroke="#d9822b" stroke-width="3" stroke-linecap="round"/><path d="M8 62 L24 64 M8 70 L24 68 M92 62 L76 64 M92 70 L76 68" stroke="#7a4a1c" stroke-width="1.8" stroke-linecap="round"/><path d="M47 62 L53 62 L50 65Z" fill="#e8657a"/>' },
+  chick: { ey: 48, my: 70, ck: 60, svg: '<path d="M46 14 Q50 2 54 14 Q60 6 58 18" fill="none" stroke="#e0a800" stroke-width="3" stroke-linecap="round"/><circle cx="50" cy="56" r="40" fill="#ffe066" stroke="#c99a00" stroke-width="2.5"/><path d="M43 59 L57 59 L50 66Z" fill="#ff922b" stroke="#c2570c" stroke-width="1.5" stroke-linejoin="round"/><path d="M14 66 q-8 -6 -2 -14 M86 66 q8 -6 2 -14" fill="none" stroke="#c99a00" stroke-width="2.5" stroke-linecap="round"/>' },
+  bunny: { ey: 60, my: 74, ck: 71, svg: '<ellipse cx="37" cy="24" rx="9" ry="22" fill="#fff" stroke="#6b5a5a" stroke-width="2.5"/><ellipse cx="37" cy="27" rx="4" ry="14" fill="#ffc9d6"/><ellipse cx="63" cy="24" rx="9" ry="22" fill="#fff" stroke="#6b5a5a" stroke-width="2.5"/><ellipse cx="63" cy="27" rx="4" ry="14" fill="#ffc9d6"/><path d="M62 40 l10 -6 l0 12z M62 40 l-10 -6 l0 12z" fill="#ff8fab" stroke="#d6336c" stroke-width="1.5" stroke-linejoin="round"/><circle cx="62" cy="40" r="3" fill="#d6336c"/><ellipse cx="50" cy="64" rx="35" ry="30" fill="#fff" stroke="#6b5a5a" stroke-width="2.5"/><ellipse cx="50" cy="67" rx="3" ry="2.2" fill="#e8657a"/>' },
+  dog: { ey: 52, my: 74, ck: 64, svg: '<ellipse cx="50" cy="56" rx="38" ry="38" fill="#fffaf0" stroke="#6b4a2b" stroke-width="2.5"/><path d="M16 30 Q4 52 14 70 Q24 64 26 40Z" fill="#a9754b" stroke="#6b4a2b" stroke-width="2.5" stroke-linejoin="round"/><path d="M84 30 Q96 52 86 70 Q76 64 74 40Z" fill="#a9754b" stroke="#6b4a2b" stroke-width="2.5" stroke-linejoin="round"/><ellipse cx="64" cy="50" rx="11" ry="10" fill="#f0d2ad"/><ellipse cx="50" cy="66" rx="6" ry="4.5" fill="#2b2b2b"/>' },
+  peng: { ey: 50, my: 74, ck: 64, svg: '<circle cx="50" cy="54" r="42" fill="#33416b" stroke="#1d2645" stroke-width="2.5"/><path d="M50 30 C30 24 16 44 22 66 C28 86 72 86 78 66 C84 44 70 24 50 30Z" fill="#fff"/><path d="M44 62 L56 62 L50 69Z" fill="#ffa94d" stroke="#d9480f" stroke-width="1.5" stroke-linejoin="round"/>' },
+  frog: { ey: 32, my: 68, ck: 60, L: 30, R: 70, svg: '<circle cx="30" cy="32" r="15" fill="#8ce99a" stroke="#2b8a3e" stroke-width="2.5"/><circle cx="70" cy="32" r="15" fill="#8ce99a" stroke="#2b8a3e" stroke-width="2.5"/><ellipse cx="50" cy="62" rx="44" ry="32" fill="#8ce99a" stroke="#2b8a3e" stroke-width="2.5"/><circle cx="30" cy="32" r="9" fill="#fff"/><circle cx="70" cy="32" r="9" fill="#fff"/><circle cx="44" cy="56" r="1.6" fill="#2b8a3e"/><circle cx="56" cy="56" r="1.6" fill="#2b8a3e"/>' }
+};
 function emoSVG(i) {
-  const d = EMO[i], rb = d.b === 'r', ey = rb ? 60 : 46, my = rb ? 73 : 68, L = 37, R = 63, k = 'stroke="#2b2b2b" stroke-width="3" fill="none" stroke-linecap="round"';
-  let s = rb
-    ? `<ellipse cx="37" cy="24" rx="9" ry="22" fill="#fff" stroke="#4a4a4a" stroke-width="2.5"/><ellipse cx="37" cy="27" rx="4" ry="14" fill="#ffd6de"/><ellipse cx="63" cy="24" rx="9" ry="22" fill="#fff" stroke="#4a4a4a" stroke-width="2.5"/><ellipse cx="63" cy="27" rx="4" ry="14" fill="#ffd6de"/><ellipse cx="50" cy="64" rx="35" ry="30" fill="#fff" stroke="#4a4a4a" stroke-width="2.5"/>`
-    : `<circle cx="50" cy="52" r="42" fill="#fff" stroke="#2b2b2b" stroke-width="3"/>`;
-  s += `<circle cx="${rb ? 27 : 24}" cy="${ey + 11}" r="7.5" fill="#ffc2cf"/><circle cx="${rb ? 73 : 76}" cy="${ey + 11}" r="7.5" fill="#ffc2cf"/>`;
+  const d = EMO[i], C = CHAR[d.c], ey = C.ey, my = C.my, L = C.L || 37, R = C.R || 63;
+  const ink = '#2b2b2b', k = `stroke="${ink}" stroke-width="3.2" fill="none" stroke-linecap="round" stroke-linejoin="round"`;
+  let s = C.svg;
+  const cx = d.c === 'frog' ? [24, 76] : [L - 12, R + 12];
+  s += `<ellipse cx="${cx[0]}" cy="${C.ck}" rx="7.5" ry="5.5" fill="#ff8fab" opacity=".55"/><ellipse cx="${cx[1]}" cy="${C.ck}" rx="7.5" ry="5.5" fill="#ff8fab" opacity=".55"/>`;
   const eye = (x, side) => {
-    if (d.e === 'dot') return `<circle cx="${x}" cy="${ey}" r="3.6" fill="#2b2b2b"/>`;
-    if (d.e === 'arc') return `<path d="M${x - 7} ${ey + 2} Q${x} ${ey - 7} ${x + 7} ${ey + 2}" ${k}/>`;
-    if (d.e === 'closed') return `<path d="M${x - 7} ${ey - 1} Q${x} ${ey + 6} ${x + 7} ${ey - 1}" ${k}/>`;
-    if (d.e === 'x') return side < 0 ? `<path d="M${x - 6} ${ey - 6} L${x + 5} ${ey} L${x - 6} ${ey + 6}" ${k}/>` : `<path d="M${x + 6} ${ey - 6} L${x - 5} ${ey} L${x + 6} ${ey + 6}" ${k}/>`;
-    if (d.e === 'heart') return `<path d="M${x} ${ey + 7} C${x - 12} ${ey - 1} ${x - 6} ${ey - 10} ${x} ${ey - 3} C${x + 6} ${ey - 10} ${x + 12} ${ey - 1} ${x} ${ey + 7}Z" fill="#ff5a75"/>`;
-    if (d.e === 'star') return `<path d="M${x} ${ey - 8} L${x + 2.5} ${ey - 2.5} L${x + 8} ${ey} L${x + 2.5} ${ey + 2.5} L${x} ${ey + 8} L${x - 2.5} ${ey + 2.5} L${x - 8} ${ey} L${x - 2.5} ${ey - 2.5}Z" fill="#2b2b2b"/>`;
-    if (d.e === 'wink') return side < 0 ? `<circle cx="${x}" cy="${ey}" r="5" fill="#2b2b2b"/><circle cx="${x + 1.5}" cy="${ey - 1.5}" r="1.6" fill="#fff"/>` : `<path d="M${x - 7} ${ey} Q${x} ${ey - 6} ${x + 7} ${ey}" ${k}/>`;
+    switch (d.e) {
+      case 'dot': return `<circle cx="${x}" cy="${ey}" r="4.4" fill="${ink}"/><circle cx="${x + 1.5}" cy="${ey - 1.6}" r="1.4" fill="#fff"/>`;
+      case 'arc': return `<path d="M${x - 7} ${ey + 2} Q${x} ${ey - 7} ${x + 7} ${ey + 2}" ${k}/>`;
+      case 'closed': return `<path d="M${x - 7} ${ey - 1} Q${x} ${ey + 6} ${x + 7} ${ey - 1}" ${k}/>`;
+      case 'x': return side < 0 ? `<path d="M${x - 6} ${ey - 6} L${x + 5} ${ey} L${x - 6} ${ey + 6}" ${k}/>` : `<path d="M${x + 6} ${ey - 6} L${x - 5} ${ey} L${x + 6} ${ey + 6}" ${k}/>`;
+      case 'heart': return `<path d="M${x} ${ey + 7} C${x - 12} ${ey - 1} ${x - 6} ${ey - 11} ${x} ${ey - 3} C${x + 6} ${ey - 11} ${x + 12} ${ey - 1} ${x} ${ey + 7}Z" fill="#ff4d6d"/>`;
+      case 'star': return `<path d="M${x} ${ey - 9} L${x + 2.8} ${ey - 2.8} L${x + 9} ${ey} L${x + 2.8} ${ey + 2.8} L${x} ${ey + 9} L${x - 2.8} ${ey + 2.8} L${x - 9} ${ey} L${x - 2.8} ${ey - 2.8}Z" fill="#fcc419" stroke="#e67700" stroke-width="1.2"/>`;
+      case 'wink': return side < 0 ? `<circle cx="${x}" cy="${ey}" r="5" fill="${ink}"/><circle cx="${x + 1.6}" cy="${ey - 1.8}" r="1.7" fill="#fff"/>` : `<path d="M${x - 7} ${ey} Q${x} ${ey - 7} ${x + 7} ${ey}" ${k}/>`;
+    }
     return '';
   };
   s += eye(L, -1) + eye(R, 1);
-  if (d.brow) s += `<path d="M${L - 9} ${ey - 13} L${L + 5} ${ey - 7}" ${k}/><path d="M${R + 9} ${ey - 13} L${R - 5} ${ey - 7}" ${k}/>`;
-  if (d.m === 'smile') s += `<path d="M38 ${my - 4} Q50 ${my + 8} 62 ${my - 4}" ${k}/>`;
-  if (d.m === 'open') s += `<path d="M41 ${my - 5} L59 ${my - 5} Q58 ${my + 9} 50 ${my + 9} Q42 ${my + 9} 41 ${my - 5}Z" fill="#ff8fa3" stroke="#2b2b2b" stroke-width="2.5" stroke-linejoin="round"/>`;
-  if (d.m === 'flat') s += `<path d="M42 ${my} L58 ${my}" ${k}/>`;
-  if (d.m === 'o') s += `<ellipse cx="50" cy="${my + 1}" rx="5" ry="7" ${k}/>`;
-  if (d.m === 'wave') s += `<path d="M40 ${my + 2} q5 -5 10 0 q5 5 10 0" ${k}/>`;
-  if (d.m === 'cat') s += `<path d="M43 ${my - 2} q3.5 5 7 0 q3.5 5 7 0" ${k}/>`;
-  if (d.x === 'tears') s += `<path d="M${L - 3} ${ey + 5} q-3 9 0 14 q3 -5 0 -14Z" fill="#74c0fc"/><path d="M${R + 3} ${ey + 5} q-3 9 0 14 q3 -5 0 -14Z" fill="#74c0fc"/>`;
-  if (d.x === 'zz') s += `<text x="72" y="22" font-size="16" font-family="Jua" fill="#748ffc">z z</text>`;
-  if (d.x === 'heart') s += `<path d="M86 40 C76 33 80 25 86 31 C92 25 96 33 86 40Z" fill="#ff5a75"/>`;
-  if (d.x === '!') s += `<text x="84" y="40" font-size="26" font-family="Jua" fill="#ff6b6b">!</text>`;
-  if (d.x === '?') s += `<text x="82" y="40" font-size="24" font-family="Jua" fill="#555">?</text>`;
+  if (d.brow) s += `<path d="M${L - 9} ${ey - 12} L${L + 5} ${ey - 6}" ${k}/><path d="M${R + 9} ${ey - 12} L${R - 5} ${ey - 6}" ${k}/>`;
+  const m = d.m;
+  if (m === 'smile') s += `<path d="M40 ${my - 3} Q50 ${my + 7} 60 ${my - 3}" ${k}/>`;
+  if (m === 'open') s += `<path d="M41 ${my - 4} L59 ${my - 4} Q58 ${my + 10} 50 ${my + 10} Q42 ${my + 10} 41 ${my - 4}Z" fill="#ff6b81" stroke="${ink}" stroke-width="2.6" stroke-linejoin="round"/><path d="M45 ${my + 6} Q50 ${my + 2} 55 ${my + 6}" fill="#ffb3c1"/>`;
+  if (m === 'flat') s += `<path d="M43 ${my} L57 ${my}" ${k}/>`;
+  if (m === 'o') s += `<ellipse cx="50" cy="${my + 1}" rx="4.5" ry="6" fill="#ff6b81" stroke="${ink}" stroke-width="2.6"/>`;
+  if (m === 'wave') s += `<path d="M40 ${my + 2} q5 -5 10 0 q5 5 10 0" ${k}/>`;
+  if (m === 'cat') s += `<path d="M43 ${my - 2} q3.5 5 7 0 q3.5 5 7 0" ${k}/>`;
+  if (m === 'tongue') s += `<path d="M38 ${my - 3} Q50 ${my + 6} 62 ${my - 3}" ${k}/><path d="M52 ${my + 1} q4 10 9 2 l-1 -5z" fill="#ff6b81" stroke="${ink}" stroke-width="2"/>`;
+  const x = d.x;
+  if (x === 'tears') s += `<path d="M${L - 2} ${ey + 5} q-4 10 0 15 q4 -5 0 -15Z" fill="#4dabf7"/><path d="M${R + 2} ${ey + 5} q-4 10 0 15 q4 -5 0 -15Z" fill="#4dabf7"/>`;
+  if (x === 'zz') s += `<text x="70" y="20" font-size="17" font-family="Jua,sans-serif" fill="#748ffc">z</text><text x="82" y="12" font-size="13" font-family="Jua,sans-serif" fill="#91a7ff">z</text>`;
+  if (x === 'heart') s += `<path d="M88 42 C78 35 82 26 88 32 C94 26 98 35 88 42Z" fill="#ff4d6d"/>`;
+  if (x === 'hearts') s += `<path d="M86 30 C78 24 81 17 86 22 C91 17 94 24 86 30Z" fill="#ff4d6d"/><path d="M14 22 C8 18 10 13 14 16 C18 13 20 18 14 22Z" fill="#ff8fab"/>`;
+  if (x === '!') s += `<text x="84" y="34" font-size="28" font-family="Jua,sans-serif" fill="#ff6b6b">!</text>`;
+  if (x === '?') s += `<text x="82" y="30" font-size="26" font-family="Jua,sans-serif" fill="#5c7cfa">?</text>`;
+  if (x === 'sweat') s += `<path d="M82 30 q-6 10 0 14 q6 -4 0 -14Z" fill="#74c0fc" stroke="#339af0" stroke-width="1.2"/>`;
+  if (x === 'anger') s += `<path d="M78 16 l4 6 M88 16 l-4 6 M78 30 l4 -6 M88 30 l-4 -6" stroke="#fa5252" stroke-width="3" stroke-linecap="round"/>`;
+  if (x === 'notes') s += `<text x="80" y="26" font-size="20" font-family="sans-serif" fill="#7950f2">♪</text><text x="6" y="34" font-size="16" font-family="sans-serif" fill="#f06595">♫</text>`;
+  if (x === 'blush') s += `<path d="M${cx[0] - 5} ${C.ck - 2} l3 4 M${cx[0]} ${C.ck - 2} l3 4 M${cx[1] - 3} ${C.ck - 2} l3 4 M${cx[1] + 2} ${C.ck - 2} l3 4" stroke="#e64980" stroke-width="1.6" stroke-linecap="round"/>`;
+  if (x === 'spark') s += `<path d="M86 14 l2 6 l6 2 l-6 2 l-2 6 l-2 -6 l-6 -2 l6 -2z" fill="#fcc419"/><path d="M12 30 l1.5 4 l4 1.5 l-4 1.5 l-1.5 4 l-1.5 -4 l-4 -1.5 l4 -1.5z" fill="#ffd43b"/>`;
+  if (x === 'hi') s += `<path d="M84 52 q10 -14 6 -26" fill="none" stroke="#33416b" stroke-width="7" stroke-linecap="round"/><path d="M80 18 l4 -4 M92 20 l5 -2" stroke="#fab005" stroke-width="2.4" stroke-linecap="round"/>`;
   return `<svg viewBox="0 0 100 100" aria-hidden="true">${s}</svg>`;
 }
 const emoOf = text => { const m = /^::e(\d{1,2})$/.exec(text); return m && EMO[+m[1]] ? +m[1] : -1; };
