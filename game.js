@@ -882,6 +882,15 @@ app.addEventListener('click', e => {
   else if (id === 'fresh') { if (S.game.online) hostStart(S.game.level); else { S.level = S.game.level; startGame(); } }
   else if (id === 'next') { const lv = Math.min(6, S.game.level + 1); store.set('tier', lv); if (S.game.online) hostStart(lv); else { S.level = lv; startGame(); } }
 });
+// 입력 칸을 누르면 키보드가 올라온 뒤 그 칸이 보이게 스크롤한다
+app.addEventListener('focusin', e => {
+  if (e.target.tagName !== 'INPUT') return;
+  setTimeout(() => { try { e.target.scrollIntoView({ block: 'center' }); } catch {} }, 350);
+});
+addEventListener('resize', () => {
+  const el = document.activeElement;
+  if (el && el.tagName === 'INPUT' && app.contains(el)) setTimeout(() => { try { el.scrollIntoView({ block: 'center' }); } catch {} }, 100);
+});
 app.addEventListener('keydown', e => {
   if (e.key !== 'Enter') return;
   if (e.target.id === 'code') enterRoom(e.target.value, false);

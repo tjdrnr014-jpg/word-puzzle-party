@@ -204,6 +204,9 @@ div.chip{cursor:default}
 .namebar span{white-space:nowrap}
 .namebar input{flex:1;font:17px "Gowun Dodum";border:0;border-radius:10px;padding:8px 10px;color:var(--ink);background:#fff}
 .rooms{flex:1;min-height:0;display:flex;flex-direction:column}
+.fit .card.rooms{min-height:200px}
+/* 키보드가 올라와 화면이 낮아지면 제목과 아래 버튼을 숨겨 방 목록·코드 칸을 보이게 한다 */
+@media(max-height:560px){.fit .title{display:none}.fit .homebtns{display:none}.fit .namebar{padding:3px 3px 3px 12px}}
 .rooms h2 small{font-size:15px;color:var(--muted)}
 .rlist{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:8px}
 .room{background:#fff;border-radius:14px;border:2px solid #e1e5f5;flex:none}
