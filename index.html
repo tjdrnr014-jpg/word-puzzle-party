@@ -202,6 +202,14 @@ div.chip{cursor:default}
 .title.small{font-size:30px}
 .namebar{display:flex;align-items:center;gap:10px;background:rgba(255,255,255,.14);border-radius:14px;padding:6px 6px 6px 14px;color:#fff;font:17px "Jua";flex:none}
 .namebar span{white-space:nowrap}
+.charpick{background:rgba(255,255,255,.14);border-radius:14px;padding:6px 10px 8px;color:#fff;font:17px "Jua";flex:none}
+.charpick>span{display:block;margin:0 0 6px 4px}
+.charpick.need>span{color:var(--gold);animation:shake .4s}
+.chars{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.chb{width:100%;max-width:84px;justify-self:center;aspect-ratio:1;border-radius:14px;background:#fff;padding:2px;border:3px solid transparent;box-shadow:0 3px 0 var(--bg2)}
+.chb img{width:100%;height:100%;object-fit:contain;display:block;pointer-events:none}
+.chb.on{border-color:var(--gold);background:#fff6c9;transform:translateY(-2px);box-shadow:0 5px 0 #c99a00}
+@media(max-height:680px){.chb{max-width:58px}.charpick{padding:4px 10px 6px}.charpick>span{margin-bottom:3px;font-size:15px}}
 .namebar input{flex:1;font:17px "Gowun Dodum";border:0;border-radius:10px;padding:8px 10px;color:var(--ink);background:#fff}
 .rooms{flex:1;min-height:0;display:flex;flex-direction:column}
 .fit .card.rooms{min-height:200px}
@@ -419,12 +427,12 @@ i.st1{background:radial-gradient(circle at 35% 30%,#fff,#d4d4d4);box-shadow:0 0 
 .backs i{width:7px;height:13px;background:#c92a2a;border:1px solid #ffb3b3;margin-left:-2px;border-radius:1px}
 .gcap{display:flex;flex-wrap:wrap;gap:3px 6px;align-content:flex-start;overflow:hidden;flex:1;padding-top:2px}
 .cgrp{display:flex;align-items:flex-end}
-.cgrp .hc.xs+.hc.xs{margin-left:-11px}
+.cgrp .hc.xs+.hc.xs{margin-left:-10px}
 .cgrp em{font:11px "Jua";color:#fff;background:rgba(0,0,0,.6);border-radius:6px;padding:0 3px;margin-left:1px;font-style:normal}
 .gfloor{flex:1;min-height:110px;background:radial-gradient(#2f8f4e,#1f6636);border:2px solid #3aa55e;border-radius:10px;display:flex;align-items:center;justify-content:center;gap:8px;position:relative;padding:6px 6px 18px}
 .fside{flex:1;display:flex;flex-wrap:wrap;gap:6px;justify-content:center;align-content:center}
 .fgrp{display:flex}
-.fgrp .hc+.hc{margin-left:-22px}
+.fgrp .hc+.hc{margin-left:-19px}
 .deck{width:44px;height:62px;border-radius:6px;background:repeating-linear-gradient(45deg,#c92a2a 0 5px,#a61e1e 5px 10px);border:2px solid #ffc9c9;display:grid;place-items:end center;color:#fff;font:17px "Jua";box-shadow:3px 3px 0 #7a1414;flex:none}
 .glog{position:absolute;left:0;right:0;bottom:1px;margin:0;text-align:center;color:#fff;font:13px "Jua";text-shadow:0 1px 2px #000;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 6px}
 .gogo{position:absolute;inset:0;background:rgba(0,0,0,.65);border-radius:8px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;color:#fff;font:20px "Jua";padding:0 20px;z-index:3}
@@ -434,14 +442,15 @@ i.st1{background:radial-gradient(circle at 35% 30%,#fff,#d4d4d4);box-shadow:0 0 
 .ghand2{display:grid;gap:3px;align-content:end;justify-items:center}
 .ghand2.n4{grid-template-columns:repeat(4,1fr)}.ghand2.n5{grid-template-columns:repeat(5,1fr)}
 .hcb{padding:0;display:block}
-.ghand2.n4 .hc{--w:46px}.ghand2.n5 .hc{--w:38px}
+.ghand2.n4 .hc{--w:42px}.ghand2.n5 .hc{--w:35px}
 .hcb.match .hc{box-shadow:0 0 0 2px var(--gold),0 0 10px var(--gold)}
 .hcb:active{transform:translateY(2px)}
 .gmoney{display:flex;gap:4px 10px;justify-content:center;flex-wrap:wrap;font:12px "Jua";color:#fff}
 .gmoney span{border-bottom:2px solid var(--pc)}
 /* 화투 그림 */
-.hc{--w:36px;position:relative;width:var(--w);height:calc(var(--w)*1.4);border-radius:calc(var(--w)*.12);background:#fffaf0;border:2px solid #c92a2a;display:flex;align-items:center;justify-content:center;overflow:hidden;flex:none;box-shadow:1px 1px 0 rgba(0,0,0,.3);line-height:1}
-.hc.xs{--w:16px;border-width:1px}.hc.md{--w:34px}
+.hc{--w:36px;position:relative;width:var(--w);height:calc(var(--w)*1.76);border-radius:calc(var(--w)*.12);background:#fffaf0;border:2px solid #c92a2a;display:flex;align-items:center;justify-content:center;overflow:hidden;flex:none;box-shadow:1px 1px 0 rgba(0,0,0,.3);line-height:1}
+.hc.xs{--w:15px;border-width:1px}.hc.md{--w:30px}
+.hc.img{background:url(img/hwatu.webp) 0 0/800% 600% no-repeat;border:0;border-radius:calc(var(--w)*.09)}
 .hc .mo{font-size:calc(var(--w)*.56);font-weight:400}
 .hc .mo.p{font-size:calc(var(--w)*.5)}
 .hc .pl{position:absolute;bottom:1px;right:1px;font-size:calc(var(--w)*.3)}
@@ -462,10 +471,10 @@ i.st1{background:radial-gradient(circle at 35% 30%,#fff,#d4d4d4);box-shadow:0 0 
 .pp1.me{text-decoration:underline;text-underline-offset:3px}
 /* 채팅창: 위쪽에 열고, 이모티콘 고르기 */
 .chatpanel{top:56px;bottom:auto;height:auto;max-height:calc(100dvh - 70px)}
-.emogrid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;padding:8px 8px 2px}
+.emogrid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;padding:8px 8px 2px}
 .emogrid button{display:flex;flex-direction:column;align-items:center;border-radius:12px;padding:4px 0;background:#fff}
 .emogrid button:active{transform:scale(.92)}
-.emogrid svg{width:100%;max-width:50px;aspect-ratio:1}
+.emogrid img{width:100%;max-width:60px;aspect-ratio:1;object-fit:contain;pointer-events:none}
 .emogrid{max-height:52vh;overflow-y:auto}
 .emogrid small{font:12px "Jua";color:var(--muted)}
 .typebtn{width:100%!important;flex:1!important;height:44px;font-size:18px;background:#e4e8f8;box-shadow:0 4px 0 #c3cae4}
@@ -474,7 +483,7 @@ i.st1{background:radial-gradient(circle at 35% 30%,#fff,#d4d4d4);box-shadow:0 0 
 .fxmsg{background:rgba(24,32,63,.72);color:#fff;border-radius:16px;padding:6px 14px;font-size:16px;max-width:86vw;animation:fxfade 2.7s forwards;box-shadow:0 4px 14px rgba(0,0,0,.25)}
 .fxmsg b{font:16px "Jua";font-weight:400}
 .fxemo{position:fixed;left:50%;top:44%;width:min(48vw,210px);z-index:31;pointer-events:none;animation:fxpop 2.7s forwards;display:flex;flex-direction:column;align-items:center}
-.fxemo svg{width:100%;filter:drop-shadow(0 6px 14px rgba(0,0,0,.25))}
+.fxemo img{width:100%;aspect-ratio:1;object-fit:contain;filter:drop-shadow(0 6px 14px rgba(0,0,0,.25))}
 .fxemo span{font:16px "Jua";color:#fff;border-radius:10px;padding:1px 10px;margin-top:-6px}
 @keyframes fxpop{0%{opacity:0;transform:translate(-50%,-50%) scale(.5)}10%{opacity:.82;transform:translate(-50%,-50%) scale(1.08)}18%{transform:translate(-50%,-50%) scale(1)}80%{opacity:.82}100%{opacity:0;transform:translate(-50%,-56%) scale(1)}}
 @keyframes fxfade{0%{opacity:0;transform:translateY(-8px)}10%{opacity:1;transform:none}80%{opacity:1}100%{opacity:0}}

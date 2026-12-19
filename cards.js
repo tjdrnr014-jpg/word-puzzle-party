@@ -400,19 +400,11 @@
     st.log = '스톱!';
   }
 
-  // 화투 그림 (직접 그린 간단한 그림: 월마다 식물, 광·열끗·띠·쌍피 표시)
-  const PLANT = ['🌲', '🌺', '🌸', '🌿', '🌷', '🌹', '🍂', '🌾', '🌼', '🍁', '🍃', '☔'];
-  const GWANG = { 0: '🦢', 8: '🎏', 28: '🌕', 40: '🦚', 44: '☂️' };
-  const ANIMAL = { 4: '🐦', 12: '🐦', 16: '🌉', 20: '🦋', 24: '🐗', 29: '🕊️', 32: '🍶', 36: '🦌', 45: '🐦' };
+  // 화투 이미지: img/hwatu.webp (8열×6행, 한 줄에 두 달). 카드 번호 c → 열 = (월-1)%2*4 + c%4, 행 = (월-1)>>1
   function hwArt(c, cls = '') {
     if (isJ(c)) return `<span class="hc jk ${cls}"><b class="mo">★</b><i class="pp">2</i><small>조커</small></span>`;
-    const t = typ(c), m = month(c), pl = PLANT[m - 1];
-    let body;
-    if (t === 'G') body = `<b class="mo">${GWANG[c]}</b><i class="gw">光</i><span class="pl">${pl}</span>`;
-    else if (t === 'Y') body = `<b class="mo">${ANIMAL[c]}</b><span class="pl">${pl}</span>`;
-    else if (t[0] === 'D') body = `<span class="rib ${t}">${t === 'Dh' ? '홍단' : t === 'Db' ? '청단' : ''}</span><span class="pl r">${pl}</span>`;
-    else body = `<b class="mo p">${pl}</b>${t === 'PP' ? '<i class="pp">2</i>' : ''}`;
-    return `<span class="hc t${t} ${cls}"><em class="mn">${m}</em>${body}</span>`;
+    const t = typ(c), m = month(c), col = ((m - 1) % 2) * 4 + (c & 3), row = (m - 1) >> 1;
+    return `<span class="hc img t${t} ${cls}" style="background-position:${col * 100 / 7}% ${row * 100 / 5}%" role="img" aria-label="${m}월"></span>`;
   }
   // 먹은 패: 광 · 열끗 · 띠 · 피 묶음
   function capHTML(cap, size) {
