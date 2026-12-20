@@ -139,6 +139,7 @@
   }
 
   // 하루에 10% 은행 이자 적용 (은행 이자 수익으로 장부에 기록)
+  let lastInterest = 0; // 이번에 내 빚에 붙은 이자 (화면 알림용, 저장하지 않음)
   function applyDailyInterest(p) {
     const today = dayKey();
     const days = Math.max(0, Math.min(30, today - (p.lastDay || today)));
@@ -147,6 +148,7 @@
         const before = p.bankDebt;
         p.bankDebt = Math.round(p.bankDebt * ((1 + BANK_RATE) ** days));
         D.bank.interest += p.bankDebt - before;
+        if (p === D.me) lastInterest += p.bankDebt - before;
         checkBankrupt(p);
       }
       p.lastDay = today;
@@ -407,6 +409,7 @@
     START_MONEY, MAX_DEBT, BANK_RATE, PEER_RATE, BADGE_MIN_CASH, BADGE_RETURN_COST,
     ITEMS, CAT_LABELS, itemById, stakeRule, fmtWon, shortWon,
     STREAK_MIN, streakBonus, dailyReward,
+    takeInterest: () => { const v = Math.round(lastInterest); lastInterest = 0; return v; }, // 이자 알림 한 번만
     me: () => D.me,
     cpus: () => D.cpus,
     cpuIdx, isCpuSlot, getProfile,
