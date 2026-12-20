@@ -745,7 +745,7 @@ function hostStartMole() {
   const mode = roster.length === 1 ? 'solo' : 'duo';
   const now = Date.now();
   O.mole = { mode, gid: Math.random().toString(36).slice(2, 10), startedAt: now, endsAt: now + 60000,
-    roster, scores: roster.map(p => ({ slot: p.slot, score: 0, hits: 0 })), spawns: [], respawns: [], catchEffects: [], seq: 0, over: false, lastHit: null, nextSpawnAt: now + 350 };
+    roster, scores: roster.map(p => ({ slot: p.slot, score: 0, hits: 0 })), spawns: [], respawns: [], catchEffects: [], seq: 0, over: false, lastHit: null, nextSpawnAt: now + 700 };
   O.moleSeen = {}; O.moleAnimSeen = {}; O.moleHit = null; S.game = null; S.screen = 'mole';
   pushPresence(); render();
   O.moleTimer = setInterval(moleHostTick, 160);
@@ -770,8 +770,8 @@ function finalizeMoleRewards(m) {
     m.rewardSettledAt = Date.now();
   }
 }
-// 캐릭터 노출 시간: 개체마다 0.5~1.5초 사이 무작위
-const MOLE_MIN_LIFE = 500, MOLE_MAX_LIFE = 1500, MOLE_HIT_GRACE = 250;
+// 캐릭터 노출 시간: 개체마다 1.5~2.8초 사이 무작위
+const MOLE_MIN_LIFE = 1500, MOLE_MAX_LIFE = 2800, MOLE_HIT_GRACE = 400;
 function moleLife(now) {
   const dur = Math.round(MOLE_MIN_LIFE + Math.random() * (MOLE_MAX_LIFE - MOLE_MIN_LIFE));
   return { dur, expiresAt: now + dur };
@@ -813,7 +813,7 @@ function moleHostTick() {
         const target = m.mode === 'solo' ? null : m.roster[Math.floor(Math.random() * m.roster.length)];
         const r = Math.random(), kind = m.mode === 'solo' ? 'mole' : (r < .14 ? 'bonus' : r < .30 ? 'bad' : 'normal');
         m.spawns.push({ id: m.gid + '-' + (++m.seq), hole: free[Math.floor(Math.random() * free.length)], targetSlot: target ? target.slot : null, kind, ...moleLife(now) });
-        m.nextSpawnAt = now + 220 + Math.random() * 330;
+        m.nextSpawnAt = now + 750 + Math.random() * 550;
         changed = true;
       }
     }
@@ -854,7 +854,7 @@ function acceptMoleHit(slot, spawnId) {
   m.catchEffects.push({ id: m.gid + '-catch-' + spawn.id, slot, targetSlot: spawn.targetSlot, char: target ? target.char : 0, hole: spawn.hole, kind, delta, at });
   if (m.mode === 'duo' && spawn.targetSlot != null) {
     if (!Array.isArray(m.respawns)) m.respawns = [];
-    m.respawns.push({ targetSlot: spawn.targetSlot, dueAt: at + 1100 });
+    m.respawns.push({ targetSlot: spawn.targetSlot, dueAt: at + 1500 });
   }
   m.catchEffects = m.catchEffects.slice(-12);
   m.spawns.splice(index, 1);
