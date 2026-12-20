@@ -771,6 +771,13 @@ button:active:not(:disabled){transform:scale(.96)}
 .speed-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:6px}
 .speed-grid .mode{padding:10px}
 .speed-grid .mode:last-child:nth-child(odd){grid-column:1/-1}
+.recpills{display:flex;gap:6px;margin:0 0 10px;flex-wrap:wrap}
+.recpills button{flex:1;min-width:52px;border-radius:12px;background:#e4e8f8;padding:8px 4px;font:17px "Jua";border:3px solid transparent}
+.recpills button[aria-pressed=true]{background:#fff;border-color:var(--ink)}
+.res h3{margin:16px 0 0;text-align:center;font:22px "Jua"}
+.rdots{display:flex;gap:6px;justify-content:center;margin:8px 0 2px}
+.rdot{width:34px;height:34px;border-radius:50%;background:#e4e8f8;display:grid;place-items:center;font:14px "Jua";font-style:normal;color:var(--muted)}
+.rdot.on{background:var(--gold);color:var(--ink)}
 
 /* ===== 추가: 낱말 먼저 풀기 — 정답 공개 ===== */
 .panel.pz .cell.reveal{background:linear-gradient(180deg,#ffe58a,#ffd23f);color:#18203f;box-shadow:0 calc(var(--cell)*.07) 0 #c99a00;opacity:.95}

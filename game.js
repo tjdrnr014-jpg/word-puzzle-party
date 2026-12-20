@@ -35,7 +35,7 @@ function freshState() {
     nick: store.get('nick', ''), char: (c => Number.isInteger(c) && c >= 0 && c < 4 ? c : null)(store.get('char', null)), needChar: false, code: '', err: '', game: null, clears: store.get('clears', {}),
     exitModal: false, resignModal: false, installModal: false, profModal: false, profTab: 'wallet', profMsg: '',
     cpuAdd: 0, stakes: store.get('stakes', {}),
-    bankModal: false, bankPw: false, bankMsg: '', speedModal: false
+    bankModal: false, bankPw: false, bankMsg: '', speedModal: false, recModal: false, recMode: 'coop', recLevel: 0
   };
 }
 
@@ -84,8 +84,8 @@ function syncBackGuard() {
   try { history.replaceState({ np: 0 }, ''); history.pushState({ np: 1 }, ''); } catch {}
 }
 function goBack() {
-  if (S.profModal || S.installModal || S.resignModal || S.bankModal || S.speedModal) {
-    S.profModal = S.installModal = S.resignModal = S.bankModal = S.speedModal = false; S.bankPw = false; render(); return;
+  if (S.profModal || S.installModal || S.resignModal || S.bankModal || S.speedModal || S.recModal) {
+    S.profModal = S.installModal = S.resignModal = S.bankModal = S.speedModal = S.recModal = false; S.bankPw = false; render(); return;
   }
   if (S.exitModal) { S.exitModal = false; render(); return; }
   if (S.screen === 'play' || S.screen === 'mg' || S.screen === 'mole' || S.screen === 'result') {
@@ -149,6 +149,8 @@ function startGame(spec) {
     score: Array(n).fill(0), miss: Array(n).fill(0), finishOrder: [],
     stake: online ? Math.max(1000, Math.min(10000, Math.round(+spec.stake || 1000))) : 0, earned: 0, winner: -1, reveal: false, delta: 0, raceT: 0
   };
+  const di = dailyInfo();
+  S.game.daily = level === di.level && num === di.num ? di.key : ''; // 오늘의 퍼즐이면 그날 날짜
   S.game.boards.forEach(b => { b.sel = null; b.dir = 'h'; });
   S.screen = 'play';
   if (online) { mergePeers(); pushPresence(); }
@@ -329,7 +331,7 @@ function place(bi, ti) {
     const ks = wordCells(wi).map(c => key(c.r, c.c));
     if (wordRight(b, wi)) { fx.pop.push(...ks); gotGood = true; creditWord(b, wi, who); }
     else {
-      fx.bad.push(...ks); gotBad = true; b.mistakes++; if (who >= 0) g.miss[who]++;
+      fx.bad.push(...ks); gotBad = true; b.mistakes++; b.streak = 0; if (who >= 0) g.miss[who]++;
       returnLater(bi, wi, b.anchor && b.anchor.wi === wi ? b.anchor.k : k);
     }
     if (b.anchor && b.anchor.wi === wi) b.anchor = null;
@@ -483,10 +485,67 @@ function creditWord(b, wi, who) {
   if (!b.paid) b.paid = [];
   if (b.paid.includes(wi)) return;
   b.paid.push(wi);
-  const amt = P.words[wi].word.length * PER_LETTER;
-  g.earned += amt;
-  if (econ()) econ().applyDelta(econ().me(), amt);
-  toastWon(`+${amt.toLocaleString('ko-KR')}원 (${P.words[wi].word.length}글자)`);
+  const n = P.words[wi].word.length, amt = n * PER_LETTER;
+  // 연속 정답 보너스: 틀리지 않고 낱말을 연속으로 맞히면 보너스가 붙고, 틀리면 처음부터 다시 센다
+  b.streak = (b.streak || 0) + 1;
+  g.maxStreak = Math.max(g.maxStreak || 0, b.streak);
+  const bonus = econ() ? econ().streakBonus(b.streak) : 0;
+  g.earned += amt + bonus;
+  g.bonus = (g.bonus || 0) + bonus;
+  if (econ()) econ().applyDelta(econ().me(), amt + bonus);
+  toastWon(`+${(amt + bonus).toLocaleString('ko-KR')}원 (${n}글자${bonus ? ` · 🔥${b.streak}연속 보너스 +${bonus.toLocaleString('ko-KR')}` : ''})`);
+}
+
+// ---------- 기록 · 오늘의 퍼즐 (이 기기에 저장) ----------
+// rec3: { 'coop3': [{ms, miss, hints, d}], 'race6': [...] } 모드+단계별 빠른 순 5개
+// daily: { done: { 'YYYY-MM-DD': {ms, miss, hints, level, mode} }, best: 최고 연속일 }
+const dailyData = () => { const d = store.get('daily', null); return d && d.done ? d : { done: {}, best: 0 }; };
+function dailyStreak(done, fromKey) { let n = 0, k = fromKey; while (done[k] && n < 400) { n++; k = dayShift(k, -1); } return n; }
+// 지금 이어지고 있는 연속 출석일 (오늘 아직 안 풀었어도 어제까지 이어졌으면 유지)
+function dailyNow(dd, key) { return dailyStreak(dd.done, dd.done[key] ? key : dayShift(key, -1)); }
+function recordFinish(g) {
+  if (!g || (g.online && O && O.slot < 0)) return;
+  const b = g.boards[0];
+  const fin = g.mode === 'coop' ? g.end : b.doneAt; // 내 판을 끝내지 못했으면(먼저 풀기에서 졌을 때 등) 기록하지 않는다
+  if (!fin || !b.doneAt) return;
+  const ms = Math.max(1000, fin - g.start), miss = b.mistakes || 0, hints = HINTS - hintsLeft(b);
+  const di = dailyInfo(), md = di.key.slice(5).replace('-', '/');
+  // 같은 문제를 다시 푼 것은 기록에 올리지 않는다 ('다시 하기'로 외운 문제 방지)
+  const seen = store.get('recseen', []), pk = g.level + ':' + g.num;
+  if (!seen.includes(pk)) {
+    const rec = store.get('rec3', {}), k = g.mode + g.level, e = { ms, miss, hints, d: md };
+    const list = (rec[k] || []).concat(e).sort((x, y) => x.ms - y.ms || x.miss - y.miss);
+    const idx = list.indexOf(e);
+    rec[k] = list.slice(0, 5);
+    g.recRank = idx < 5 ? idx + 1 : 0;
+    store.set('rec3', rec);
+    seen.push(pk); store.set('recseen', seen.slice(-100));
+  }
+  if (g.daily) {
+    const dd = dailyData();
+    if (!dd.done[g.daily]) {
+      dd.done[g.daily] = { ms, miss, hints, level: g.level, mode: g.mode };
+      const keys = Object.keys(dd.done).sort();
+      while (keys.length > 120) delete dd.done[keys.shift()];
+      const days = dailyStreak(dd.done, g.daily);
+      dd.best = Math.max(dd.best || 0, days);
+      g.dailyDays = days;
+      g.dailyReward = econ() ? econ().dailyReward(days) : 0;
+      if (g.dailyReward) econ().applyDelta(econ().me(), g.dailyReward);
+      store.set('daily', dd);
+    } else g.dailyAgain = true;
+  }
+}
+// 결과 창에 덧붙이는 줄: 연속 정답, 오늘의 퍼즐, 기록 순위
+function resultExtras(g) {
+  const w = n => n.toLocaleString('ko-KR') + '원';
+  let h = '';
+  if (g.mode === 'coop' && g.maxStreak >= 3) h += `<p class="sub">🔥 최고 ${g.maxStreak}연속${g.bonus ? ' · 연속 보너스 +' + w(g.bonus) : ''}</p>`;
+  if (g.dailyDays) h += `<p class="sub">📅 오늘의 퍼즐 완료! ${g.dailyDays}일 연속${g.dailyReward ? ' · 보상 +' + w(g.dailyReward) : ''}</p>`;
+  else if (g.dailyAgain) h += '<p class="sub">📅 오늘의 퍼즐은 이미 완료한 날이에요.</p>';
+  if (g.recRank === 1) h += '<p class="sub">🏆 새 최고 기록이에요!</p>';
+  else if (g.recRank) h += `<p class="sub">🏅 내 기록 ${g.recRank}위에 올랐어요.</p>`;
+  return h;
 }
 
 function finishLevel() {
@@ -495,6 +554,7 @@ function finishLevel() {
   S.clears[lv] = (S.clears[lv] || 0) + 1;
   S.game.clearNo = S.clears[lv];
   store.set('clears', S.clears);
+  try { recordFinish(S.game); } catch {}
   const g = S.game, revealing = g.mode === 'race' && g.reveal && !g.boards[0].doneAt; // 정답을 보여 주는 동안은 조금 더 기다린다
   setTimeout(() => { if (S.game && S.game.end) { S.screen = 'result'; render(); } }, fxms(revealing ? 2800 : 1500));
 }
@@ -745,7 +805,7 @@ function hostStartMole() {
   const mode = roster.length === 1 ? 'solo' : 'duo';
   const now = Date.now();
   O.mole = { mode, gid: Math.random().toString(36).slice(2, 10), startedAt: now, endsAt: now + 60000,
-    roster, scores: roster.map(p => ({ slot: p.slot, score: 0, hits: 0 })), spawns: [], respawns: [], catchEffects: [], seq: 0, over: false, lastHit: null, nextSpawnAt: now + 700 };
+    roster, scores: roster.map(p => ({ slot: p.slot, score: 0, hits: 0 })), spawns: [], respawns: [], catchEffects: [], seq: 0, over: false, lastHit: null, nextSpawnAt: now + 350 };
   O.moleSeen = {}; O.moleAnimSeen = {}; O.moleHit = null; S.game = null; S.screen = 'mole';
   pushPresence(); render();
   O.moleTimer = setInterval(moleHostTick, 160);
@@ -770,8 +830,8 @@ function finalizeMoleRewards(m) {
     m.rewardSettledAt = Date.now();
   }
 }
-// 캐릭터 노출 시간: 개체마다 1.5~2.8초 사이 무작위
-const MOLE_MIN_LIFE = 1500, MOLE_MAX_LIFE = 2800, MOLE_HIT_GRACE = 400;
+// 캐릭터 노출 시간: 개체마다 1.5~2.5초 사이 무작위 (구멍에 들어가기 전에 잡아야 점수가 들어간다)
+const MOLE_MIN_LIFE = 1500, MOLE_MAX_LIFE = 2500, MOLE_HIT_GRACE = 250;
 function moleLife(now) {
   const dur = Math.round(MOLE_MIN_LIFE + Math.random() * (MOLE_MAX_LIFE - MOLE_MIN_LIFE));
   return { dur, expiresAt: now + dur };
@@ -813,7 +873,7 @@ function moleHostTick() {
         const target = m.mode === 'solo' ? null : m.roster[Math.floor(Math.random() * m.roster.length)];
         const r = Math.random(), kind = m.mode === 'solo' ? 'mole' : (r < .14 ? 'bonus' : r < .30 ? 'bad' : 'normal');
         m.spawns.push({ id: m.gid + '-' + (++m.seq), hole: free[Math.floor(Math.random() * free.length)], targetSlot: target ? target.slot : null, kind, ...moleLife(now) });
-        m.nextSpawnAt = now + 750 + Math.random() * 550;
+        m.nextSpawnAt = now + 220 + Math.random() * 330;
         changed = true;
       }
     }
@@ -854,7 +914,7 @@ function acceptMoleHit(slot, spawnId) {
   m.catchEffects.push({ id: m.gid + '-catch-' + spawn.id, slot, targetSlot: spawn.targetSlot, char: target ? target.char : 0, hole: spawn.hole, kind, delta, at });
   if (m.mode === 'duo' && spawn.targetSlot != null) {
     if (!Array.isArray(m.respawns)) m.respawns = [];
-    m.respawns.push({ targetSlot: spawn.targetSlot, dueAt: at + 1500 });
+    m.respawns.push({ targetSlot: spawn.targetSlot, dueAt: at + 1100 });
   }
   m.catchEffects = m.catchEffects.slice(-12);
   m.spawns.splice(index, 1);
@@ -1278,6 +1338,7 @@ function render(fx) {
   renderProfileModal();
   renderBankModal();
   renderSpeedModal();
+  renderRecModal();
   syncBackGuard();
   document.body.classList.toggle('playing', S.screen === 'play' || S.screen === 'result' || S.screen === 'mg');
 }
@@ -1403,6 +1464,32 @@ function renderBankModal() {
     <div class="btns" style="margin-top:10px"><button class="btn ghost" id="bankClose">닫기</button></div>
   </div></div>`);
 }
+function renderRecModal() {
+  if (!S.recModal) return;
+  const mode = S.recMode === 'race' ? 'race' : 'coop', lv = S.recLevel || S.level || 1;
+  const list = (store.get('rec3', {})[mode + lv]) || [];
+  const dd = dailyData(), di = dailyInfo(), cur = dailyNow(dd, di.key), total = Object.keys(dd.done).length;
+  const dots = Array.from({ length: 7 }, (_, i) => dayShift(di.key, i - 6)).map(k => `<i class="rdot${dd.done[k] ? ' on' : ''}" title="${k}">${+k.slice(8)}</i>`).join('');
+  app.insertAdjacentHTML('beforeend', `<div class="modal" role="dialog" aria-label="내 기록"><div class="res">
+    <h2>🏆 내 기록</h2>
+    <p class="sub">이 기기에 저장된 기록이에요.</p>
+    <div class="recpills">${[['coop', '함께 풀기'], ['race', '먼저 풀기']].map(([m, l]) => `<button data-recmode="${m}" aria-pressed="${m === mode}">${l}</button>`).join('')}</div>
+    <div class="recpills">${[1, 2, 3, 4, 5, 6].map(t => `<button data-reclv="${t}" aria-pressed="${t === lv}">${t}단계</button>`).join('')}</div>
+    ${list.length ? list.map((r, i) => `<div class="rank" style="--pc:var(--p0)"><b>${i + 1}</b><span>${fmt(r.ms)}</span><small>${esc(r.d)}<br>실수 ${r.miss} · 힌트 ${r.hints}</small></div>`).join('') : '<p class="sub">아직 기록이 없어요. 클리어하면 여기에 쌓여요!</p>'}
+    <h3>📅 오늘의 퍼즐</h3>
+    <p class="sub">연속 ${cur}일 · 최고 연속 ${dd.best || 0}일 · 총 ${total}번 완료</p>
+    <div class="rdots">${dots}</div>
+    <div class="btns" style="margin-top:12px"><button class="btn" id="recClose">닫기</button></div>
+  </div></div>`);
+}
+// 대기실(방장)에 보이는 오늘의 퍼즐 카드
+function dailyCard() {
+  const di = dailyInfo(), dd = dailyData(), done = dd.done[di.key], cur = dailyNow(dd, di.key), E = econ();
+  const info = done ? `오늘 완료! ${fmt(done.ms)} · 연속 ${cur}일` : `처음 풀면 보상 ${E ? E.shortWon(E.dailyReward(cur + 1)) : ''}원 · 연속 ${cur}일`;
+  return `<section class="card"><h2>📅 오늘의 퍼즐 <small>${di.key.slice(5).replace('-', '/')} · ${di.level}단계 ${TIER_INFO[di.level - 1]}</small></h2>
+      <p class="sub" style="text-align:left;margin:0 0 8px">${info}</p>
+      <button class="btn small" id="dailyGo" style="width:100%">오늘의 퍼즐로 시작</button></section>`;
+}
 function renderSpeedModal() {
   if (!S.speedModal || !window.MG || !MG.fx) return;
   const F = MG.fx;
@@ -1466,7 +1553,7 @@ function renderHome() {
   const empty = S.roomsErr ? `<p class="sub">${esc(S.roomsErr)}</p>` : S.rooms ? '<p class="sub">아직 열린 방이 없어요.<br>아래에서 방을 만들어 보세요!</p>' : '<p class="sub">방 목록을 불러오는 중…</p>';
   const pwaBar = `<div class="pwa-bar"><button class="pwa-btn" id="fsBtn">전체화면</button><button class="pwa-btn hi" id="installBtn">📲 아이콘 만들기</button><button class="pwa-btn" id="speedBtn" aria-label="연출 속도">⏱</button></div>`;
   app.innerHTML = `<div class="menu fit"><div class="menu-in">
-    <div class="sharebar">${pwaBar}${SHARE}<button class="bank-btn" id="openBank" type="button">🏦 은행</button></div>
+    <div class="sharebar">${pwaBar}${SHARE}<button class="bank-btn" id="openRec" type="button" style="margin-left:auto">🏆 기록</button><button class="bank-btn" id="openBank" type="button" style="margin-left:0">🏦 은행</button></div>
     <h1 class="title">${TITLE.split(' ').map(w => `<span>${esc(w)}</span>`).join(' ')}</h1>
     <div style="display:flex;gap:8px;align-items:center"><label class="namebar" style="flex:1"><span>내 이름</span><input id="nick" maxlength="8" placeholder="이름 (8자까지)" value="${esc(S.nick)}"></label>${walletBadgeHTML()}</div>
     <div class="charpick${S.needChar ? ' need' : ''}"><span>${S.needChar ? '캐릭터를 먼저 골라 주세요!' : '캐릭터를 고르세요'}</span><div class="chars">${[0, 1, 2, 3].map(c => `<button class="chb${S.char === c ? ' on' : ''}" data-char="${c}" aria-label="캐릭터 ${c + 1}" aria-pressed="${S.char === c}"><img src="img/emo/${c}-0.webp" alt="" draggable="false"></button>`).join('')}</div></div>
@@ -1492,7 +1579,7 @@ function renderCreate() {
 }
 
 function optionCard() {
-  if (O.kind === 'word') return modeCard(Math.max(2, players().length), true);
+  if (O.kind === 'word') return dailyCard() + levelCard() + modeCard(Math.max(2, players().length), true);
   if (O.kind === 'mole') return `<section class="card rulecard"><h2>게임 규칙</h2><p class="sub" style="text-align:left;margin:0">60초 동안 구멍에서 튀어나오는 캐릭터를 눌러 잡으세요. 일반 +1점 · 보너스 +3점 · 방해 -2점(최저 0점). 먼저 잡은 사람에게 점수가 들어가요.</p></section>`;
   if (O.kind === 'bingo') return `<section class="card"><h2>어떻게 할까요?</h2><div class="modes">
       ${[3, 5].map(n => `<button class="mode" data-lines="${n}" aria-pressed="${S.lines === n}"><b>${n}줄 빙고</b><small>${n === 3 ? '빠르게 한 판' : '길게 즐기기'}</small></button>`).join('')}</div></section>`;
@@ -1824,7 +1911,7 @@ function renderResult() {
   const home = `<button class="btn ghost" id="home">${g.online ? '대기실' : '처음으로'}</button>`;
   const btns = !isHost ? home : home + '<button class="btn" id="fresh">다음 문제</button>';
   const wait = isHost ? '' : '<p class="sub">방장이 다음 판을 고르면 바로 시작해요.</p>';
-  body += prog;
+  body += prog + resultExtras(g);
   let resKind = 'win';
   if (g.online && O.slot >= 0) {
     let castHTML = '';
@@ -2060,6 +2147,10 @@ app.addEventListener('click', e => {
   if (id === 'endGame') { sfx()?.btn(); if (isGameActive()) { S.exitModal = 'end'; render(); } else exitToLobby(); return; }
   if (id === 'speedBtn') { sfx()?.btn(); S.speedModal = true; render(); return; }
   if (id === 'speedClose') { sfx()?.btn(); S.speedModal = false; render(); return; }
+  if (id === 'openRec') { sfx()?.btn(); S.recModal = true; S.recLevel = S.level || 1; render(); return; }
+  if (id === 'recClose') { sfx()?.btn(); S.recModal = false; render(); return; }
+  if (t.dataset.recmode) { sfx()?.tick(); S.recMode = t.dataset.recmode; render(); return; }
+  if (t.dataset.reclv) { sfx()?.tick(); S.recLevel = +t.dataset.reclv; render(); return; }
   if (t.dataset.speed != null && window.MG && MG.fx) { MG.fx.set(+t.dataset.speed); sfx()?.tick(); render(); return; }
   if (id === 'openBank') { sfx()?.btn(); S.bankModal = true; S.bankPw = false; S.bankMsg = ''; render(); return; }
   if (id === 'bankClose') { sfx()?.btn(); S.bankModal = false; S.bankPw = false; render(); return; }
@@ -2200,6 +2291,7 @@ app.addEventListener('click', e => {
   else if (id === 'chatOpen2' && O) { sfx()?.btn(); O.open = true; O.typing = false; O.unread = 0; renderChat(); }
   else if (id === 'copyLink') { sfx()?.btn(); const url = location.origin + location.pathname + '#' + O.code; navigator.clipboard?.writeText(url).then(() => { t.textContent = '복사했어요!'; }, () => { t.textContent = url; }); }
   else if (id === 'copy') { sfx()?.btn(); navigator.clipboard?.writeText(O.code.toUpperCase()).then(() => { t.textContent = '복사됨'; }, () => {}); }
+  else if (id === 'dailyGo') { sfx()?.btn(); const di = dailyInfo(); hostStart(di.level, di.num); }
   else if (id === 'hostGo') { sfx()?.btn(); hostStart(S.level); }
   else if (id === 'home') {
     sfx()?.btn();

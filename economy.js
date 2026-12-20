@@ -10,6 +10,13 @@
   const BADGE_RETURN_COST = 5000000;// 딱지 반납 비용: 500만원
   const RESET_PASSWORD = '1225';    // 전체 초기화 비밀번호
 
+  // 낱말 보너스: 틀리지 않고 낱말을 연속으로 맞히면 보너스, 오늘의 퍼즐은 처음 클리어할 때 보상
+  const STREAK_MIN = 3;           // 3연속부터 보너스
+  const STREAK_STEP = 5000;       // 연속이 하나 늘 때마다 +5,000원
+  const STREAK_MAX_STEPS = 5;     // 보너스 최대 25,000원
+  const streakBonus = n => n < STREAK_MIN ? 0 : Math.min(n - STREAK_MIN + 1, STREAK_MAX_STEPS) * STREAK_STEP;
+  const dailyReward = days => 30000 + Math.min(Math.max(1, days) - 1, 6) * 10000; // 연속 출석일수에 따라 30,000~90,000원
+
   const CPU_NAMES = ['민수', '서연', '지훈', '하은', '도윤', '수아', '준호', '예린', '태양', '소희', '현우', '지민', '건우', '채원', '시우'];
   const dayKey = () => Math.floor(Date.now() / 86400000);
   const fmtWon = n => (n < 0 ? '-' : '') + Math.abs(Math.round(n)).toLocaleString('ko-KR') + '원';
@@ -399,6 +406,7 @@
   window.ECON = {
     START_MONEY, MAX_DEBT, BANK_RATE, PEER_RATE, BADGE_MIN_CASH, BADGE_RETURN_COST,
     ITEMS, CAT_LABELS, itemById, stakeRule, fmtWon, shortWon,
+    STREAK_MIN, streakBonus, dailyReward,
     me: () => D.me,
     cpus: () => D.cpus,
     cpuIdx, isCpuSlot, getProfile,
