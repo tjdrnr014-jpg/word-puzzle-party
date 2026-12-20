@@ -619,7 +619,7 @@ async function enterRoom(code, create, kind, rname) {
   try { room = await roomNS.join('np-' + code); } catch (e) { S.err = '방에 들어가지 못했어요. 잠시 뒤 다시 해 주세요.'; render(); return; }
   if (STANDALONE) try { history.replaceState(null, '', '#' + code); } catch {}
   O = { room, code, st: 0, slot: -1, host: create, name: nick || '플레이어', peers: [], ready: false, chat: [], mine: [], seen: {}, open: false, unread: 0,
-    kind: MG.games[kind] ? kind : 'word', joinAt: Date.now(), typing: false, rname: String(rname || '').slice(0, 20), mg: null, mole: null, moleHit: null, moleSeen: {}, moleTimer: null, moleUnsub: null, moleEventMode: typeof room.emit === 'function' && typeof room.on === 'function', round: 0, skip: '', metaStr: '' };
+    kind: MG.games[kind] ? kind : 'word', joinAt: Date.now(), typing: false, rname: String(rname || '').slice(0, 20), mg: null, mole: null, moleHit: null, moleSeen: {}, moleAnimSeen: {}, moleTimer: null, moleUnsub: null, moleEventMode: typeof room.emit === 'function' && typeof room.on === 'function', round: 0, skip: '', metaStr: '' };
   if (O.moleEventMode) O.moleUnsub = room.on('mole.hit', event => {
     if (!O || O.room !== room || !O.host || !O.mole || O.mole.over || !event || !event.data) return;
     const sender = O.peers.find(p => !p.sameTab && p.peer === event.from);
@@ -640,7 +640,8 @@ async function enterRoom(code, create, kind, rname) {
 function pickSlot() {
   learnKind();
   const taken = O.peers.filter(p => !p.sameTab).map(p => p.presence.s);
-  O.slot = [0, 1, 2, 3].find(s => !taken.includes(s)) ?? -1; // 게임을 바꿔도 자리가 남도록 늘 4자리
+  const availableSlots = O.kind === 'mole' ? [0, 1] : [0, 1, 2, 3];
+  O.slot = availableSlots.find(s => !taken.includes(s)) ?? -1; // 두더지 잡기는 2자리, 나머지 게임은 4자리
   O.st = Date.now();
 }
 
@@ -736,28 +737,72 @@ function hostStart(level, num) {
 function hostStartMole() {
   if (!O || !O.host) return;
   if (O.moleTimer) clearInterval(O.moleTimer);
-  const roster = players().filter(p => p.presence.s >= 0 && p.presence.s < 4).slice(0, 4)
+  const roster = players().filter(p => p.presence.s >= 0 && p.presence.s < 2).slice(0, 2)
     .map(p => ({ slot: p.presence.s, name: String(p.presence.n || nameOf(p.presence.s)).slice(0, 8), char: Number.isInteger(p.presence.ci) ? p.presence.ci : p.presence.s % 4 }));
   if (!roster.some(p => p.slot === O.slot)) roster.push({ slot: O.slot, name: O.name, char: myChar() });
   roster.sort((a, b) => a.slot - b.slot);
-  if (roster.length < 2) { S.err = '두 명 이상 접속해야 시작할 수 있어요.'; render(); return; }
+  if (!roster.length) { S.err = '참가자 정보를 확인한 뒤 다시 시작해 주세요.'; render(); return; }
+  const mode = roster.length === 1 ? 'solo' : 'duo';
   const now = Date.now();
-  O.mole = { gid: Math.random().toString(36).slice(2, 10), startedAt: now, endsAt: now + 60000,
-    roster, scores: roster.map(p => ({ slot: p.slot, score: 0, hits: 0 })), spawn: null, seq: 0, over: false, lastHit: null, nextSpawnAt: now + 350 };
-  O.moleSeen = {}; O.moleHit = null; S.game = null; S.screen = 'mole';
+  O.mole = { mode, gid: Math.random().toString(36).slice(2, 10), startedAt: now, endsAt: now + 60000,
+    roster, scores: roster.map(p => ({ slot: p.slot, score: 0, hits: 0 })), spawns: [], respawns: [], catchEffects: [], seq: 0, over: false, lastHit: null, nextSpawnAt: now + 350 };
+  O.moleSeen = {}; O.moleAnimSeen = {}; O.moleHit = null; S.game = null; S.screen = 'mole';
   pushPresence(); render();
   O.moleTimer = setInterval(moleHostTick, 160);
+}
+function moleReward(score) {
+  return Math.max(0, Number(score) || 0) * 5000;
+}
+function moleWon(value) {
+  const n = Math.max(0, Number(value) || 0);
+  return n.toLocaleString('ko-KR') + '원';
+}
+function finalizeMoleRewards(m) {
+  if (!m || !m.rewardSettled) {
+    if (!m) return;
+    // 실제 현금 지급이 아닌 게임 결과 금액의 1회 확정/표시 단계
+    m.rewardSettled = true;
+    m.rewardResults = (m.scores || []).map(row => ({
+      slot: row.slot,
+      score: Math.max(0, Number(row.score) || 0),
+      amount: moleReward(row.score)
+    }));
+    m.rewardSettledAt = Date.now();
+  }
 }
 function moleHostTick() {
   if (!O || !O.host || !O.mole) return;
   const m = O.mole, now = Date.now(); let changed = false;
-  if (!m.over && now >= m.endsAt) { m.over = true; m.spawn = null; changed = true; }
-  if (!m.over && m.spawn && now >= m.spawn.expiresAt) { m.spawn = null; m.nextSpawnAt = now + 250 + Math.random() * 500; changed = true; }
-  if (!m.over && !m.spawn && now >= m.nextSpawnAt) {
-    const target = m.roster[Math.floor(Math.random() * m.roster.length)];
-    const r = Math.random(), kind = r < .14 ? 'bonus' : r < .30 ? 'bad' : 'normal';
-    m.spawn = { id: m.gid + '-' + (++m.seq), targetSlot: target.slot, kind, expiresAt: now + 1250 };
-    changed = true;
+  if (!Array.isArray(m.spawns)) m.spawns = m.spawn ? [{ ...m.spawn, hole: (m.seq || 0) % 9 }] : [];
+  if (Array.isArray(m.catchEffects)) { const effects = m.catchEffects.filter(effect => now - effect.at < 2200); if (effects.length !== m.catchEffects.length) { m.catchEffects = effects; changed = true; } }
+  if (!m.over && now >= m.endsAt) { m.over = true; m.spawns = []; finalizeMoleRewards(m); changed = true; }
+  if (!m.over) {
+    const alive = m.spawns.filter(spawn => now < spawn.expiresAt);
+    if (alive.length !== m.spawns.length) { m.spawns = alive; changed = true; }
+    // 잡힌 캐릭터는 약 1.1초 뒤 다시 구멍에서 등장한다.
+    if (m.spawns.length < 9 && Array.isArray(m.respawns) && m.respawns.length) {
+      const occupied = new Set(m.spawns.map(spawn => spawn.hole));
+      const free = Array.from({ length: 9 }, (_, i) => i).filter(i => !occupied.has(i));
+      const dueIndex = m.respawns.findIndex(item => item.dueAt <= now);
+      if (dueIndex >= 0 && free.length) {
+        const item = m.respawns.splice(dueIndex, 1)[0];
+        const r = Math.random(), kind = r < .14 ? 'bonus' : r < .30 ? 'bad' : 'normal';
+        m.spawns.push({ id: m.gid + '-' + (++m.seq), hole: free[Math.floor(Math.random() * free.length)], targetSlot: item.targetSlot, kind, expiresAt: now + 1450 });
+        changed = true;
+      }
+    }
+    // 9개 구멍에 최대 9개까지 동시 등장. 같은 캐릭터도 여러 구멍에 중복 등장할 수 있다.
+    if (m.spawns.length < 9 && now >= m.nextSpawnAt) {
+      const occupied = new Set(m.spawns.map(spawn => spawn.hole));
+      const free = Array.from({ length: 9 }, (_, i) => i).filter(i => !occupied.has(i));
+      if (free.length) {
+        const target = m.mode === 'solo' ? null : m.roster[Math.floor(Math.random() * m.roster.length)];
+        const r = Math.random(), kind = m.mode === 'solo' ? 'mole' : (r < .14 ? 'bonus' : r < .30 ? 'bad' : 'normal');
+        m.spawns.push({ id: m.gid + '-' + (++m.seq), hole: free[Math.floor(Math.random() * free.length)], targetSlot: target ? target.slot : null, kind, expiresAt: now + 1450 });
+        m.nextSpawnAt = now + 220 + Math.random() * 330;
+        changed = true;
+      }
+    }
   }
   if (changed) { pushPresence(); render(); }
   if (m.over && O.moleTimer) { clearInterval(O.moleTimer); O.moleTimer = null; pushPresence(); render(); }
@@ -775,7 +820,7 @@ function processMoleHits(others) {
     const hit = p.presence.mh;
     if (!hit || typeof hit.id !== 'string' || O.moleSeen[p.peer + ':' + hit.id]) continue;
     O.moleSeen[p.peer + ':' + hit.id] = 1;
-    if (hit.gid !== O.mole.gid || !O.mole.spawn || hit.spawnId !== O.mole.spawn.id) continue;
+    if (hit.gid !== O.mole.gid || !(O.mole.spawns || []).some(spawn => hit.spawnId === spawn.id)) continue;
     const slot = +p.presence.s;
     if (!O.mole.roster.some(x => x.slot === slot) || +hit.slot !== slot) continue;
     acceptMoleHit(slot, hit.spawnId); break;
@@ -783,15 +828,27 @@ function processMoleHits(others) {
 }
 function acceptMoleHit(slot, spawnId) {
   const m = O && O.mole;
-  if (!O || !O.host || !m || m.over || !m.spawn || m.spawn.id !== spawnId || Date.now() > m.spawn.expiresAt) return;
-  const kind = m.spawn.kind, delta = kind === 'bonus' ? 3 : kind === 'bad' ? -2 : 1;
+  if (!O || !O.host || !m || m.over || !Array.isArray(m.spawns)) return;
+  const index = m.spawns.findIndex(spawn => spawn.id === spawnId && Date.now() <= spawn.expiresAt);
+  if (index < 0) return;
+  const spawn = m.spawns[index], kind = spawn.kind, delta = kind === 'bonus' ? 3 : kind === 'bad' ? -2 : 1;
   const row = m.scores.find(x => x.slot === slot); if (!row) return;
   row.score = Math.max(0, row.score + delta); if (delta > 0) row.hits++;
-  m.lastHit = { slot, kind, delta, at: Date.now() }; m.spawn = null; m.nextSpawnAt = Date.now() + 320;
+  const at = Date.now(), target = m.roster.find(player => player.slot === spawn.targetSlot);
+  m.lastHit = { slot, kind, delta, at };
+  if (!Array.isArray(m.catchEffects)) m.catchEffects = [];
+  m.catchEffects.push({ id: m.gid + '-catch-' + spawn.id, slot, targetSlot: spawn.targetSlot, char: target ? target.char : 0, hole: spawn.hole, kind, delta, at });
+  if (m.mode === 'duo' && spawn.targetSlot != null) {
+    if (!Array.isArray(m.respawns)) m.respawns = [];
+    m.respawns.push({ targetSlot: spawn.targetSlot, dueAt: at + 1100 });
+  }
+  m.catchEffects = m.catchEffects.slice(-12);
+  m.spawns.splice(index, 1);
+  m.nextSpawnAt = Math.min(m.nextSpawnAt || Date.now(), Date.now() + 120);
   pushPresence(); render();
 }
 function moleHit(spawnId) {
-  if (!O || !O.mole || O.mole.over || !O.mole.spawn || O.mole.spawn.id !== spawnId) return;
+  if (!O || !O.mole || O.mole.over || !(O.mole.spawns || []).some(spawn => spawn.id === spawnId)) return;
   if (O.host) acceptMoleHit(O.slot, spawnId);
   else if (O.moleEventMode) {
     O.room.emit({ type: 'mole.hit', data: { gid: O.mole.gid, spawnId } }).catch(() => {});
@@ -803,17 +860,95 @@ function moleHit(spawnId) {
 function renderMole() {
   const m = O.mole, now = Date.now(), remain = Math.max(0, Math.ceil((m.endsAt - now) / 1000));
   const rows = m.roster.map(p => ({ ...p, ...(m.scores.find(x => x.slot === p.slot) || { score: 0, hits: 0 }) }))
+    .map(row => ({ ...row, reward: moleReward(row.score) }))
     .sort((a, b) => b.score - a.score || b.hits - a.hits);
-  const spawn = m.spawn && m.spawn.expiresAt > now ? m.spawn : null;
-  const target = spawn && m.roster.find(p => p.slot === spawn.targetSlot);
+  const spawns = (m.spawns || (m.spawn ? [m.spawn] : [])).filter(spawn => spawn.expiresAt > now);
+  const byHole = new Map(spawns.map(spawn => [spawn.hole ?? ((m.seq || 1) - 1) % 9, spawn]));
   const last = m.lastHit && now - m.lastHit.at < 1300 ? m.lastHit : null;
-  const hole = spawn ? `<button class="mole-hole ${spawn.kind}" data-mole-hit="${esc(spawn.id)}" aria-label="캐릭터 잡기"><img src="img/emo/${target ? target.char : 0}-4.webp" alt="${target ? esc(target.name) : '캐릭터'}" draggable="false"><b>${spawn.kind === 'bonus' ? '+3 보너스!' : spawn.kind === 'bad' ? '방해 캐릭터 -2' : '+1 잡기!'}</b></button>` : '<div class="mole-empty"><span>🕳️</span></div>';
+  // 망태기 UI는 플레이어별 성공적으로 잡은 횟수(hits)를 담긴 수량으로 표시한다.
+  const baskets = rows.map(row => `<div class="mole-basket ${row.slot === O.slot ? 'mine' : ''}" data-basket-slot="${row.slot}"><div class="mole-basket-art" aria-hidden="true">🧺<span>${row.hits}</span></div><div class="mole-basket-info"><b>${esc(row.name)}${row.slot === O.slot ? ' (나)' : ''}</b><small>${row.hits}개 수집 · ${row.score}점</small></div></div>`).join('');
+  const cells = Array.from({ length: 9 }, (_, i) => {
+    const spawn = byHole.get(i);
+    if (!spawn) return `<div class="mole-cell" data-hole="${i}"><div class="mole-empty"><span>🕳️</span></div></div>`;
+    const target = spawn.targetSlot == null ? null : m.roster.find(p => p.slot === spawn.targetSlot);
+    const label = m.mode === 'solo' ? '두더지 잡기' : '캐릭터 잡기';
+    const caption = m.mode === 'solo' ? '두더지 +1' : spawn.kind === 'bonus' ? '+3 보너스!' : spawn.kind === 'bad' ? '방해 캐릭터 -2' : '+1 잡기!';
+    const alt = m.mode === 'solo' ? '두더지(이미지 교체 예정)' : (target ? esc(target.name) : '캐릭터');
+    return `<div class="mole-cell" data-hole="${i}"><button class="mole-hole ${spawn.kind}" data-mole-hit="${esc(spawn.id)}" aria-label="${label}"><img src="img/emo/${target ? target.char : 0}-4.webp" alt="${alt}" draggable="false"><b>${caption}</b></button></div>`;
+  }).join('');
   app.innerHTML = `<div class="top slim"><button class="home" id="home" aria-label="대기실로">⌂</button><h1>🎯 캐릭터 두더지 잡기</h1><span class="time" id="moleTime">${remain}초</span>${sndBtn()}</div>
-    <main class="mole-screen"><div class="mole-status"><b>${m.over ? '게임 종료!' : '튀어나오는 캐릭터를 잡아라!'}</b><span>${m.over ? '최종 순위' : '일반 +1 · 보너스 +3 · 방해 -2'}</span></div>
-    <div class="mole-board">${Array.from({length:9},(_,i)=>`<div class="mole-cell">${spawn && i === (m.seq % 9) ? hole : '<div class="mole-empty"><span>🕳️</span></div>'}</div>`).join('')}</div>
-    <p class="mole-feedback">${last ? `${esc(nameOf(last.slot))} ${last.delta > 0 ? '+' : ''}${last.delta}점!` : (m.over ? '수고했어요!' : '캐릭터가 나오면 빠르게 눌러 주세요.')}</p>
-    <section class="mole-scores"><h2>실시간 점수</h2>${rows.map((r,i)=>`<div class="mole-score ${r.slot === O.slot ? 'mine' : ''}"><b>${i+1}위</b><span><img src="img/emo/${r.char}-0.webp" alt=""><strong>${esc(r.name)}${r.slot === O.slot ? ' (나)' : ''}</strong></span><b>${r.score}점</b><small>${r.hits}회</small></div>`).join('')}</section>
-    ${m.over ? `<p class="mole-final">${rows[0] ? esc(rows[0].name) + '님 우승!' : '게임 종료'}</p><button class="btn" id="home">대기실로</button>` : ''}</main>`;
+    <main class="mole-screen"><div class="mole-status"><b>${m.over ? '게임 종료!' : m.mode === 'solo' ? '튀어나오는 두더지를 잡아라!' : '상대 캐릭터를 잡아라!'}</b><span>${m.over ? '최종 순위' : m.mode === 'solo' ? '두더지 +1점' : '일반 +1 · 보너스 +3 · 방해 -2'}</span></div>
+    <section class="mole-baskets" aria-label="플레이어별 망태기"><div class="mole-baskets-title">🧺 잡은 대상 보관 망태기</div><div class="mole-baskets-list">${baskets}</div></section>
+    <div class="mole-board">${cells}</div>
+    <p class="mole-feedback">${last ? `${esc(nameOf(last.slot))} ${last.delta > 0 ? '+' : ''}${last.delta}점!` : (m.over ? '수고했어요!' : '여러 구멍에서 동시에 등장합니다. 빠르게 눌러 주세요.')}</p>
+    <section class="mole-scores"><h2>${m.over ? '최종 결과 및 보상' : '실시간 점수'}</h2>${rows.map((r,i) => `<div class="mole-score ${r.slot === O.slot ? 'mine' : ''}"><b>${i+1}위</b><span><img src="img/emo/${r.char}-0.webp" alt=""><strong>${esc(r.name)}${r.slot === O.slot ? ' (나)' : ''}</strong></span><b>${r.score}점</b><small>${m.over ? '보상 ' + moleWon(r.reward) : r.hits + '회'}</small></div>`).join('')}</section>
+    ${m.over ? `<p class="mole-final">${rows[0] ? esc(rows[0].name) + '님 우승!' : '게임 종료'}</p><p class="mole-reward-note">보상 계산: 최종 점수 × 5,000원 · 실제 현금 지급은 포함되지 않습니다.</p><button class="btn" id="home">대기실로</button>` : ''}</main>`;
+  animateMoleCatchEffects(m);
+}
+let moleSfxContext = null;
+function playMoleCatchSound(kind) {
+  try {
+    if (sfx() && sfx().isMuted && sfx().isMuted()) return;
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    moleSfxContext = moleSfxContext || new AC();
+    const ac = moleSfxContext;
+    if (ac.state === 'suspended') ac.resume();
+    const start = ac.currentTime + 0.015;
+    const tone = (offset, duration, frequency, endFrequency, wave, volume) => {
+      const osc = ac.createOscillator(), gain = ac.createGain();
+      osc.type = wave;
+      osc.frequency.setValueAtTime(frequency, start + offset);
+      if (endFrequency) osc.frequency.exponentialRampToValueAtTime(endFrequency, start + offset + duration);
+      gain.gain.setValueAtTime(0.0001, start + offset);
+      gain.gain.exponentialRampToValueAtTime(volume, start + offset + Math.min(0.025, duration / 3));
+      gain.gain.exponentialRampToValueAtTime(0.0001, start + offset + duration);
+      osc.connect(gain); gain.connect(ac.destination);
+      osc.start(start + offset); osc.stop(start + offset + duration + 0.03);
+    };
+    if (kind === 'bonus') {
+      tone(0, .16, 660, 880, 'sine', .16);
+      tone(.09, .2, 880, 1320, 'sine', .14);
+      tone(.19, .25, 1320, 1760, 'triangle', .12);
+    } else if (kind === 'bad') {
+      tone(0, .22, 240, 145, 'sawtooth', .11);
+      tone(.16, .28, 175, 90, 'triangle', .1);
+    } else {
+      tone(0, .09, 520, 760, 'triangle', .13);
+      tone(.07, .12, 760, 980, 'sine', .1);
+    }
+  } catch {}
+}
+function animateMoleCatchEffects(m) {
+  if (!O || !m || !Array.isArray(m.catchEffects)) return;
+  if (!O.moleAnimSeen) O.moleAnimSeen = {};
+  if (!O.moleSoundSeen) O.moleSoundSeen = {};
+  for (const effect of m.catchEffects) {
+    if (!effect || !effect.id) continue;
+    if (!O.moleSoundSeen[effect.id] && Date.now() - effect.at <= 1900) {
+      O.moleSoundSeen[effect.id] = true;
+      playMoleCatchSound(effect.kind || (effect.delta === -2 ? 'bad' : effect.delta === 3 ? 'bonus' : 'normal'));
+    }
+    if (O.moleAnimSeen[effect.id] || Date.now() - effect.at > 1900) continue;
+    const source = app.querySelector(`.mole-cell[data-hole="${Number(effect.hole)}"]`);
+    const target = app.querySelector(`.mole-basket[data-basket-slot="${Number(effect.slot)}"] .mole-basket-art`);
+    if (!source || !target) continue;
+    O.moleAnimSeen[effect.id] = true;
+    const from = source.getBoundingClientRect(), to = target.getBoundingClientRect();
+    const flyer = document.createElement('img');
+    flyer.src = `img/emo/${Number.isInteger(effect.char) ? effect.char : 0}-4.webp`;
+    flyer.alt = ''; flyer.setAttribute('aria-hidden', 'true');
+    flyer.style.cssText = `position:fixed;z-index:99999;pointer-events:none;width:clamp(44px,11vw,82px);height:clamp(44px,11vw,82px);object-fit:contain;left:${from.left + from.width / 2}px;top:${from.top + from.height / 2}px;transform:translate(-50%,-50%);filter:drop-shadow(0 3px 4px #321);`;
+    document.body.appendChild(flyer);
+    const dx = to.left + to.width / 2 - (from.left + from.width / 2);
+    const dy = to.top + to.height / 2 - (from.top + from.height / 2);
+    const animation = flyer.animate([
+      { transform: 'translate(-50%,-50%) scale(1) rotate(0deg)', opacity: 1 },
+      { transform: `translate(calc(-50% + ${dx * .55}px),calc(-50% + ${dy * .55}px)) scale(.72) rotate(12deg)`, opacity: 1, offset: .68 },
+      { transform: `translate(calc(-50% + ${dx}px),calc(-50% + ${dy}px)) scale(.12) rotate(25deg)`, opacity: .15 }
+    ], { duration: 620, easing: 'cubic-bezier(.2,.72,.28,1)', fill: 'forwards' });
+    animation.onfinish = () => flyer.remove();
+  }
 }
 function hostStartMini() {
   if (O.kind === 'mole') { hostStartMole(); return; }
@@ -1347,7 +1482,7 @@ function renderLobby() {
       ${STANDALONE ? '<button class="btn small" id="copyLink" style="width:100%;margin-top:10px">초대 링크 복사</button>' : ''}
     </section>
     <section class="card"><h2>참가자 ${ps.length}명 <small>(최대 ${max}명)</small></h2>
-      <div class="plist">${[0, 1, 2, 3].map(s => { const p = ps.find(p => p.presence.s === s); return `<div class="pl${p ? '' : ' empty'}" style="--pc:${COLORS[s]}"><i></i><span>${p ? (p.sameTab ? `<button class="namebtn" id="openProfile" type="button">${esc(nameOf(s))}</button>` : esc(nameOf(s))) : '빈자리'}</span>${p && p.sameTab ? '<em>나</em>' : ''}${p && p.presence.h ? '<em>방장</em>' : ''}</div>`; }).join('')}</div>
+      <div class="plist">${(O.kind === 'mole' ? [0, 1] : [0, 1, 2, 3]).map(s => { const p = ps.find(p => p.presence.s === s); return `<div class="pl${p ? '' : ' empty'}" style="--pc:${COLORS[s]}"><i></i><span>${p ? (p.sameTab ? `<button class="namebtn" id="openProfile" type="button">${esc(nameOf(s))}</button>` : esc(nameOf(s))) : '빈자리'}</span>${p && p.sameTab ? '<em>나</em>' : ''}${p && p.presence.h ? '<em>방장</em>' : ''}</div>`; }).join('')}</div>
       ${O.host && O.kind !== 'mole' && (O.kind !== 'word' || S.mode === 'race') ? (() => {
         const sr = econ() ? econ().stakeRule(O.kind) : { def: 1000, min: 1000, max: 10000, step: 1000, label: '판돈' };
         const maxCpu = Math.max(0, max - ps.length);
@@ -1355,13 +1490,13 @@ function renderLobby() {
         return `${O.kind === 'word' ? '' : `<div class="cpu-row"><span>컴퓨터 추가 (최대 ${max}인)</span><div class="cpu-ctrl"><button data-cpu-add="-1" ${curCpu <= (ps.length < 2 ? 1 : 0) ? 'disabled' : ''}>－</button><output>${curCpu}명</output><button data-cpu-add="1" ${curCpu >= maxCpu ? 'disabled' : ''}>＋</button></div></div>`}
           <div class="stake-row"><span>${sr.label}</span><div class="stake-ctrl"><button data-stake="-1">－</button><output>${stakeOf(O.kind).toLocaleString('ko-KR')}원</output><button data-stake="1">＋</button></div></div>`;
       })() : ''}
-      ${O.host && O.kind === 'mole' ? '<p class="sub">2~4명이 함께 실시간으로 플레이해요. 컴퓨터 추가 없이 접속한 사람끼리 대결합니다.</p>' : ''}
+      ${O.host && O.kind === 'mole' ? '<p class="sub">혼자 접속하면 두더지 잡기, 두 명이 접속하면 서로의 캐릭터를 잡는 대결을 합니다. 최대 2명까지 참가할 수 있어요.</p>' : ''}
       ${O.host && O.kind === 'bingo' ? '<p class="sub">빙고는 승자가 판돈 전체(참가자 수 × 판돈)를 가져가요. 예) 3명 · 10만원 → 30만원</p>' : ''}
       ${O.host && O.kind === 'word' && S.mode !== 'race' ? '<p class="sub">함께 풀기는 맞힌 낱말 글자수 × 10,000원이 적립돼요.</p>' : ''}
       ${!O.ready ? '<p class="sub">자리를 정하는 중…</p>' : O.slot < 0 ? '<p class="sub">자리가 다 찼어요. 구경만 할 수 있어요.</p>' : ''}
       ${watchers ? `<p class="sub">구경하는 사람 ${watchers}명</p>` : ''}
     </section>
-    ${O.host ? optionCard() + `<button class="btn" id="hostGo" ${O.kind === 'mole' && ps.length < 2 ? 'disabled' : ''}>다함께 시작</button>${O.kind === 'mole' && ps.length < 2 ? '<p class="sub light">두더지 잡기는 2명 이상 접속해야 시작할 수 있어요.</p>' : G.min > 1 && ps.length < 2 ? '<p class="sub light">혼자 시작하면 컴퓨터와 둬요.</p>' : ''}`
+    ${O.host ? optionCard() + `<button class="btn" id="hostGo">${O.kind === 'mole' && ps.length <= 1 ? '혼자 시작' : '다함께 시작'}</button>${O.kind === 'mole' && ps.length <= 1 ? '<p class="sub light">혼자 접속 중입니다. 두더지 잡기 모드로 시작합니다.</p>' : G.min > 1 && ps.length < 2 ? '<p class="sub light">혼자 시작하면 컴퓨터와 둬요.</p>' : ''}`
       : `<section class="card"><h2>방장을 기다리는 중</h2><p class="sub" style="text-align:left;margin:0">${hostText}</p></section>`}
   </div></div>`;
 }
