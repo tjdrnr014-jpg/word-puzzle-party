@@ -43,19 +43,49 @@
       const win = new Set(st.line);
       const pending = ui && ui.pending >= 0 && st.b[ui.pending] < 0 && !st.over ? ui.pending : -1;
       const lifted = ui && ui.lifted;
-      let h = `<div class="mgb omok" style="--n:${ON}">`;
+      // 확대 뷰: 처음엔 가운데 9×9만 크게, 돌이 보이는 영역 가장자리 1칸 안에 놓이면 그쪽으로 2칸씩 넓힌다 (최대 15×15)
+      // 보이는 영역은 판 위의 돌로만 정해지므로 저장할 필요가 없고, 칸 번호(data-mv)는 언제나 15×15 기준이다
+      const vw = omokView(st.b);
+      const sc = ON / vw.size;
+      let h = `<div class="omokvp"><div class="mgb omok" style="--n:${ON};transform:scale(${sc.toFixed(4)}) translate(${(-vw.c0 * 100 / ON).toFixed(4)}%,${(-vw.r0 * 100 / ON).toFixed(4)}%)">`;
       for (let i = 0; i < ON * ON; i++) {
         const v = st.b[i], r = Math.floor(i / ON), c = i % ON;
         const cls = ['pt', r === 0 ? 't' : '', r === ON - 1 ? 'b' : '', c === 0 ? 'l' : '', c === ON - 1 ? 'r' : '', (r === 3 || r === 7 || r === 11) && (c === 3 || c === 7 || c === 11) ? 'star' : ''].join(' ');
         let stone = '';
         if (v >= 0) stone = `<i class="st${v}${i === st.last ? ' last placed' : ''}${win.has(i) ? ' win' : ''}"></i>`;
         else if (i === pending && mySide === st.turn) stone = `<i class="st${mySide} pending${lifted ? ' lifted' : ''}"></i>`;
-        h += `<button class="${cls}" data-mv="${i}" ${v >= 0 || st.over ? 'tabindex="-1"' : ''} aria-label="${r + 1}행 ${c + 1}열">${stone}</button>`;
+        const outV = r < vw.r0 || r >= vw.r0 + vw.size || c < vw.c0 || c >= vw.c0 + vw.size;
+        h += `<button class="${cls}" data-mv="${i}" ${v >= 0 || st.over || outV ? 'tabindex="-1"' : ''} aria-label="${r + 1}행 ${c + 1}열">${stone}</button>`;
       }
-      return h + '</div>';
+      return h + '</div></div>';
     },
     side: i => i === 0 ? '흑' : '백'
   };
+  // 오목 확대 영역 계산: { r0, c0, size }
+  function omokView(b) {
+    let r0 = 3, c0 = 3, r1 = 11, c1 = 11; // 가운데 9×9 (포함 범위)
+    for (let guard = 0; guard < 8; guard++) {
+      let gr0 = false, gr1 = false, gc0 = false, gc1 = false;
+      for (let i = 0; i < ON * ON; i++) {
+        if (b[i] < 0) continue;
+        const r = Math.floor(i / ON), c = i % ON;
+        if (r <= r0 + 1 && r0 > 0) gr0 = true;
+        if (r >= r1 - 1 && r1 < ON - 1) gr1 = true;
+        if (c <= c0 + 1 && c0 > 0) gc0 = true;
+        if (c >= c1 - 1 && c1 < ON - 1) gc1 = true;
+      }
+      if (!gr0 && !gr1 && !gc0 && !gc1) break;
+      if (gr0) r0 = Math.max(0, r0 - 2);
+      if (gr1) r1 = Math.min(ON - 1, r1 + 2);
+      if (gc0) c0 = Math.max(0, c0 - 2);
+      if (gc1) c1 = Math.min(ON - 1, c1 + 2);
+      // 정사각형 유지: 짧은 쪽을 넓힌다 (판 밖으로 나가면 반대쪽으로)
+      let size = Math.max(r1 - r0, c1 - c0) + 1;
+      while (r1 - r0 + 1 < size) { if (r1 < ON - 1) r1++; else r0--; }
+      while (c1 - c0 + 1 < size) { if (c1 < ON - 1) c1++; else c0--; }
+    }
+    return { r0, c0, size: r1 - r0 + 1 };
+  }
   function omokLine(b, m) {
     const v = b[m], r0 = Math.floor(m / ON), c0 = m % ON;
     for (const [dr, dc] of DIRS) {
@@ -139,18 +169,15 @@
       return best;
     },
     view(st, spec, mySide, nameOf, colorOf, ui) {
-      const can = new Set(mySide === st.turn ? st.can : []);
-      const pending = ui && ui.pending >= 0 && can.has(ui.pending) && !st.over ? ui.pending : -1;
-      const lifted = ui && ui.lifted;
-      const pf = pending >= 0 ? new Set(flips(st.b, pending, st.turn)) : new Set();
+      // 원클릭 착수: 둘 수 있는 칸(.can)에 은은한 점만 표시하고, 누르면 바로 놓인다
+      const can = new Set(mySide === st.turn && !st.over ? st.can : []);
       const flipped = (ui && ui.flipped) || new Set();
       let h = `<div class="mgb oth" style="--n:${RN}">`;
       for (let i = 0; i < RN * RN; i++) {
         const v = st.b[i];
         let stone = '';
         if (v >= 0) stone = `<i class="st${v}${i === st.last ? ' last placed' : ''}${flipped.has(i) ? ' flipped' : ''}"></i>`;
-        else if (i === pending && mySide === st.turn) stone = `<i class="st${mySide} pending${lifted ? ' lifted' : ''}"></i>`;
-        h += `<button class="sq${can.has(i) ? ' can' : ''}${pf.has(i) ? ' pf' : ''}" data-mv="${i}" aria-label="${Math.floor(i / RN) + 1}행 ${i % RN + 1}열">${stone}</button>`;
+        h += `<button class="sq${can.has(i) ? ' can' : ''}" data-mv="${i}" aria-label="${Math.floor(i / RN) + 1}행 ${i % RN + 1}열">${stone}</button>`;
       }
       return h + '</div>';
     },

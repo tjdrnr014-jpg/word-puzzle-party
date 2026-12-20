@@ -2,6 +2,9 @@
 const COLORS = ['var(--p0)', 'var(--p1)', 'var(--p2)', 'var(--p3)'];
 const DEFAULT_NAMES = ['파랑', '주황', '보라', '분홍'];
 const HINTS = 3;
+const TURN_SEC = 30; // 턴 타이머 게이지 길이(초). 지금은 표시만 하고 자동으로 두지는 않는다
+const HEARTS = 3; // 주제 라운드: 낱말을 틀릴 때마다 하트 1개 차감
+const HINT_COST = { coop: 5000, race: 1000 }; // 주제 라운드: 힌트 1번 쓸 때 빠지는 돈
 const STANDALONE = !!window.NP_STANDALONE; // 로그인 없이 쓰는 따로 올린 버전
 const SHARE = STANDALONE ? '' : '<claude-share></claude-share>';
 const app = document.getElementById('app');
@@ -35,7 +38,8 @@ function freshState() {
     nick: store.get('nick', ''), char: (c => Number.isInteger(c) && c >= 0 && c < 4 ? c : null)(store.get('char', null)), needChar: false, code: '', err: '', game: null, clears: store.get('clears', {}),
     exitModal: false, resignModal: false, installModal: false, profModal: false, profTab: 'wallet', profMsg: '',
     cpuAdd: 0, stakes: store.get('stakes', {}),
-    bankModal: false, bankPw: false, bankMsg: '', speedModal: false, recModal: false, recMode: 'coop', recLevel: 0
+    bankModal: false, bankPw: false, bankMsg: '', speedModal: false, recModal: false, recMode: 'coop', recLevel: 0,
+    topic: store.get('topic', '랜덤')
   };
 }
 
@@ -140,17 +144,19 @@ function startGame(spec) {
   const online = !!spec;
   const level = online ? spec.level : S.level, mode = online ? spec.mode : S.mode;
   const num = online ? spec.num : (spec === undefined && S.nextNum) || newNum();
+  const topic = online && spec.topic && TOPIC_WORDS[spec.topic] ? spec.topic : '';
   S.nextNum = 0;
-  P = makePuzzle(level, num);
+  // 참가자는 방장이 보낸 퍼즐(spec.pz)을 그대로 쓴다. 없을 때(예전 버전 방장)만 직접 만든다.
+  P = online && spec.pz ? spec.pz : makePuzzle(level, num, topic);
   const n = online ? 4 : S.count;
   S.game = {
-    level, num, mode, online, gid: online ? spec.gid : '', start: Date.now(), end: 0, turn: online ? Math.max(0, O.slot) : 0,
+    level, num, topic, mode, online, gid: online ? spec.gid : '', start: Date.now(), end: 0, turn: online ? Math.max(0, O.slot) : 0,
     boards: mode === 'coop' || online ? [newBoard(online ? O.slot : -1)] : Array.from({ length: n }, (_, i) => newBoard(i)),
     score: Array(n).fill(0), miss: Array(n).fill(0), finishOrder: [],
     stake: online ? Math.max(1000, Math.min(10000, Math.round(+spec.stake || 1000))) : 0, earned: 0, winner: -1, reveal: false, delta: 0, raceT: 0
   };
   const di = dailyInfo();
-  S.game.daily = level === di.level && num === di.num ? di.key : ''; // 오늘의 퍼즐이면 그날 날짜
+  S.game.daily = !topic && level === di.level && num === di.num ? di.key : ''; // 오늘의 퍼즐이면 그날 날짜
   S.game.boards.forEach(b => { b.sel = null; b.dir = 'h'; });
   S.screen = 'play';
   if (online) { mergePeers(); pushPresence(); }
@@ -222,10 +228,33 @@ function ensureVisible(bi, k) {
   if (r.top < g.top + m) gw.scrollTop -= g.top + m - r.top; else if (r.bottom > g.bottom - m) gw.scrollTop += r.bottom - (g.bottom - m);
 }
 const boardDone = b => P.words.every((_, wi) => wordRight(b, wi));
+// 남은 하트 (주제 라운드만). 함께 풀기는 모두의 실수를 합쳐서 센다
+function heartsLeft(b) {
+  const g = S.game;
+  if (!g || !g.topic) return Infinity;
+  const peers = coopOnline() ? gamePeers().reduce((a, p) => a + (+p.presence.m || 0), 0) : 0;
+  return Math.max(0, HEARTS - (b.mistakes || 0) - peers);
+}
+// 하트를 다 쓰면: 함께 풀기는 라운드 실패(정답 공개), 먼저 풀기는 나만 탈락
+function heartsOut(bi) {
+  const g = S.game, b = g.boards[bi];
+  if (g.end || b.doneAt || heartsLeft(b) > 0) return;
+  buzz([60, 40, 60]);
+  if (g.mode === 'coop') {
+    g.failed = true; g.reveal = true; g.end = Date.now();
+    finishLevel();
+    return;
+  }
+  if (b.out) return;
+  b.out = Date.now(); b.sel = null;
+  toast('💔 하트를 다 썼어요! 다른 사람을 기다려요', 'minus');
+  if (g.online) raceCheck();
+  else if (g.boards.every(x => x.doneAt || x.out)) { g.end = Date.now(); finishLevel(); }
+}
 const openCount = b => P.cells.filter(c => isOpen(b, c)).length;
 const leftCount = b => P.cells.filter(c => !c.given && letter(b, c) !== c.ch).length;
 const blankTotal = () => P.cells.filter(c => !c.given).length;
-const coopOnline = () => S.game && S.game.online && S.game.mode === 'coop';
+function coopOnline() { return S.game && S.game.online && S.game.mode === 'coop'; }
 // 맞힌 낱말 안의 칸을 넣은 사람별로 센다
 function scoreOf(b, who) {
   const ks = new Set();
@@ -308,7 +337,7 @@ function flashPuzzleEmo(bi, kind) {
 
 function place(bi, ti) {
   const g = S.game, b = g.boards[bi];
-  if (b.doneAt || g.end || usedTiles(b).has(ti)) return;
+  if (b.doneAt || b.out || g.end || usedTiles(b).has(ti)) return;
   if (g.online && O.slot < 0) return;
   if (!b.sel || !isOpen(b, cellAt(b.sel))) {
     const nk = nextEmpty(b, null);
@@ -331,7 +360,8 @@ function place(bi, ti) {
     const ks = wordCells(wi).map(c => key(c.r, c.c));
     if (wordRight(b, wi)) { fx.pop.push(...ks); gotGood = true; creditWord(b, wi, who); }
     else {
-      fx.bad.push(...ks); gotBad = true; b.mistakes++; b.streak = 0; if (who >= 0) g.miss[who]++;
+      // 틀린 글자가 들어간 칸만 흔든다
+      fx.bad.push(...wordCells(wi).filter(c => letter(b, c) !== c.ch).map(c => key(c.r, c.c))); gotBad = true; b.mistakes++; b.streak = 0; if (who >= 0) g.miss[who]++;
       returnLater(bi, wi, b.anchor && b.anchor.wi === wi ? b.anchor.k : k);
     }
     if (b.anchor && b.anchor.wi === wi) b.anchor = null;
@@ -353,9 +383,11 @@ function place(bi, ti) {
   }
   if (!g.online && g.mode === 'coop' && S.auto) g.turn = (g.turn + 1) % S.count;
   checkFinish(bi);
+  if (gotBad) heartsOut(bi);
   if (g.online) pushPresence();
   render(fx);
   if (b.sel) ensureVisible(bi, b.sel);
+  if (gotGood) buzz(30); else if (gotBad) buzz([40, 30, 40]);
   if (gotGood) {
     setTimeout(() => { sfx()?.correct(); flashPuzzleEmo(bi, 'good'); if (!g.end) voice()?.say('correct', charOfSlot(who >= 0 ? who : myChar())); }, 160);
   } else if (gotBad) {
@@ -371,18 +403,20 @@ function returnLater(bi, wi, anchorK) {
     if (g !== g0 || g.end) return;
     const b = g.boards[bi];
     if (!wordFull(b, wi) || wordRight(b, wi)) return;
+    // 틀린 글자만 블록으로 돌려보낸다 (맞은 글자는 그대로 두어 바로 고칠 수 있게)
     wordCells(wi).forEach(c => {
       const k = key(c.r, c.c), e = entry(b, k);
-      if (e && !isLocked(b, c)) b.cells[k] = { ti: -1, p: e.p, t: Date.now() };
+      if (e && !isLocked(b, c) && letter(b, c) !== c.ch) b.cells[k] = { ti: -1, p: e.p, t: Date.now() };
     });
-    // 포커스 복귀: 처음 클릭했던 칸 (이미 맞힌 교차 칸이라 잠겼으면 이 낱말의 첫 빈칸)
+    // 커서: 이 낱말의 첫 빈칸(= 처음 틀린 칸). 없으면 처음 입력하던 칸
+    const first = wordCells(wi).find(c => isOpen(b, c));
     const ac = anchorK ? cellAt(anchorK) : null;
-    const target = ac && isOpen(b, ac) ? anchorK : (() => { const f = wordCells(wi).find(c => isOpen(b, c)); return f ? key(f.r, f.c) : null; })();
+    const target = first ? key(first.r, first.c) : ac && isOpen(b, ac) ? anchorK : null;
     if (target && (!b.sel || wordCells(wi).some(c => key(c.r, c.c) === b.sel))) { b.sel = target; b.dir = P.words[wi].d === 1 ? 'v' : 'h'; }
     if (g.online) pushPresence();
     render();
     if (b.sel) ensureVisible(bi, b.sel);
-  }, fxms(1500));
+  }, fxms(900));
 }
 
 // 칸 선택 규칙:
@@ -391,7 +425,7 @@ function returnLater(bi, wi, anchorK) {
 // - 우측과 아래쪽 모두 갈 수 있을 때만 방향 전환 안내 표시
 function tapCell(bi, k) {
   const g = S.game, b = g.boards[bi];
-  if (b.doneAt || g.end) return;
+  if (b.doneAt || b.out || g.end) return;
   const c = cellAt(k);
   if (!c || c.given) return;
   if (entry(b, k)) {
@@ -407,7 +441,8 @@ function tapCell(bi, k) {
   const canDown = !!forwardOpen(b, c, vw);
   const fromAbove = vw != null && wordCells(vw).indexOf(c) > 0;
   const bothWay = cross && canRight && canDown;
-  if (b.sel === k && bothWay) {
+  const retap = b.sel === k && cross; // 교차 칸을 한 번 더 누르면 가로 ↔ 세로 전환
+  if (retap) {
     b.dir = b.dir === 'v' ? 'h' : 'v';
   } else if (cross) {
     // 위에서 연결된 교차 칸이거나 우측 진행 가능하면 가로 우선
@@ -419,7 +454,7 @@ function tapCell(bi, k) {
     b.dir = hw != null ? 'h' : 'v';
   }
   b.sel = k;
-  if (bothWay && !fromAbove) {
+  if (retap || (bothWay && !fromAbove)) {
     showHelp(bi, b.dir === 'h' ? '가로 →' : '세로 ↓', b.dir === 'h' ? '한 번 더 누르면 세로' : '한 번 더 누르면 가로');
   } else {
     b.help = ''; b.helpAt = 0;
@@ -435,7 +470,7 @@ function hintsLeft(b) {
 
 function hint(bi) {
   const g = S.game, b = g.boards[bi];
-  if (b.doneAt || hintsLeft(b) <= 0 || g.end) return;
+  if (b.doneAt || b.out || hintsLeft(b) <= 0 || g.end) return;
   if (g.online && O.slot < 0) return;
   // 빈칸이 없으면 틀린 글자 칸을 고친다
   let k = b.sel && isOpen(b, cellAt(b.sel)) ? b.sel : nextEmpty(b, null);
@@ -450,6 +485,14 @@ function hint(bi) {
     ti = b.cells[wrongK].ti; b.cells[wrongK] = { ti: -1, p: 'h', t: Date.now() };
   }
   b.hints--; b.cells[k] = { ti, p: 'h', t: Date.now() + 1 };
+  // 주제 라운드: 힌트를 쓰면 돈이 빠진다 (함께 풀기는 적립금에서)
+  const cost = g.topic && g.online && O.slot >= 0 ? HINT_COST[g.mode] || 0 : 0;
+  if (cost && econ()) {
+    econ().applyDelta(econ().me(), -cost);
+    if (g.mode === 'coop') g.earned -= cost;
+    g.hintCost = (g.hintCost || 0) + cost;
+    toast(`💡 힌트 사용 ${wonStr(-cost)}`, 'minus');
+  }
   sfx()?.correct();
   voice()?.say('hint', myChar());
   const fx = { bi, pop: [] };
@@ -467,18 +510,39 @@ function checkFinish(bi) {
   if (g.mode === 'coop') { g.end = b.doneAt; finishLevel(); return; }
   if (g.online) { raceCheck(); return; }
   g.finishOrder.push(bi);
-  if (g.finishOrder.length === g.boards.length) { g.end = b.doneAt; finishLevel(); }
+  if (g.boards.every(x => x.doneAt || x.out)) { g.end = b.doneAt; finishLevel(); }
 }
 
 // 함께 풀기 / 혼자 풀기: 낱말을 맞히면 그 글자수 × 10,000원을 바로 적립한다 (힌트로 완성한 낱말은 제외)
 const PER_LETTER = 10000;
-function toastWon(text) {
-  const el = document.createElement('div');
-  el.className = 'fxmsg';
-  el.innerHTML = `<b style="color:#ffd23f">${esc(text)}</b>`;
-  fxBox.appendChild(el);
-  setTimeout(() => el.remove(), 2700);
+// ---------- 토스트 · 진동 ----------
+// 화면 위쪽에 짧게 한 개씩 차례로 보여 준다 (겹치지 않게 대기열, 최대 4개)
+const toastBox = document.createElement('div');
+toastBox.id = 'toastbox';
+document.body.appendChild(toastBox);
+const toastQ = [];
+let toastOn = false;
+function toast(text, kind = 'info') {
+  if (toastQ.length >= 4) toastQ.shift();
+  toastQ.push([String(text), kind]);
+  if (!toastOn) nextToast();
 }
+function nextToast() {
+  const it = toastQ.shift();
+  if (!it) { toastOn = false; return; }
+  toastOn = true;
+  const el = document.createElement('div');
+  el.className = 'toast t-' + it[1];
+  el.textContent = it[0];
+  toastBox.appendChild(el);
+  setTimeout(() => { el.remove(); nextToast(); }, 1700);
+}
+const wonStr = n => (n >= 0 ? '+' : '-') + Math.abs(Math.round(n)).toLocaleString('ko-KR') + '원';
+// 짧은 진동. 소리를 끄면 진동도 끈다. 지원하지 않는 기기는 조용히 넘어간다
+function buzz(ms) {
+  try { if (sfx() && sfx().isMuted()) return; if (navigator.vibrate) navigator.vibrate(ms); } catch {}
+}
+function toastWon(text) { toast(text, 'plus'); }
 function creditWord(b, wi, who) {
   const g = S.game;
   if (!g || g.mode !== 'coop' || who === 'h' || !(who >= 0)) return;
@@ -511,9 +575,10 @@ function recordFinish(g) {
   const ms = Math.max(1000, fin - g.start), miss = b.mistakes || 0, hints = HINTS - hintsLeft(b);
   const di = dailyInfo(), md = di.key.slice(5).replace('-', '/');
   // 같은 문제를 다시 푼 것은 기록에 올리지 않는다 ('다시 하기'로 외운 문제 방지)
-  const seen = store.get('recseen', []), pk = g.level + ':' + g.num;
+  const seen = store.get('recseen', []), pk = (g.topic || g.level) + ':' + g.num;
   if (!seen.includes(pk)) {
-    const rec = store.get('rec3', {}), k = g.mode + g.level, e = { ms, miss, hints, d: md };
+    // 주제 라운드 기록은 'coopT'/'raceT' 에 모은다
+    const rec = store.get('rec3', {}), k = g.mode + (g.topic ? 'T' : g.level), e = { ms, miss, hints, d: md };
     const list = (rec[k] || []).concat(e).sort((x, y) => x.ms - y.ms || x.miss - y.miss);
     const idx = list.indexOf(e);
     rec[k] = list.slice(0, 5);
@@ -531,7 +596,7 @@ function recordFinish(g) {
       dd.best = Math.max(dd.best || 0, days);
       g.dailyDays = days;
       g.dailyReward = econ() ? econ().dailyReward(days) : 0;
-      if (g.dailyReward) econ().applyDelta(econ().me(), g.dailyReward);
+      if (g.dailyReward) { econ().applyDelta(econ().me(), g.dailyReward); toast(`📅 오늘의 퍼즐 보상 ${wonStr(g.dailyReward)}`, 'plus'); }
       store.set('daily', dd);
     } else g.dailyAgain = true;
   }
@@ -548,11 +613,12 @@ function resultExtras(g) {
   return h;
 }
 
+const clearKey = g => g.topic ? 'T:' + g.topic : g.level;
 function finishLevel() {
-  const lv = S.game.level;
+  const lv = clearKey(S.game);
   S.clears = S.clears || {};
-  S.clears[lv] = (S.clears[lv] || 0) + 1;
-  S.game.clearNo = S.clears[lv];
+  if (!S.game.failed) S.clears[lv] = (S.clears[lv] || 0) + 1;
+  S.game.clearNo = S.clears[lv] || 0;
   store.set('clears', S.clears);
   try { recordFinish(S.game); } catch {}
   const g = S.game, revealing = g.mode === 'race' && g.reveal && !g.boards[0].doneAt; // 정답을 보여 주는 동안은 조금 더 기다린다
@@ -581,6 +647,7 @@ function mergePeers() {
   if (!g || !g.online) return;
   const b = g.boards[0];
   if (g.mode !== 'coop') { raceCheck(); return; }
+  if (g.topic && !g.end && heartsLeft(b) <= 0) { heartsOut(0); return; }
   let changed = false;
   for (const p of gamePeers()) {
     const parts = typeof p.presence.b === 'string' ? p.presence.b.split('|') : [];
@@ -611,13 +678,18 @@ function raceCheck() {
   const g = S.game;
   if (!g || !g.online || g.mode !== 'race' || g.end || g.raceT) return;
   const anyDone = g.boards[0].doneAt || gamePeers().some(p => +p.presence.d > 0);
-  if (!anyDone) return;
+  const allOut = raceRows().every(r => r.out);
+  if (!anyDone && !allOut) return;
   g.raceT = setTimeout(() => decideRace(g), 800);
 }
 function decideRace(g) {
   if (S.game !== g || g.end) return;
   const w = raceRows().find(r => r.ms > 0);
-  if (!w) { g.raceT = 0; return; }
+  if (!w) {
+    // 모두 하트를 다 썼으면 승자 없이 끝낸다 (판돈 정산 없음)
+    if (raceRows().every(r => r.out)) { g.winner = -1; g.allOut = true; g.reveal = true; g.end = Date.now(); finishLevel(); render(); return; }
+    g.raceT = 0; return;
+  }
   g.winner = w.slot; g.reveal = true; g.end = Date.now();
   settleRace(g);
   finishLevel();
@@ -628,14 +700,14 @@ function settleRace(g) {
   const n = raceRows().length, stake = g.stake || 0;
   if (O.slot < 0 || !stake) return;
   g.delta = g.winner === O.slot ? stake * (n - 1) : -stake;
-  if (g.delta && econ()) { econ().applyDelta(econ().me(), g.delta); pushPresence(); }
+  if (g.delta && econ()) { econ().applyDelta(econ().me(), g.delta); pushPresence(); toast(`${g.delta > 0 ? '🏆 승리 정산' : '판돈 정산'} ${wonStr(g.delta)}`, g.delta > 0 ? 'plus' : 'minus'); }
 }
 
 function raceRows() { // 순위표: [{slot, name, ms, left, miss, me}]
   const g = S.game, me = g.boards[0];
   return players().filter(p => p.presence.gid === g.gid || p.sameTab).map(p => p.sameTab
-    ? { slot: O.slot, name: nameOf(O.slot), ms: me.doneAt ? me.doneAt - g.start : 0, left: leftCount(me), miss: me.mistakes, hints: HINTS - me.hints, me: true }
-    : { slot: p.presence.s, name: nameOf(p.presence.s), ms: +p.presence.d || 0, left: +p.presence.l || 0, miss: +p.presence.m || 0, hints: +p.presence.u || 0 })
+    ? { slot: O.slot, name: nameOf(O.slot), ms: me.doneAt ? me.doneAt - g.start : 0, left: leftCount(me), miss: me.mistakes, hints: HINTS - me.hints, out: !!me.out, me: true }
+    : { slot: p.presence.s, name: nameOf(p.presence.s), ms: +p.presence.d || 0, left: +p.presence.l || 0, miss: +p.presence.m || 0, hints: +p.presence.u || 0, out: !!p.presence.o })
     .sort((a, z) => (a.ms ? a.ms : 1e12 + a.left) - (z.ms ? z.ms : 1e12 + z.left));
 }
 
@@ -646,7 +718,8 @@ function pushPresence() {
     Object.assign(pres, { gid: O.mg.spec.gid, g: O.host ? O.mg.spec : null, mv: O.mg.mine, b: null, m: 0, u: 0, l: 0, d: 0 });
   } else if (g && g.online) {
     const b = g.boards[0];
-    Object.assign(pres, { gid: g.gid, g: O.host ? { gid: g.gid, level: g.level, num: g.num, mode: g.mode, stake: g.stake } : null, b: boardString(b), m: b.mistakes, u: HINTS - b.hints, l: leftCount(b), d: b.doneAt ? b.doneAt - g.start : 0 });
+    // 방장은 자기가 만든 퍼즐 전체(pz, 300자 안팎)와 퍼즐 버전(pv)을 함께 보낸다 → 모두가 똑같은 문제를 푼다
+    Object.assign(pres, { gid: g.gid, g: O.host ? { gid: g.gid, level: g.level, num: g.num, topic: g.topic || '', mode: g.mode, stake: g.stake, pz: packPuzzle(P), pv: PUZZLE_VER } : null, b: boardString(b), m: b.mistakes, u: HINTS - b.hints, l: leftCount(b), d: b.doneAt ? b.doneAt - g.start : 0, o: b.out ? 1 : 0 });
   } else Object.assign(pres, { gid: null, g: null, b: null, m: 0, u: 0, l: 0, d: 0 });
   pres.ms = O.host && O.mole ? O.mole : null;
   pres.mh = O.moleHit || null;
@@ -772,7 +845,11 @@ function onPeersUpdate() {
       return;
     }
     if (spec && typeof spec.gid === 'string' && spec.gid !== O.skip && !spec.kind && (!S.game || S.game.gid !== spec.gid) && (spec.mode === 'coop' || spec.mode === 'race')) {
-      startGame({ gid: spec.gid, level: Math.max(1, Math.min(6, +spec.level || 1)), num: Math.max(1, Math.floor(+spec.num || 1)), mode: spec.mode, stake: +spec.stake || 1000 });
+      const level = Math.max(1, Math.min(6, +spec.level || 1)), num = Math.max(1, Math.floor(+spec.num || 1));
+      const topic = typeof spec.topic === 'string' && TOPIC_WORDS[spec.topic] ? spec.topic : '';
+      const pz = spec.pz ? unpackPuzzle(spec.pz, level, num, topic) : null;
+      if (+spec.pv !== PUZZLE_VER) toast(pz ? '방장과 앱 버전이 달라요. 새로고침을 권해요' : '방장과 퍼즐 버전이 달라요. 새로고침해 주세요', 'warn');
+      startGame({ gid: spec.gid, level, num, topic, pz, mode: spec.mode, stake: +spec.stake || 1000 });
       return;
     }
   }
@@ -783,12 +860,16 @@ function onPeersUpdate() {
 }
 function myPeer() { const me = O.peers.find(p => p.sameTab); return me ? me.peer : ''; }
 
-function hostStart(level, num) {
+// topic: 주제 이름 ('' 이면 예전 단계 판 — 오늘의 퍼즐)
+function hostStart(level, num, topic = '') {
+  if (O && O.kind === 'mole') return; // 두더지는 업데이트 준비 중 (잠금)
   S.level = level;
   if (O && O.kind !== 'word') { hostStartMini(); return; }
   if (O) O.mg = null;
-  startGame({ gid: Math.random().toString(36).slice(2, 10), level, num: num || newNum(), mode: S.mode, stake: stakeOf('word') });
+  startGame({ gid: Math.random().toString(36).slice(2, 10), level, num: num || newNum(), topic: TOPIC_WORDS[topic] ? topic : '', mode: S.mode, stake: stakeOf('word') });
 }
+// 대기실에서 고른 주제 ('랜덤'이면 매 판 새로 뽑는다)
+const pickTopic = () => TOPIC_WORDS[S.topic] ? S.topic : TOPICS[Math.floor(Math.random() * TOPICS.length)];
 
 // ---------- 오목 · 오셀로 · 빙고 (온라인 방) ----------
 // 각자 자기가 둔 수를 [순번, 수] 로 상태에 싣고, 모두의 수를 순번대로 모아 판을 다시 만든다.
@@ -1271,6 +1352,8 @@ function mergeMoves() {
       });
       const prevWin = O.lastEnd && O.lastEnd.kind === m.spec.kind ? O.lastEnd.winner : undefined;
       O.lastEnd = { kind: m.spec.kind, gid: m.spec.gid, bank, deltas, winner: m.st.winners.length ? m.st.winners[0] : prevWin };
+      const mi = m.spec.pl.indexOf(O.slot);
+      if (mi >= 0 && deltas[mi]) toast(`${deltas[mi] > 0 ? '🏆 정산' : '정산'} ${wonStr(deltas[mi])}`, deltas[mi] > 0 ? 'plus' : 'minus');
     }
     return;
   }
@@ -1292,6 +1375,7 @@ function commitMiniMove(v) {
   const isResign = (m.spec.kind === 'omok' || m.spec.kind === 'othello') && (v === 900 || v === 901);
   if (m.st.over || (!isResign && m.spec.pl[m.st.turn] !== O.slot) || !G.legal(m.st, v)) return;
   m.pending = -1; m.lifted = false;
+  if (!isResign) buzz(m.spec.kind === 'gostop' ? 25 : 18); // 착수 · 화투 치기 · 카드 행동 진동
   m.mine.push([m.moves.length, v]);
   mergeMoves(); pushPresence(); render();
 }
@@ -1303,8 +1387,7 @@ function miniMove(v) {
   // 오셀로: 확인 탭 없이 원클릭 즉시 착수
   if (kind === 'othello') {
     if (!G.legal(m.st, v)) return;
-    try { navigator.vibrate?.(20); } catch {}
-    commitMiniMove(v);
+    commitMiniMove(v); // 진동은 commitMiniMove 안에서
     return;
   }
   // 오목: 한 번 클릭하면 바로 들어 올려져 있고, 다른 곳을 누르면 이동, [확인] 누르면 착수
@@ -1473,7 +1556,7 @@ function renderBankModal() {
 }
 function renderRecModal() {
   if (!S.recModal) return;
-  const mode = S.recMode === 'race' ? 'race' : 'coop', lv = S.recLevel || S.level || 1;
+  const mode = S.recMode === 'race' ? 'race' : 'coop', lv = S.recLevel || 'T';
   const list = (store.get('rec3', {})[mode + lv]) || [];
   const dd = dailyData(), di = dailyInfo(), cur = dailyNow(dd, di.key), total = Object.keys(dd.done).length;
   const dots = Array.from({ length: 7 }, (_, i) => dayShift(di.key, i - 6)).map(k => `<i class="rdot${dd.done[k] ? ' on' : ''}" title="${k}">${+k.slice(8)}</i>`).join('');
@@ -1481,7 +1564,7 @@ function renderRecModal() {
     <h2>🏆 내 기록</h2>
     <p class="sub">이 기기에 저장된 기록이에요.</p>
     <div class="recpills">${[['coop', '함께 풀기'], ['race', '먼저 풀기']].map(([m, l]) => `<button data-recmode="${m}" aria-pressed="${m === mode}">${l}</button>`).join('')}</div>
-    <div class="recpills">${[1, 2, 3, 4, 5, 6].map(t => `<button data-reclv="${t}" aria-pressed="${t === lv}">${t}단계</button>`).join('')}</div>
+    <div class="recpills">${['T', 1, 2, 3, 4, 5, 6].map(t => `<button data-reclv="${t}" aria-pressed="${t === lv}">${t === 'T' ? '주제' : t + '단계'}</button>`).join('')}</div>
     ${list.length ? list.map((r, i) => `<div class="rank" style="--pc:var(--p0)"><b>${i + 1}</b><span>${fmt(r.ms)}</span><small>${esc(r.d)}<br>실수 ${r.miss} · 힌트 ${r.hints}</small></div>`).join('') : '<p class="sub">아직 기록이 없어요. 클리어하면 여기에 쌓여요!</p>'}
     <h3>📅 오늘의 퍼즐</h3>
     <p class="sub">연속 ${cur}일 · 최고 연속 ${dd.best || 0}일 · 총 ${total}번 완료</p>
@@ -1538,6 +1621,10 @@ function modeCard(n, online) {
     </section>`;
 }
 const TIER_INFO = ['아주 쉬움', '쉬움', '보통', '조금 어려움', '어려움', '아주 어려움'];
+// 대기실: 주제별 라운드 고르기 (예전 1~6단계 고르기를 대신한다)
+const topicCard = () => `<section class="card"><h2>주제 고르기 <small>7×7 작은 판 · 하트 ${HEARTS}개</small></h2>
+      <div class="topics">${['랜덤'].concat(TOPICS).map(t => `<button class="topic" data-topic="${esc(t)}" aria-pressed="${(TOPIC_WORDS[S.topic] ? S.topic : '랜덤') === t}">${t === '랜덤' ? '🎲' : TOPIC_ICON[t]} ${esc(t.split('·')[0].replace('생활상식', '생활'))}</button>`).join('')}</div>
+    </section>`;
 const levelCard = () => `<section class="card"><h2>난이도</h2>
       <div class="tiers">${[1, 2, 3, 4, 5, 6].map(t => `<button class="tier" data-tier="${t}" aria-pressed="${S.level === t}"><b>${t}단계</b><small>${5 + t * 5}글자 · ${TIER_INFO[t - 1]}</small></button>`).join('')}</div>
     </section>`;
@@ -1580,13 +1667,13 @@ function renderCreate() {
     <div class="sharebar"><button class="back" id="toHome">← 처음으로</button>${SHARE}</div>
     <h1 class="title small">게임 고르기</h1>
     <label class="namebar"><span>방 이름</span><input id="rname" maxlength="20" placeholder="${esc(def)}" value="${esc(S.rname)}"></label>
-    <div class="games">${Object.keys(MG.games).map(k => { const G = MG.games[k]; return `<button class="gcard" data-game="${k}">${gameIcon(k)}<b>${G.name}</b><small>${G.desc}</small><em>${G.min === 1 ? '1~' + G.max : G.max === 2 ? '2' : '2~' + G.max}명${k !== 'word' && k !== 'mole' ? ' · 혼자면 컴퓨터와' : ''}</em></button>`; }).join('')}</div>
+    <div class="games">${Object.keys(MG.games).map(k => { const G = MG.games[k]; if (k === 'mole') return `<button class="gcard locked" type="button" disabled aria-disabled="true">${gameIcon(k)}<b>${G.name}</b><small>${G.desc}</small><span class="soon">업데이트 준비 중</span></button>`; return `<button class="gcard" data-game="${k}">${gameIcon(k)}<b>${G.name}</b><small>${G.desc}</small><em>${G.min === 1 ? '1~' + G.max : G.max === 2 ? '2' : '2~' + G.max}명${k !== 'word' && k !== 'mole' ? ' · 혼자면 컴퓨터와' : ''}</em></button>`; }).join('')}</div>
     ${S.err ? `<p class="err">${esc(S.err)}</p>` : ''}
   </div></div>`;
 }
 
 function optionCard() {
-  if (O.kind === 'word') return dailyCard() + levelCard() + modeCard(Math.max(2, players().length), true);
+  if (O.kind === 'word') return topicCard() + modeCard(Math.max(2, players().length), true) + dailyCard();
   if (O.kind === 'mole') return `<section class="card rulecard"><h2>게임 규칙</h2><p class="sub" style="text-align:left;margin:0">60초 동안 구멍에서 튀어나오는 캐릭터를 눌러 잡으세요. 일반 +1점 · 보너스 +3점 · 방해 -2점(최저 0점). 먼저 잡은 사람에게 점수가 들어가요.</p></section>`;
   if (O.kind === 'bingo') return `<section class="card"><h2>어떻게 할까요?</h2><div class="modes">
       ${[3, 5].map(n => `<button class="mode" data-lines="${n}" aria-pressed="${S.lines === n}"><b>${n}줄 빙고</b><small>${n === 3 ? '빠르게 한 판' : '길게 즐기기'}</small></button>`).join('')}</div></section>`;
@@ -1605,7 +1692,7 @@ function renderLobby() {
   app.innerHTML = `<div class="menu fit${S.pickGame ? ' picking' : ''}"><div class="menu-in">
     <div class="sharebar"><button class="back" id="leave">← 방 나가기</button>${SHARE}</div>
     <div class="rtitle">${gameIcon(O.kind)}<span><b>${esc(O.rname || G.name)}</b><small>${esc(G.name)}${ps.length > max ? ` · 이 게임은 ${max}명까지, 나머지는 구경` : ''}</small></span>${O.host ? `<button class="swbtn" id="swGame">${S.pickGame ? '닫기' : '게임 바꾸기'}</button>` : ''}</div>
-    ${O.host && S.pickGame ? `<div class="gamerow">${Object.keys(MG.games).map(k => `<button class="gsw${k === O.kind ? ' on' : ''}" data-switch="${k}">${gameIcon(k)}<small>${MG.games[k].name}</small></button>`).join('')}</div>` : ''}
+    ${O.host && S.pickGame ? `<div class="gamerow">${Object.keys(MG.games).map(k => k === 'mole' ? `<button class="gsw locked" type="button" disabled>${gameIcon(k)}<small>준비 중</small></button>` : `<button class="gsw${k === O.kind ? ' on' : ''}" data-switch="${k}">${gameIcon(k)}<small>${MG.games[k].name}</small></button>`).join('')}</div>` : ''}
     <section class="card"><h2>방 코드 <small>(비밀번호)</small></h2>
       <div class="codebox">${O.code.toUpperCase().split('').map(ch => `<span>${esc(ch)}</span>`).join('')}<button class="hint" id="copy">복사</button></div>
       ${STANDALONE ? '<button class="btn small" id="copyLink" style="width:100%;margin-top:10px">초대 링크 복사</button>' : ''}
@@ -1619,13 +1706,13 @@ function renderLobby() {
         return `${O.kind === 'word' ? '' : `<div class="cpu-row"><span>컴퓨터 추가 (최대 ${max}인)</span><div class="cpu-ctrl"><button data-cpu-add="-1" ${curCpu <= (ps.length < 2 ? 1 : 0) ? 'disabled' : ''}>－</button><output>${curCpu}명</output><button data-cpu-add="1" ${curCpu >= maxCpu ? 'disabled' : ''}>＋</button></div></div>`}
           <div class="stake-row"><span>${sr.label}</span><div class="stake-ctrl"><button data-stake="-1">－</button><output>${stakeOf(O.kind).toLocaleString('ko-KR')}원</output><button data-stake="1">＋</button></div></div>`;
       })() : ''}
-      ${O.host && O.kind === 'mole' ? '<p class="sub">혼자 접속하면 두더지 잡기, 두 명이 접속하면 서로의 캐릭터를 잡는 대결을 합니다. 최대 2명까지 참가할 수 있어요.</p>' : ''}
+      ${O.kind === 'mole' ? '<p class="sub">두더지 잡기는 업데이트 준비 중이에요. 방장이 [게임 바꾸기]로 다른 게임을 골라 주세요.</p>' : ''}
       ${O.host && O.kind === 'bingo' ? '<p class="sub">빙고는 승자가 판돈 전체(참가자 수 × 판돈)를 가져가요. 예) 3명 · 10만원 → 30만원</p>' : ''}
       ${O.host && O.kind === 'word' && S.mode !== 'race' ? '<p class="sub">함께 풀기는 맞힌 낱말 글자수 × 10,000원이 적립돼요.</p>' : ''}
       ${!O.ready ? '<p class="sub">자리를 정하는 중…</p>' : O.slot < 0 ? '<p class="sub">자리가 다 찼어요. 구경만 할 수 있어요.</p>' : ''}
       ${watchers ? `<p class="sub">구경하는 사람 ${watchers}명</p>` : ''}
     </section>
-    ${O.host ? optionCard() + `<button class="btn" id="hostGo" ${O.kind === 'mole' ? 'disabled style="background:#9aa0a6;color:#fff;cursor:not-allowed;opacity:.75"' : ''}>${O.kind === 'mole' ? '업데이트 준비 중' : '다함께 시작'}</button>${O.kind === 'mole' && ps.length <= 1 ? '<p class="sub light">혼자 접속 중입니다. 두더지 잡기 모드로 시작합니다.</p>' : G.min > 1 && ps.length < 2 ? '<p class="sub light">혼자 시작하면 컴퓨터와 둬요.</p>' : ''}`
+    ${O.host ? optionCard() + `<button class="btn" id="hostGo" ${O.kind === 'mole' ? 'disabled style="background:#9aa0a6;color:#fff;cursor:not-allowed;opacity:.75"' : ''}>${O.kind === 'mole' ? '업데이트 준비 중' : '다함께 시작'}</button>${O.kind === 'mole' ? '' : G.min > 1 && ps.length < 2 ? '<p class="sub light">혼자 시작하면 컴퓨터와 둬요.</p>' : ''}`
       : `<section class="card"><h2>방장을 기다리는 중</h2><p class="sub" style="text-align:left;margin:0">${hostText}</p></section>`}
   </div></div>`;
 }
@@ -1635,14 +1722,20 @@ function renderMini() {
   const m = O.mg, G = MG.games[m.spec.kind], st = m.st, pl = m.spec.pl;
   const mySide = pl.indexOf(O.slot);
   const turnSlot = st.over ? -1 : pl[st.turn];
+  // 턴 타이머(표시 전용): 차례가 바뀐 시각을 이 기기에서 기록해 남은 시간 게이지와 "고민 중..."을 보여 준다
+  const tKey = st.over ? '' : st.turn + ':' + m.moves.length;
+  if (m.turnKey !== tKey) { m.turnKey = tKey; m.turnAt = Date.now(); }
+  // 게이지는 차례인 사람의 프로필(.tgauge)에 그려지고, 다시 그려도 이어지도록 경과 시간을 음수 지연으로 넘긴다
+  const tStyle = `--tsec:${TURN_SEC}s;--tdelay:-${Math.min(TURN_SEC, (Date.now() - m.turnAt) / 1000).toFixed(2)}s`;
   const rows = pl.map((s, i) => {
     let v = '';
     if (m.spec.kind === 'othello') v = st.count[i] + '개';
     else if (m.spec.kind === 'bingo') v = st.lines[i] + '/' + st.goal + '줄';
     else if (G.rowVal) v = G.rowVal(st, i);
-    return `<div class="pr${s === turnSlot ? ' turn' : ''}" style="--pc:${colorOf(s)}">${m.spec.kind === 'omok' || m.spec.kind === 'othello' ? `<i class="st${i}"></i>` : '<i class="dot"></i>'}<span>${s === O.slot ? `<button class="namebtn" id="openProfile" type="button">${esc(nameOf(s))}(나)</button>` : esc(nameOf(s))}${brOfSlot(s) ? `<em class="br-mini">파산${brOfSlot(s)}</em>` : ''}${G.side(i) ? ' · ' + G.side(i) : ''}</span>${v ? `<b>${v}</b>` : ''}${s === turnSlot ? '<em>차례</em>' : ''}</div>`;
+    if (s === turnSlot && s !== O.slot) v = (v ? v + ' · ' : '') + '고민 중...';
+    return `<div class="pr${s === turnSlot ? ' turn' : ''}" style="--pc:${colorOf(s)}">${s === turnSlot ? '<i class="tgauge"></i>' : ''}${m.spec.kind === 'omok' || m.spec.kind === 'othello' ? `<i class="st${i}"></i>` : '<i class="dot"></i>'}<span>${s === O.slot ? `<button class="namebtn" id="openProfile" type="button">${esc(nameOf(s))}(나)</button>` : esc(nameOf(s))}${brOfSlot(s) ? `<em class="br-mini">파산${brOfSlot(s)}</em>` : ''}${G.side(i) ? ' · ' + G.side(i) : ''}</span>${v ? `<b>${v}</b>` : ''}${s === turnSlot ? '<em>차례</em>' : ''}</div>`;
   }).join('');
-  const gone = pl.filter(s => s !== 9 && !players().some(p => p.presence.s === s));
+  const gone = pl.filter(s => !isCpu(s) && !players().some(p => p.presence.s === s));
   let msg;
   if (st.over) msg = st.resigned >= 0 ? `${nameOf(pl[st.resigned])} 기권! ${st.winners.map(nameOf).join(', ')} 승리!` : st.winners.length ? st.winners.map(nameOf).join(', ') + ' 승리!' : '무승부!';
   else if (gone.length) msg = `${gone.map(nameOf).join(', ')}님이 나갔어요.`;
@@ -1657,7 +1750,7 @@ function renderMini() {
     if (hwFx) HwMotion.snap(m.spec.gid);
     app.innerHTML = `<div class="top slim"><button class="home" id="home" aria-label="대기실로"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linejoin="round"><path d="M3 11 12 3l9 8v10h-6v-6H9v6H3z"/></svg></button>
       <h1>${G.name}</h1><button class="chatmini" id="chatOpen2">${lc ? `<b style="color:${lc.slot >= 0 ? COLORS[lc.slot] : 'inherit'}">${esc(lc.me ? '나' : lc.name)}</b> ${esc(chatText(lc.text))}` : '채팅'}</button>${sndBtn()}</div>
-      <div class="tbl tbl-${m.spec.kind}">${G.table(st, m.spec, mySide, { nameOf, colorOf, debtOf: debtOfSlot, brOf: brOfSlot, msg, newBoardFrom: m.newBoardFrom, newHandFrom: m.newHandFrom, deckPulse: m.deckPulse })}</div>`;
+      <div class="tbl tbl-${m.spec.kind}" style="${tStyle}">${G.table(st, m.spec, mySide, { nameOf, colorOf, debtOf: debtOfSlot, brOf: brOfSlot, msg, newBoardFrom: m.newBoardFrom, newHandFrom: m.newHandFrom, deckPulse: m.deckPulse })}</div>`;
     if (hwFx) HwMotion.play(st);
     // 새 판 시작 시 카드 뭉치에서 나누어 주는 모션 (한 번만 실행)
     if (m.dealtGid !== m.spec.gid && (m.spec.kind === 'poker' || m.spec.kind === 'holdem') && !st.over && m.moves.length === 0) {
@@ -1665,7 +1758,7 @@ function renderMini() {
       setTimeout(() => dealCardsFX(m.spec.kind === 'holdem' ? 2 : 3, false), 140);
     }
   } else {
-    const isBoard = m.spec.kind === 'omok' || m.spec.kind === 'othello';
+    const isBoard = m.spec.kind === 'omok'; // 확인 바는 오목만 (오셀로는 원클릭 착수)
     const myTurn = !st.over && turnSlot === O.slot;
     const hasPending = isBoard && myTurn && m.pending >= 0;
     const sideN = m.spec.kind === 'omok' ? 15 : 8;
@@ -1675,10 +1768,11 @@ function renderMini() {
       <button class="btn ok" data-confirm="1" ${hasPending ? '' : 'disabled'}>${hasPending ? `여기 놓기 확인 (${pLab})` : myTurn ? '둘 곳을 눌러 주세요' : '상대 차례입니다'}</button>
       ${myTurn && hasPending ? '<button class="btn cancel" data-confirm="0">취소</button>' : ''}
       ${!st.over && mySide >= 0 ? '<button class="btn resign" id="resignBtn">기권</button>' : ''}
-    </div><p class="lift-hint">${hasPending ? '돌이 들려 있어요! 다른 곳을 누르면 이동 · 확인을 누르면 착수' : (myTurn ? '칸을 한 번 누르면 돌이 들어 올려집니다' : ' ')}</p>` : '';
+    </div><p class="lift-hint">${hasPending ? '돌이 들려 있어요! 다른 곳을 누르면 이동 · 확인을 누르면 착수' : (myTurn ? '칸을 한 번 누르면 돌이 들어 올려집니다' : ' ')}</p>`
+      : m.spec.kind === 'othello' && !st.over && mySide >= 0 ? '<div class="confirmbar oth-only"><button class="btn resign" id="resignBtn">기권</button></div>' : '';
     app.innerHTML = `<div class="top"><button class="home" id="home" aria-label="대기실로"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linejoin="round"><path d="M3 11 12 3l9 8v10h-6v-6H9v6H3z"/></svg></button>
       <h1>${G.name}${m.spec.kind === 'bingo' ? ' · ' + st.goal + '줄' : ''}</h1>${m.spec.kind === 'bingo' && st.last ? `<span class="time">${st.last}</span>` : ''}${sndBtn()}</div>
-      <div class="mgwrap"><div class="mgpanel">
+      <div class="mgwrap" style="${tStyle}"><div class="mgpanel">
         <div class="prs${G.rowVal ? ' col' : ''}">${rows}</div>
         <p class="mgmsg${turnSlot === O.slot ? ' mine' : ''}">${esc(msg)}</p>
         <div class="mgbox" id="mgbox">${G.view(st, m.spec, mySide, nameOf, colorOf, { pending: m.pending, lifted: m.lifted, flipped: m.flipped, bingoHit: m.bingoHit })}</div>
@@ -1760,7 +1854,7 @@ function stageLayout(n) {
 
 function renderGame() {
   const g = S.game;
-  if (!P || P.level !== g.level || P.num !== g.num) P = makePuzzle(g.level, g.num);
+  if (!P || P.level !== g.level || P.num !== g.num || (P.topic || '') !== (g.topic || '')) P = makePuzzle(g.level, g.num, g.topic || '');
   const coop = g.mode === 'coop', single = coop || g.online;
   const [cols, rows] = single ? [1, 1] : stageLayout(g.boards.length);
   const n = g.online ? players().length : S.count;
@@ -1776,7 +1870,7 @@ function renderGame() {
   const strip = false ? `<div class="strip">${raceRows().map(r => `<div class="st" style="--pc:${COLORS[r.slot]}"><span>${esc(r.name)}${r.me ? ' (나)' : ''}</span><div class="tr"><div style="width:${(1 - r.left / Math.max(1, blankTotal())) * 100}%"></div></div><b>${r.ms ? fmt(r.ms) : r.left}</b></div>`).join('')}</div>` : '';
   const keepScroll = [...document.querySelectorAll('.gridwrap')].map(g => [g.scrollLeft, g.scrollTop]);
   app.innerHTML = `<div class="top"><button class="home" id="home" aria-label="${g.online ? '대기실로' : '처음 화면'}"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linejoin="round"><path d="M3 11 12 3l9 8v10h-6v-6H9v6H3z"/></svg></button>
-    <h1>${label} · ${g.end ? (g.clearNo || 1) : ((S.clears && S.clears[g.level]) || 0) + 1}판째</h1><span class="time" id="time">${fmt((g.end || Date.now()) - g.start)}</span>${sndBtn()}</div>
+    <h1>${label} · ${g.end ? (g.clearNo || 1) : ((S.clears && S.clears[clearKey(g)]) || 0) + 1}판째</h1><span class="time" id="time">${fmt((g.end || Date.now()) - g.start)}</span>${sndBtn()}</div>
     ${strip}
     <div class="stage" id="stage" style="grid-template-columns:repeat(${cols},minmax(0,1fr));grid-template-rows:repeat(${rows},minmax(0,1fr))">
       ${g.boards.map((b, bi) => panelHTML(b, bi, S.flip && !single && rows > 1 && bi < cols)).join('')}
@@ -1823,11 +1917,20 @@ function panelHTML(b, bi, flip) {
     if (g.online) { const rank = raceRows().findIndex(r => r.me); finish = `<div class="finish"><b>${rank + 1}등!</b><span>${fmt(b.doneAt - g.start)} · 다른 사람을 기다리는 중</span></div>`; }
     else { const rank = g.finishOrder.indexOf(bi); finish = `<div class="finish"><b>${rank + 1}등!</b><span>${fmt(b.doneAt - g.start)}</span></div>`; }
   }
-  if (!coop && g.reveal && !b.doneAt) finish = `<div class="revbanner"><b>${esc(nameOf(g.winner))} 1등!</b><span>정답을 공개했어요</span></div>`;
+  if (!coop && b.out && !g.reveal) finish = `<div class="finish"><b>💔 탈락</b><span>하트를 다 썼어요 · 다른 사람을 기다리는 중</span></div>`;
+  if (!coop && g.reveal && !b.doneAt) finish = `<div class="revbanner"><b>${g.winner >= 0 ? esc(nameOf(g.winner)) + ' 1등!' : '모두 탈락'}</b><span>정답을 공개했어요</span></div>`;
+  if (coop && g.failed) finish = `<div class="revbanner"><b>💔 하트를 다 썼어요</b><span>정답을 공개했어요</span></div>`;
   const hl = hintsLeft(b);
-  return `<section class="panel pz${flip ? ' flip' : ''}" data-panel="${bi}" style="--pc:${pc};--sc:${pc}">
-    <div class="ph">${g.online ? `<span class="who ppl">${players().map(p => `<span class="pp1${p.sameTab ? ' me' : ''}" style="--pc:${COLORS[p.presence.s]}"><i></i>${esc(nameOf(p.presence.s))}</span>`).join('')}${O.slot < 0 ? '<span class="pp1">구경 중</span>' : ''}</span>` : `<span class="who">${name}</span>`}<button class="zb" data-zoom="-1" aria-label="칸 작게">－</button><button class="zb fit" data-zoom="0" aria-label="화면 맞춤">맞춤</button><button class="zb" data-zoom="1" aria-label="칸 크게">＋</button><button class="hint" data-hint="${bi}" ${hl && !b.doneAt ? '' : 'disabled'}>힌트 ${hl}</button></div>
+  // 하트 (주제 라운드만)
+  const hearts = g.topic ? `<span class="hearts" aria-label="남은 하트 ${heartsLeft(b)}개">${Array.from({ length: HEARTS }, (_, i) => i < heartsLeft(b) ? '❤️' : '🤍').join('')}</span>` : '';
+  // 입력창(글자 블록) 바로 위에 고정되는 현재 낱말 안내 바
+  const swd = sw != null ? P.words[sw] : null;
+  const wordbar = `<div class="wordbar">${swd ? `<b class="wdir">${swd.d ? '세로 ↓' : '가로 →'}</b><span>${swd.cells.length}글자 낱말${hlSet.size && [...hlSet].some(k => map[k] && map[k].words.length > 1) ? ' · 교차 칸 다시 누르면 ↔' : ''}</span>` : '<span>빈칸을 눌러 낱말을 고르세요</span>'}${g.topic ? `<em>${TOPIC_ICON[g.topic] || ''} ${esc(g.topic)}</em>` : ''}${coop && b.streak >= 2 ? `<em class="combo">🔥${b.streak}연속</em>` : ''}</div>`;
+  return `<section class="panel pz${flip ? ' flip' : ''}${g.topic ? ' topic' : ''}" data-panel="${bi}" style="--pc:${pc};--sc:${pc}">
+    <div class="ph">${g.online ? `<span class="who ppl">${players().map(p => `<span class="pp1${p.sameTab ? ' me' : ''}" style="--pc:${COLORS[p.presence.s]}"><i></i>${esc(nameOf(p.presence.s))}</span>`).join('')}${O.slot < 0 ? '<span class="pp1">구경 중</span>' : ''}</span>` : `<span class="who">${name}</span>`}<button class="zb" data-zoom="-1" aria-label="칸 작게">－</button><button class="zb fit" data-zoom="0" aria-label="화면 맞춤">맞춤</button><button class="zb" data-zoom="1" aria-label="칸 크게">＋</button>${hearts}<button class="hint" data-hint="${bi}" ${hl && !b.doneAt && !b.out ? '' : 'disabled'}>힌트 ${hl}${g.topic && g.online && HINT_COST[g.mode] ? `<small> -${HINT_COST[g.mode] / 1000}천</small>` : ''}</button></div>
+    ${g.topic ? `<div class="tbadge">${TOPIC_ICON[g.topic] || '🏷️'} ${esc(g.topic)}</div>` : ''}
     <div class="gridwrap"><div class="grid" style="grid-template-columns:repeat(${P.cols},var(--cell))">${cells}</div></div>
+    ${wordbar}
     <div class="tray">${P.tray.map((ch, i) => `<button class="tile${used.has(i) ? ' used' : ''}" data-tile="${i}" data-b="${bi}">${esc(ch)}</button>`).join('')}</div>
     ${b.help ? `<div class="dirhelp"><b>${esc(b.help)}</b>${b.helpSub ? `<small>${esc(b.helpSub)}</small>` : ''}</div>` : ''}
     ${finish}
@@ -1855,10 +1958,11 @@ function layout() {
     let t = Math.min(62, Math.max(34, Math.floor((W - 22) / 6) - 6));
     const trayH = t => Math.ceil(n / Math.max(1, Math.floor((W - 16) / (t + 6)))) * (t + 6) + 20;
     while (t > 30 && trayH(t) > H * 0.34) t -= 2;
-    const gh = Math.max(120, H - 42 - trayH(t) - 16);
+    const gh = Math.max(120, H - 42 - 34 - (p.classList.contains('topic') ? 38 : 0) - trayH(t) - 16); // 34: 낱말 안내 바 · 38: 주제 배지
     const gw = Math.max(120, W - 12);
-    const fit = Math.max(22, Math.min(86, Math.floor(Math.min(gw / (P.cols * 1.07), gh / (P.rows * 1.07)))));
-    const cell = Math.max(20, Math.min(108, Math.round(fit * (S.zoom || 1))));
+    const big = P.rows <= 7 && P.cols <= 7; // 주제 라운드의 작은 판은 칸과 글자를 더 크게
+    const fit = Math.max(22, Math.min(big ? 112 : 86, Math.floor(Math.min(gw / (P.cols * 1.07), gh / (P.rows * 1.07)))));
+    const cell = Math.max(20, Math.min(big ? 124 : 108, Math.round(fit * (S.zoom || 1))));
     p.style.setProperty('--cell', cell + 'px');
     p.style.setProperty('--tile', t + 'px');
   });
@@ -1888,18 +1992,18 @@ function renderResult() {
       score = s => scoreOf(b, s);
       miss = g.miss.reduce((a, x) => a + x, 0); used = HINTS - b.hints;
     }
-    const stars = miss + used === 0 ? 3 : miss + used <= 3 ? 2 : 1;
+    const stars = g.failed ? 0 : miss + used === 0 ? 3 : miss + used <= 3 ? 2 : 1;
     const max = Math.max(1, ...names.map(([s]) => score(s)));
-    body = `<h2>클리어!</h2><p class="sub">${fmt(g.end - g.start)} · 실수 ${miss} · 힌트 ${used}</p>
-      ${g.earned ? `<p class="amt plus">+${g.earned.toLocaleString('ko-KR')}원 적립</p>` : ''}
+    body = `<h2>${g.failed ? '아쉬워요! 하트를 다 썼어요' : '클리어!'}</h2>${g.topic ? `<p class="sub">${TOPIC_ICON[g.topic] || ''} ${esc(g.topic)} 라운드${g.hintCost ? ' · 힌트 -' + g.hintCost.toLocaleString('ko-KR') + '원' : ''}</p>` : ''}<p class="sub">${fmt(g.end - g.start)} · 실수 ${miss} · 힌트 ${used}</p>
+      ${g.earned ? `<p class="amt ${g.earned > 0 ? 'plus' : 'minus'}">${wonStr(g.earned)} ${g.earned > 0 ? '적립' : ''}</p>` : ''}
       <div class="stars">${[0, 1, 2].map(i => `<span class="${i < stars ? '' : 'off'}">★</span>`).join('')}</div>
       ${names.length > 1 ? `<div class="bars">${names.map(([s, nm]) => `<div class="bar" style="--pc:${COLORS[s]}"><span class="nm">${esc(nm)}</span><span class="tr"><div style="width:${score(s) / max * 100}%"></div></span><span class="v">${score(s)}자</span></div>`).join('')}</div>` : ''}`;
   } else if (g.online) {
     const rows = raceRows();
     const wname = g.winner >= 0 ? nameOf(g.winner) : (rows[0] ? rows[0].name : '');
-    body = `<h2>${esc(wname)} 승리!</h2><p class="sub">빈칸 ${total}개${g.stake ? ` · 판돈 ${g.stake.toLocaleString('ko-KR')}원` : ''}</p>
+    body = `<h2>${g.allOut ? '모두 하트를 다 썼어요' : esc(wname) + ' 승리!'}</h2><p class="sub">빈칸 ${total}개${g.stake ? ` · 판돈 ${g.stake.toLocaleString('ko-KR')}원` : ''}</p>
       ${g.delta ? `<p class="amt ${g.delta >= 0 ? 'plus' : 'minus'}">${g.delta >= 0 ? '+' : '-'}${Math.abs(g.delta).toLocaleString('ko-KR')}원</p>` : ''}
-      ${rows.map((r, i) => `<div class="rank" style="--pc:${COLORS[r.slot]}"><b>${r.ms ? i + 1 : '-'}</b><span>${esc(r.name)}${r.me ? ' (나)' : ''}</span><small>${r.ms ? fmt(r.ms) : '남은 칸 ' + r.left}<br>실수 ${r.miss} · 힌트 ${r.hints}</small></div>`).join('')}`;
+      ${rows.map((r, i) => `<div class="rank" style="--pc:${COLORS[r.slot]}"><b>${r.ms ? i + 1 : '-'}</b><span>${esc(r.name)}${r.me ? ' (나)' : ''}</span><small>${r.ms ? fmt(r.ms) : r.out ? '💔 탈락' : '남은 칸 ' + r.left}<br>실수 ${r.miss} · 힌트 ${r.hints}</small></div>`).join('')}`;
   } else {
     const order = g.finishOrder.concat(g.boards.map((_, i) => i).filter(i => !g.finishOrder.includes(i)));
     if (S.count === 1) {
@@ -1913,7 +2017,7 @@ function renderResult() {
     }
   }
   const no = g.clearNo || 1;
-  const prog = `<p class="sub">${no}번째 클리어!</p>`;
+  const prog = g.failed || g.allOut ? '' : `<p class="sub">${no}번째 클리어!</p>`;
   const isHost = !g.online || (O && O.host);
   const home = `<button class="btn ghost" id="home">${g.online ? '대기실' : '처음으로'}</button>`;
   const btns = !isHost ? home : home + '<button class="btn" id="fresh">다음 문제</button>';
@@ -1925,10 +2029,11 @@ function renderResult() {
     if (g.mode !== 'coop') {
       const rows = raceRows();
       const wslot = g.winner >= 0 ? g.winner : (rows[0] ? rows[0].slot : -1);
-      resKind = wslot === O.slot ? 'win' : 'lose';
+      resKind = g.allOut ? 'draw' : wslot === O.slot ? 'win' : 'lose';
       const winners = [wslot];
       castHTML = renderResultCast(rows.map(r => r.slot), O.slot, resKind, winners);
     }
+    if (g.mode === 'coop' && g.failed) resKind = 'lose';
     body = banner(resKind, myChar()) + castHTML + body;
   } else if (!g.online) {
     body = banner('win', myChar()) + body;
@@ -2154,10 +2259,10 @@ app.addEventListener('click', e => {
   if (id === 'endGame') { sfx()?.btn(); if (isGameActive()) { S.exitModal = 'end'; render(); } else exitToLobby(); return; }
   if (id === 'speedBtn') { sfx()?.btn(); S.speedModal = true; render(); return; }
   if (id === 'speedClose') { sfx()?.btn(); S.speedModal = false; render(); return; }
-  if (id === 'openRec') { sfx()?.btn(); S.recModal = true; S.recLevel = S.level || 1; render(); return; }
+  if (id === 'openRec') { sfx()?.btn(); S.recModal = true; S.recLevel = 'T'; render(); return; }
   if (id === 'recClose') { sfx()?.btn(); S.recModal = false; render(); return; }
   if (t.dataset.recmode) { sfx()?.tick(); S.recMode = t.dataset.recmode; render(); return; }
-  if (t.dataset.reclv) { sfx()?.tick(); S.recLevel = +t.dataset.reclv; render(); return; }
+  if (t.dataset.reclv) { sfx()?.tick(); S.recLevel = t.dataset.reclv === 'T' ? 'T' : +t.dataset.reclv; render(); return; }
   if (t.dataset.speed != null && window.MG && MG.fx) { MG.fx.set(+t.dataset.speed); sfx()?.tick(); render(); return; }
   if (id === 'openBank') { sfx()?.btn(); S.bankModal = true; S.bankPw = false; S.bankMsg = ''; render(); return; }
   if (id === 'bankClose') { sfx()?.btn(); S.bankModal = false; S.bankPw = false; render(); return; }
@@ -2217,6 +2322,7 @@ app.addEventListener('click', e => {
   if (t.dataset.borrowBank && econ()) {
     const r = econ().borrowBank(econ().me(), +t.dataset.borrowBank);
     S.profMsg = r.msg;
+    if (r.ok && r.recv) toast(`🏦 대출 실행 ${wonStr(r.recv)} (선이자 ${wonStr(-r.fee)})`, 'plus');
     if (r.bankrupt) sfx()?.loseSound(); else sfx()?.chip();
     if (O) pushPresence();
     render(); return;
@@ -2224,6 +2330,7 @@ app.addEventListener('click', e => {
   if (t.dataset.repayBank && econ()) {
     const r = econ().repayBank(econ().me(), econ().me().bankDebt);
     S.profMsg = r.msg;
+    if (r.ok) toast(`🏦 대출 상환 ${wonStr(-r.paid)}`, 'minus');
     if (r.ok) { sfx()?.chip(); if (O) pushPresence(); } else sfx()?.wrong();
     render(); return;
   }
@@ -2231,6 +2338,7 @@ app.addEventListener('click', e => {
     const who = document.getElementById('peerLoanWho')?.value || '상대 유저';
     const r = econ().borrowPeer(econ().me(), who, +t.dataset.borrowPeer);
     S.profMsg = r.msg;
+    if (r.ok && r.recv) toast(`🤝 대출 실행 ${wonStr(r.recv)} (선이자 ${wonStr(-r.fee)})`, 'plus');
     if (r.bankrupt) sfx()?.loseSound(); else sfx()?.chip();
     if (O) pushPresence();
     render(); return;
@@ -2239,6 +2347,7 @@ app.addEventListener('click', e => {
     const who = t.dataset.repayPeer;
     const r = econ().repayPeer(econ().me(), who, (econ().me().peerDebts && econ().me().peerDebts[who]) || 0);
     S.profMsg = r.msg;
+    if (r.ok) toast(`🤝 대출 상환 ${wonStr(-r.paid)}`, 'minus');
     if (r.ok) { sfx()?.chip(); if (O) pushPresence(); } else sfx()?.wrong();
     render(); return;
   }
@@ -2279,6 +2388,7 @@ app.addEventListener('click', e => {
   }
   if (t.dataset.count) { sfx()?.btn(); saveNames(); S.count = +t.dataset.count; render(); }
   else if (t.dataset.mode) { sfx()?.btn(); saveNames(); S.mode = t.dataset.mode; if (O && O.host) pushPresence(); render(); }
+  else if (t.dataset.topic) { sfx()?.btn(); S.topic = TOPIC_WORDS[t.dataset.topic] ? t.dataset.topic : '랜덤'; store.set('topic', S.topic); render(); }
   else if (t.dataset.tier) { sfx()?.btn(); saveNames(); S.level = +t.dataset.tier; store.set('tier', S.level); if (O && O.host) pushPresence(); render(); }
   else if (id === 'go') { sfx()?.btn(); saveNames(); startGame(); }
   else if (id === 'goOnline') { sfx()?.btn(); saveNames(); S.err = ''; S.screen = 'online'; render(); }
@@ -2286,28 +2396,29 @@ app.addEventListener('click', e => {
   else if (t.dataset.char != null) { saveNick(); S.char = +t.dataset.char; S.needChar = false; store.set('char', S.char); econ()?.setMyChar(S.char); sfx()?.tick(); voice()?.say('greet', S.char); render(); }
   else if (id === 'mkRoom') { sfx()?.btn(); saveNick(); if (needChar()) return; S.err = ''; S.screen = 'create'; render(); }
   else if (id === 'toHome') { sfx()?.btn(); S.err = ''; S.screen = 'home'; render(); }
+  else if (t.dataset.game === 'mole') { sfx()?.wrong(); }
   else if (t.dataset.game) { sfx()?.btn(); const el = document.getElementById('rname'); S.rname = el ? el.value.trim().slice(0, 20) : ''; enterRoom(newCode(), true, t.dataset.game, S.rname || (S.nick || '플레이어') + '의 방'); }
   else if (t.dataset.room) { sfx()?.btn(); saveNick(); if (needChar()) return; S.err = ''; S.joinCode = S.joinCode === t.dataset.room ? '' : t.dataset.room; S.code = ''; render(); document.getElementById('code')?.focus(); }
   else if (id === 'byCode') { sfx()?.btn(); saveNick(); if (needChar()) return; S.err = ''; S.joinCode = S.joinCode === '*' ? '' : '*'; render(); document.getElementById('code')?.focus(); }
   else if (t.dataset.lines) { sfx()?.btn(); S.lines = +t.dataset.lines === 5 ? 5 : 3; if (O && O.host) pushPresence(); render(); }
   else if (id === 'swGame') { sfx()?.btn(); S.pickGame = !S.pickGame; render(); }
-  else if (t.dataset.switch && O && O.host && MG.games[t.dataset.switch]) { sfx()?.btn(); O.kind = t.dataset.switch; S.pickGame = false; pushPresence(); render(); }
+  else if (t.dataset.switch && O && O.host && MG.games[t.dataset.switch] && t.dataset.switch !== 'mole') { sfx()?.btn(); O.kind = t.dataset.switch; S.pickGame = false; pushPresence(); render(); }
   else if (id === 'seeBoard' && O && O.mg) { sfx()?.btn(); O.mg.dismissed = true; render(); }
   else if (id === 'joinRoom') { sfx()?.btn(); enterRoom(document.getElementById('code').value, false); }
   else if (id === 'leave') { sfx()?.btn(); leaveRoom(); }
   else if (id === 'chatOpen2' && O) { sfx()?.btn(); O.open = true; O.typing = false; O.unread = 0; renderChat(); }
   else if (id === 'copyLink') { sfx()?.btn(); const url = location.origin + location.pathname + '#' + O.code; navigator.clipboard?.writeText(url).then(() => { t.textContent = '복사했어요!'; }, () => { t.textContent = url; }); }
   else if (id === 'copy') { sfx()?.btn(); navigator.clipboard?.writeText(O.code.toUpperCase()).then(() => { t.textContent = '복사됨'; }, () => {}); }
-  else if (id === 'dailyGo') { sfx()?.btn(); const di = dailyInfo(); hostStart(di.level, di.num); }
-  else if (id === 'hostGo') { sfx()?.btn(); hostStart(S.level); }
+  else if (id === 'dailyGo') { sfx()?.btn(); const di = dailyInfo(); hostStart(di.level, di.num, ''); }
+  else if (id === 'hostGo') { if (O && O.kind === 'mole') return; sfx()?.btn(); hostStart(S.level, 0, pickTopic()); }
   else if (id === 'home') {
     sfx()?.btn();
     if (isGameActive()) { S.exitModal = true; render(); return; }
     exitToLobby();
   }
   else if (t.dataset.turn != null && S.game) { sfx()?.btn(); S.game.turn = +t.dataset.turn; render(); }
-  else if (id === 'again') { sfx()?.btn(); if (S.game.online) hostStart(S.game.level, S.game.num); else { S.nextNum = S.game.num; S.level = S.game.level; startGame(); } }
-  else if (id === 'fresh') { sfx()?.btn(); if (S.game.online) hostStart(S.game.level); else { S.level = S.game.level; startGame(); } }
+  else if (id === 'again') { sfx()?.btn(); if (S.game.online) hostStart(S.game.level, S.game.num, S.game.topic || ''); else { S.nextNum = S.game.num; S.level = S.game.level; startGame(); } }
+  else if (id === 'fresh') { sfx()?.btn(); if (S.game.online) hostStart(S.game.level, 0, S.game.topic ? pickTopic() : '');  else { S.level = S.game.level; startGame(); } }
   else if (id === 'next') { sfx()?.btn(); const lv = Math.min(6, S.game.level + 1); store.set('tier', lv); if (S.game.online) hostStart(lv); else { S.level = lv; startGame(); } }
 });
 // 브라우저/스마트폰 뒤로가기 버튼 → 게임 중이면 나가기 확인 팝업
@@ -2376,6 +2487,8 @@ function boot(data) {
   if (window.NP_LOBBY) watchList();
   else S.roomsErr = '방 목록은 볼 수 없어요. 코드로 들어가 주세요.';
   render();
+  // 지난번 접속 뒤 붙은 은행 이자 알림
+  try { const it = econ() && econ().takeInterest ? econ().takeInterest() : 0; if (it > 0) setTimeout(() => toast(`🏦 은행 이자 발생 ${wonStr(-it)} (빚에 더해짐)`, 'minus'), 600); } catch {}
   window.claude?.hot?.snapshot?.(() => { if (S.screen === 'menu') saveNames(); return S; });
   const use = window.claude?.use;
   if (!use) { roomState = 'none'; render(); return; }

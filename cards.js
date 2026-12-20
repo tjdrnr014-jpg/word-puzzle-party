@@ -4,6 +4,8 @@
   const rng = seed => () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
   const shuffle = (a, r) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
   const won = n => (n < 0 ? '-' : '') + Math.abs(n).toLocaleString('ko-KR');
+  // 턴 타이머 표시: 차례인 사람 프로필 아래 게이지 + (다른 사람이면) "고민 중..."
+  const tgauge = (st, i, me) => st.turn === i && !st.over ? `<i class="tgauge"></i>${i !== me ? '<em class="think">고민 중...</em>' : ''}` : '';
 
   // ---- 공통 연출 속도 (MG.fx) ----
   // speed 가 클수록 빠르다. 모든 연출 시간은 MG.fx.ms(기본ms) 로 계산한다. (기본 1.5초 = ms(1500))
@@ -190,7 +192,7 @@
           const show = st.over && st.showdown && !st.folded[i];
           const cards = cfg.seatCards(st, i, show).map(c => pcard(c, 'sm')).join('');
           const won = st.over && st.win.includes(i);
-          return `<div class="seat ${p}${others.length >= 4 ? ' compact' : ''}${st.turn === i ? ' turn' : ''}${st.folded[i] ? ' fold' : ''}${won ? ' won' : ''}" data-seat="${i}" style="--pc:${ctx.colorOf(pl[i])}">
+          return `<div class="seat ${p}${others.length >= 4 ? ' compact' : ''}${st.turn === i ? ' turn' : ''}${st.folded[i] ? ' fold' : ''}${won ? ' won' : ''}" data-seat="${i}" style="--pc:${ctx.colorOf(pl[i])}">${tgauge(st, i, me)}
             ${st.acts[i] ? `<span class="bub${st.acts[i] === '다이' ? ' no' : ''}">${st.acts[i]}</span>` : ''}
             <div class="avrow"><div class="av">${ctx.nameOf(pl[i]).slice(0, 1)}</div>${i === 0 ? '<i class="dl">D</i>' : ''}</div>
             <div class="sc">${cards}</div>
@@ -217,7 +219,7 @@
           ${others.map((i, k) => seat(i, pos[k])).join('')}
           <div class="pcenter"><span class="potl">POT</span>${deckHTML}
             <div class="board">${cfg.board(st, ctx.newBoardFrom)}</div><small>${cfg.info(st)}</small></div>
-          <div class="mezone${st.turn === bottom ? ' turn' : ''}${st.folded[bottom] ? ' fold' : ''}" data-seat="${bottom}" style="--pc:${ctx.colorOf(pl[bottom])}">
+          <div class="mezone${st.turn === bottom ? ' turn' : ''}${st.folded[bottom] ? ' fold' : ''}" data-seat="${bottom}" style="--pc:${ctx.colorOf(pl[bottom])}">${tgauge(st, bottom, me)}
             <button class="meinfo" id="openProfile" type="button" title="지갑/대출/옷장">${st.acts[bottom] ? `<span class="bub${st.acts[bottom] === '다이' ? ' no' : ''}">${st.acts[bottom]}</span>` : ''}<div class="av big">${ctx.nameOf(pl[bottom]).slice(0, 1)}</div>${bottom === 0 ? '<i class="dl">D</i>' : ''}<b class="nm">${ctx.nameOf(pl[bottom])}${brTag(pl[bottom])}</b><span class="chp">${short(chips(bottom))}</span>${debtTag(pl[bottom])}</button>
             <div class="mec"><div class="mecards">${meCards.map(([c, hid], idx) => `<span class="slotc${hid ? ' hid' : ''}">${pcard(c, 'big' + (ctx.newHandFrom != null && idx >= ctx.newHandFrom ? ' deal-in' : ''))}</span>`).join('')}</div><p class="hn">${meName}</p></div>
           </div>
@@ -463,6 +465,7 @@
     let evKind = null;
     let steal = 0, pm = -1, ps = -1, pend = null, mt = [];
     if (isJ(m)) {
+      // 조커(보너스피): ① 내 피(쌍피)로 이동 ② 더미에서 1장 보충 ③ 턴은 그대로 (패를 자동으로 내지 않음)
       st.cap[p].push(m);
       if (st.pi < st.pile.length) {
         const drawn = st.pile[st.pi++];
@@ -470,6 +473,14 @@
       }
       st.log = '보너스 획득! 이제 낼 패를 고르세요 🎯';
       st.lastEv = { who: p, kind: 'joker' };
+      // 쌍피로 목표 점수에 닿으면 바로 고/스톱 (손패가 없으면 바로 끝)
+      const js = gsScore(st.cap[p]).total;
+      if (js >= st.goal && js > st.goScore[p]) {
+        if (!st.hands[p].length) { finish(st, p); return; }
+        st.wait = true; return;
+      }
+      // 마지막 패가 조커였고 더미도 비어 손패가 0장이면 멈추지 않도록 다음 사람에게 넘긴다
+      if (!st.hands[p].length) advance(st, p);
       return;
     }
     else {
@@ -609,7 +620,7 @@
     const opps = st.act.filter(i => i !== me);
     const panel = (i, isMe) => {
       const s = gsScore(st.cap[i]);
-      return `<div class="gpanel${st.turn === i ? ' turn' : ''}${isMe ? ' me' : ''}" data-seat="${i}" style="--pc:${ctx.colorOf(pl[i])}">
+      return `<div class="gpanel${st.turn === i ? ' turn' : ''}${isMe ? ' me' : ''}" data-seat="${i}" style="--pc:${ctx.colorOf(pl[i])}">${st.wait ? '' : tgauge(st, i, isMe ? i : -1)}
         <div class="gph">${i === st.act[0] ? '<em class="sun">선</em>' : ''}<b class="nm">${isMe ? `<button class="namebtn" id="openProfile" type="button">${ctx.nameOf(pl[i])}(나)</button>` : ctx.nameOf(pl[i])}</b><b class="pt">${s.total}점</b>${st.go[i] ? `<em class="go">${st.go[i]}고</em>` : ''}${st.shake[i] ? '<em class="go" style="background:#ff922b;color:#fff">흔듬</em>' : ''}${isMe ? '' : `<span class="backs">${'<i></i>'.repeat(Math.min(st.hands[i].length, 10))}</span>`}</div>
         <div class="gcap">${capHTML(st.cap[i], 'xs')}</div>
       </div>`;
@@ -620,6 +631,7 @@
     const half = Math.ceil(groups.length / 2);
     const hand = mine ? st.hands[me] : [];
     const fm = new Set(st.floor.map(month));
+    const myTurnNow = mine && !st.over && !st.wait && st.turn === me; // 내 차례일 때만 바닥과 짝이 맞는 패(+조커)를 강조
     let goUI = '';
     if (mine && st.wait && st.turn === me && !st.over) {
       const curSc = gsScore(st.cap[me]).total;
@@ -642,7 +654,7 @@
       <div class="gfloor"><div class="fside">${groups.slice(0, half).join('')}</div><div class="deck${ctx.deckPulse ? ' deal-pulse' : ''}"><span>${st.pile.length - st.pi}</span></div><div class="fside">${groups.slice(half).join('')}</div>
         <p class="glog">${esc(ctx.msg || '')}</p>${goUI}</div>
       ${shakeBar}
-      ${mine ? `<div class="gbottom">${panel(me, true)}<div class="ghand2 n${hand.length > 8 ? 5 : 4}">${hand.map(c => `<button class="hcb${fm.has(month(c)) || isJ(c) ? ' match' : ''}" data-mv="${c}">${hwArt(c)}</button>`).join('')}</div></div>` : gwPanel}
+      ${mine ? `<div class="gbottom">${panel(me, true)}<div class="ghand2 n${hand.length > 8 ? 5 : 4}">${hand.map(c => `<button class="hcb${myTurnNow && (fm.has(month(c)) || isJ(c)) ? ' match' : ''}" data-mv="${c}">${hwArt(c)}</button>`).join('')}</div></div>` : gwPanel}
       <div class="gmoney">${st.act.map(i => { const d = ctx.debtOf ? ctx.debtOf(pl[i]) : 0; return `<span style="--pc:${ctx.colorOf(pl[i])}">${ctx.nameOf(pl[i])} ${money(i)}원${d > 0 ? `<small class="debt-mini"> 빚${short(d)}</small>` : ''}</span>`; }).join('')}${st.gw >= 0 ? `<span style="--pc:${ctx.colorOf(pl[st.gw])}">${ctx.nameOf(pl[st.gw])}(광팔이) ${money(st.gw)}원</span>` : ''}</div>
     </div>`;
   }

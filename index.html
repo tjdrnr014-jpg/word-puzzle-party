@@ -873,6 +873,51 @@ button:active:not(:disabled){transform:scale(.96)}
 .mole-hole.mine .mole-tag{outline:3px solid #ffd23f}
 .mole-dot{display:inline-block;width:.8em;height:.8em;border-radius:50%;margin-right:4px;vertical-align:-1px;border:2px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.3)}
 @media(prefers-reduced-motion:reduce){.ms-f1,.ms-f2,.running .ms-lgL,.running .ms-lgR,.mole-art{animation:none}.ms-f1{opacity:0}.ms-f2{opacity:1}}
+/* ===== 2026-12 완성도 개선 ===== */
+/* 토스트 (은행·정산·힌트 알림) */
+#toastbox{position:fixed;left:0;right:0;top:calc(env(safe-area-inset-top,0px) + 8px);display:flex;justify-content:center;z-index:60;pointer-events:none}
+.toast{background:rgba(24,32,63,.92);color:#fff;border-radius:999px;padding:8px 16px;font:16px "Jua";max-width:90vw;box-shadow:0 6px 18px rgba(0,0,0,.3);animation:toastIn 1.7s ease forwards;border:2px solid rgba(255,255,255,.15)}
+.toast.t-plus{background:rgba(25,113,194,.95)}
+.toast.t-minus{background:rgba(201,42,42,.95)}
+.toast.t-warn{background:rgba(232,89,12,.95)}
+@keyframes toastIn{0%{opacity:0;transform:translateY(-14px)}12%{opacity:1;transform:none}82%{opacity:1}100%{opacity:0;transform:translateY(-8px)}}
+/* 낱말: 주제 배지 · 하트 · 현재 낱말 바 */
+.tbadge{position:absolute;left:50%;top:52px;transform:translateX(-50%);z-index:3;pointer-events:none;background:var(--gold);color:var(--ink);border-radius:999px;padding:4px 16px;font:19px "Jua";box-shadow:0 3px 0 rgba(0,0,0,.3);white-space:nowrap}
+.panel.pz.topic .gridwrap{padding-top:44px}
+.hearts{font-size:15px;letter-spacing:-2px;white-space:nowrap;flex:none}
+.hint small{font-size:11px;opacity:.8}
+.wordbar{flex:none;height:34px;display:flex;align-items:center;gap:8px;padding:0 12px;background:#2b3a78;color:#fff;font:15px "Jua";overflow:hidden;white-space:nowrap}
+.wordbar span{flex:1;overflow:hidden;text-overflow:ellipsis;opacity:.92}
+.wordbar .wdir{background:var(--accent);border-radius:8px;padding:2px 8px;font-weight:400}
+.wordbar em{font-style:normal;background:rgba(255,255,255,.16);border-radius:8px;padding:2px 8px}
+.wordbar em.combo{background:#ff6b6b}
+.panel.pz .cell.hl.sel{box-shadow:0 0 0 calc(var(--cell)*.1) var(--accent) inset}
+/* 대기실: 주제 고르기 */
+.topics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.topic{border-radius:12px;background:#e4e8f8;padding:8px 2px;border:3px solid transparent;font:15px "Jua";white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.topic[aria-pressed=true]{background:#fff;border-color:var(--ink)}
+/* 두더지: 업데이트 준비 중 (잠금) */
+.gcard.locked,.gsw.locked{filter:grayscale(1);opacity:.55;cursor:not-allowed;position:relative;box-shadow:none}
+.gcard.locked:active{transform:none}
+.gcard .soon{position:absolute;top:8px;right:8px;background:#495057;color:#fff;font:12px "Jua";border-radius:8px;padding:2px 8px}
+/* 오셀로: 기권 버튼만 */
+.confirmbar.oth-only{justify-content:flex-end}
+/* 오목: 확대 뷰 (보이는 영역만 크게, 바깥으로 부드럽게 줌아웃) */
+.omokvp{width:var(--bs,300px);height:var(--bs,300px);overflow:hidden;border-radius:6px;background:#e3b96a}
+.omokvp .mgb.omok{transform-origin:0 0;transition:transform .45s cubic-bezier(.22,1,.36,1)}
+/* 고스톱: 내 차례에 낼 수 있는 패를 살짝 들어 올림 */
+.hcb.match .hc{box-shadow:0 0 0 3px var(--gold),0 0 12px var(--gold);transform:translateY(-6px);transition:transform .15s ease}
+/* 턴 타이머 · 고민 중... (차례인 사람 프로필 아래 남은 시간 게이지) */
+.pr.turn,.gpanel.turn{position:relative}
+.tgauge{position:absolute;left:6px;right:6px;bottom:1px;height:4px;border-radius:2px;background:var(--pc,var(--gold));transform-origin:0 50%;animation:turnGauge var(--tsec,30s) linear var(--tdelay,0s) forwards;pointer-events:none;z-index:3;opacity:.9}
+i.tgauge{width:auto!important;height:4px!important;border-radius:2px!important;margin:0!important;display:block!important}
+.mezone>.tgauge{left:30%;right:30%;bottom:-6px}
+.seat>.tgauge{bottom:-5px;left:18%;right:18%}
+.think{position:absolute;top:-16px;left:50%;transform:translateX(-50%);background:rgba(24,32,63,.88);color:#fff;font:11px "Jua";font-style:normal;border-radius:8px;padding:1px 7px;white-space:nowrap;animation:thinkBlink 1.4s ease-in-out infinite;pointer-events:none;z-index:4}
+.gpanel>.think{top:2px;left:auto;right:4px;transform:none}
+@keyframes turnGauge{from{transform:scaleX(1)}to{transform:scaleX(0)}}
+@keyframes thinkBlink{50%{opacity:.55}}
+@media (prefers-reduced-motion:reduce){.toast,.think{animation:none}.omokvp .mgb.omok{transition:none}}
 </style>
 </head>
 <body>
