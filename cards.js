@@ -462,7 +462,16 @@
     const got = [], ev = [];
     let evKind = null;
     let steal = 0, pm = -1, ps = -1, pend = null, mt = [];
-    if (isJ(m)) { st.cap[p].push(m); ev.push('조커'); evKind = 'joker'; }
+    if (isJ(m)) {
+      st.cap[p].push(m);
+      if (st.pi < st.pile.length) {
+        const drawn = st.pile[st.pi++];
+        st.hands[p].push(drawn);
+      }
+      st.log = '보너스 획득! 이제 낼 패를 고르세요 🎯';
+      st.lastEv = { who: p, kind: 'joker' };
+      return;
+    }
     else {
       pm = month(m); mt = st.floor.filter(c => month(c) === pm);
       if (mt.length === 0) { st.floor.push(m); ps = 0; }

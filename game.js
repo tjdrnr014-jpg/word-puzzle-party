@@ -1300,8 +1300,15 @@ function miniMove(v) {
   if (!m) return;
   const kind = m.spec.kind, G = MG.games[kind];
   if (m.st.over || m.spec.pl[m.st.turn] !== O.slot) return;
-  // 오목 · 오셀로: 한 번 클릭하면 바로 들어 올려져 있고, 다른 곳을 누르면 이동, [확인] 누르면 착수
-  if (kind === 'omok' || kind === 'othello') {
+  // 오셀로: 확인 탭 없이 원클릭 즉시 착수
+  if (kind === 'othello') {
+    if (!G.legal(m.st, v)) return;
+    try { navigator.vibrate?.(20); } catch {}
+    commitMiniMove(v);
+    return;
+  }
+  // 오목: 한 번 클릭하면 바로 들어 올려져 있고, 다른 곳을 누르면 이동, [확인] 누르면 착수
+  if (kind === 'omok') {
     if (!G.legal(m.st, v)) return;
     if (m.pending === v) {
       sfx()?.tick();
@@ -1618,7 +1625,7 @@ function renderLobby() {
       ${!O.ready ? '<p class="sub">자리를 정하는 중…</p>' : O.slot < 0 ? '<p class="sub">자리가 다 찼어요. 구경만 할 수 있어요.</p>' : ''}
       ${watchers ? `<p class="sub">구경하는 사람 ${watchers}명</p>` : ''}
     </section>
-    ${O.host ? optionCard() + `<button class="btn" id="hostGo">${O.kind === 'mole' && ps.length <= 1 ? '혼자 시작' : '다함께 시작'}</button>${O.kind === 'mole' && ps.length <= 1 ? '<p class="sub light">혼자 접속 중입니다. 두더지 잡기 모드로 시작합니다.</p>' : G.min > 1 && ps.length < 2 ? '<p class="sub light">혼자 시작하면 컴퓨터와 둬요.</p>' : ''}`
+    ${O.host ? optionCard() + `<button class="btn" id="hostGo" ${O.kind === 'mole' ? 'disabled style="background:#9aa0a6;color:#fff;cursor:not-allowed;opacity:.75"' : ''}>${O.kind === 'mole' ? '업데이트 준비 중' : '다함께 시작'}</button>${O.kind === 'mole' && ps.length <= 1 ? '<p class="sub light">혼자 접속 중입니다. 두더지 잡기 모드로 시작합니다.</p>' : G.min > 1 && ps.length < 2 ? '<p class="sub light">혼자 시작하면 컴퓨터와 둬요.</p>' : ''}`
       : `<section class="card"><h2>방장을 기다리는 중</h2><p class="sub" style="text-align:left;margin:0">${hostText}</p></section>`}
   </div></div>`;
 }
