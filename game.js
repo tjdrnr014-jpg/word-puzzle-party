@@ -770,6 +770,20 @@ function finalizeMoleRewards(m) {
     m.rewardSettledAt = Date.now();
   }
 }
+// 캐릭터 노출 시간: 개체마다 0.5~1.5초 사이 무작위
+const MOLE_MIN_LIFE = 500, MOLE_MAX_LIFE = 1500, MOLE_HIT_GRACE = 250;
+function moleLife(now) {
+  const dur = Math.round(MOLE_MIN_LIFE + Math.random() * (MOLE_MAX_LIFE - MOLE_MIN_LIFE));
+  return { dur, expiresAt: now + dur };
+}
+// 방장은 자기 시계(expiresAt), 참가자는 처음 받은 시각 + dur(기기 간 시계 차이 영향 제거)로 판단
+function moleSpawnAlive(spawn, now) {
+  if (O && O.host) return now < spawn.expiresAt;
+  if (!O) return false;
+  if (!O.moleLocalExp) O.moleLocalExp = {};
+  if (O.moleLocalExp[spawn.id] == null) O.moleLocalExp[spawn.id] = Date.now() + (Number(spawn.dur) || MOLE_MAX_LIFE);
+  return now < O.moleLocalExp[spawn.id];
+}
 function moleHostTick() {
   if (!O || !O.host || !O.mole) return;
   const m = O.mole, now = Date.now(); let changed = false;
@@ -777,7 +791,7 @@ function moleHostTick() {
   if (Array.isArray(m.catchEffects)) { const effects = m.catchEffects.filter(effect => now - effect.at < 2200); if (effects.length !== m.catchEffects.length) { m.catchEffects = effects; changed = true; } }
   if (!m.over && now >= m.endsAt) { m.over = true; m.spawns = []; finalizeMoleRewards(m); changed = true; }
   if (!m.over) {
-    const alive = m.spawns.filter(spawn => now < spawn.expiresAt);
+    const alive = m.spawns.filter(spawn => now < spawn.expiresAt + MOLE_HIT_GRACE);
     if (alive.length !== m.spawns.length) { m.spawns = alive; changed = true; }
     // 잡힌 캐릭터는 약 1.1초 뒤 다시 구멍에서 등장한다.
     if (m.spawns.length < 9 && Array.isArray(m.respawns) && m.respawns.length) {
@@ -787,7 +801,7 @@ function moleHostTick() {
       if (dueIndex >= 0 && free.length) {
         const item = m.respawns.splice(dueIndex, 1)[0];
         const r = Math.random(), kind = r < .14 ? 'bonus' : r < .30 ? 'bad' : 'normal';
-        m.spawns.push({ id: m.gid + '-' + (++m.seq), hole: free[Math.floor(Math.random() * free.length)], targetSlot: item.targetSlot, kind, expiresAt: now + 1450 });
+        m.spawns.push({ id: m.gid + '-' + (++m.seq), hole: free[Math.floor(Math.random() * free.length)], targetSlot: item.targetSlot, kind, ...moleLife(now) });
         changed = true;
       }
     }
@@ -798,7 +812,7 @@ function moleHostTick() {
       if (free.length) {
         const target = m.mode === 'solo' ? null : m.roster[Math.floor(Math.random() * m.roster.length)];
         const r = Math.random(), kind = m.mode === 'solo' ? 'mole' : (r < .14 ? 'bonus' : r < .30 ? 'bad' : 'normal');
-        m.spawns.push({ id: m.gid + '-' + (++m.seq), hole: free[Math.floor(Math.random() * free.length)], targetSlot: target ? target.slot : null, kind, expiresAt: now + 1450 });
+        m.spawns.push({ id: m.gid + '-' + (++m.seq), hole: free[Math.floor(Math.random() * free.length)], targetSlot: target ? target.slot : null, kind, ...moleLife(now) });
         m.nextSpawnAt = now + 220 + Math.random() * 330;
         changed = true;
       }
@@ -829,7 +843,7 @@ function processMoleHits(others) {
 function acceptMoleHit(slot, spawnId) {
   const m = O && O.mole;
   if (!O || !O.host || !m || m.over || !Array.isArray(m.spawns)) return;
-  const index = m.spawns.findIndex(spawn => spawn.id === spawnId && Date.now() <= spawn.expiresAt);
+  const index = m.spawns.findIndex(spawn => spawn.id === spawnId && Date.now() <= spawn.expiresAt + MOLE_HIT_GRACE);
   if (index < 0) return;
   const spawn = m.spawns[index], kind = spawn.kind, delta = kind === 'bonus' ? 3 : kind === 'bad' ? -2 : 1;
   const row = m.scores.find(x => x.slot === slot); if (!row) return;
@@ -849,6 +863,10 @@ function acceptMoleHit(slot, spawnId) {
 }
 function moleHit(spawnId) {
   if (!O || !O.mole || O.mole.over || !(O.mole.spawns || []).some(spawn => spawn.id === spawnId)) return;
+  if (!O.moleSent) O.moleSent = {};
+  if (O.moleSent[spawnId]) return; // 같은 개체 중복 전송 방지
+  O.moleSent[spawnId] = Date.now();
+  if (!O.host) render(); // 누른 즉시 내 화면에서 숨김(방장 판정 전 반응)
   if (O.host) acceptMoleHit(O.slot, spawnId);
   else if (O.moleEventMode) {
     O.room.emit({ type: 'mole.hit', data: { gid: O.mole.gid, spawnId } }).catch(() => {});
@@ -862,26 +880,29 @@ function renderMole() {
   const rows = m.roster.map(p => ({ ...p, ...(m.scores.find(x => x.slot === p.slot) || { score: 0, hits: 0 }) }))
     .map(row => ({ ...row, reward: moleReward(row.score) }))
     .sort((a, b) => b.score - a.score || b.hits - a.hits);
-  const spawns = (m.spawns || (m.spawn ? [m.spawn] : [])).filter(spawn => spawn.expiresAt > now);
+  const spawns = (m.spawns || (m.spawn ? [m.spawn] : [])).filter(spawn => moleSpawnAlive(spawn, now) && !(O.moleSent && O.moleSent[spawn.id]));
   const byHole = new Map(spawns.map(spawn => [spawn.hole ?? ((m.seq || 1) - 1) % 9, spawn]));
   const last = m.lastHit && now - m.lastHit.at < 1300 ? m.lastHit : null;
   // 망태기 UI는 플레이어별 성공적으로 잡은 횟수(hits)를 담긴 수량으로 표시한다.
-  const baskets = rows.map(row => `<div class="mole-basket ${row.slot === O.slot ? 'mine' : ''}" data-basket-slot="${row.slot}"><div class="mole-basket-art" aria-hidden="true">🧺<span>${row.hits}</span></div><div class="mole-basket-info"><b>${esc(row.name)}${row.slot === O.slot ? ' (나)' : ''}</b><small>${row.hits}개 수집 · ${row.score}점</small></div></div>`).join('');
+  const baskets = rows.map(row => `<div class="mole-basket ${row.slot === O.slot ? 'mine' : ''}" data-basket-slot="${row.slot}"><div class="mole-basket-art" aria-hidden="true">🧺<span>${row.hits}</span></div><div class="mole-basket-info"><b><i class="mole-dot" style="background:${MoleSVG.userColor(row.slot)}"></i>${esc(row.name)}${row.slot === O.slot ? ' (나)' : ''}</b><small>${row.hits}개 수집 · ${row.score}점</small></div></div>`).join('');
   const cells = Array.from({ length: 9 }, (_, i) => {
     const spawn = byHole.get(i);
     if (!spawn) return `<div class="mole-cell" data-hole="${i}"><div class="mole-empty"><span>🕳️</span></div></div>`;
     const target = spawn.targetSlot == null ? null : m.roster.find(p => p.slot === spawn.targetSlot);
     const label = m.mode === 'solo' ? '두더지 잡기' : '캐릭터 잡기';
     const caption = m.mode === 'solo' ? '두더지 +1' : spawn.kind === 'bonus' ? '+3 보너스!' : spawn.kind === 'bad' ? '방해 캐릭터 -2' : '+1 잡기!';
-    const alt = m.mode === 'solo' ? '두더지(이미지 교체 예정)' : (target ? esc(target.name) : '캐릭터');
-    return `<div class="mole-cell" data-hole="${i}"><button class="mole-hole ${spawn.kind}" data-mole-hit="${esc(spawn.id)}" aria-label="${label}"><img src="img/emo/${target ? target.char : 0}-4.webp" alt="${alt}" draggable="false"><b>${caption}</b></button></div>`;
+    const alt = m.mode === 'solo' ? '두더지' : (target ? esc(target.name) : '캐릭터');
+    const owner = target || m.roster[0] || { slot: 0, char: 0, name: '두더지' };
+    const art = Number.isInteger(owner.char) ? owner.char : 0, uc = MoleSVG.userColor(owner.slot), mine = !!target && target.slot === O.slot;
+    const tagName = m.mode === 'solo' ? '두더지' : owner.name;
+    return `<div class="mole-cell" data-hole="${i}"><button class="mole-hole ${spawn.kind}${mine ? ' mine' : ''}" style="--uc:${uc}" data-mole-hit="${esc(spawn.id)}" aria-label="${label} - ${alt}"><span class="mole-art">${MoleSVG.char(art, 'pop', uc)}</span><b>${caption}</b><i class="mole-tag">${esc(tagName)}${mine ? ' (나)' : ''}</i></button></div>`;
   }).join('');
   app.innerHTML = `<div class="top slim"><button class="home" id="home" aria-label="대기실로">⌂</button><h1>🎯 캐릭터 두더지 잡기</h1><span class="time" id="moleTime">${remain}초</span>${sndBtn()}</div>
     <main class="mole-screen"><div class="mole-status"><b>${m.over ? '게임 종료!' : m.mode === 'solo' ? '튀어나오는 두더지를 잡아라!' : '상대 캐릭터를 잡아라!'}</b><span>${m.over ? '최종 순위' : m.mode === 'solo' ? '두더지 +1점' : '일반 +1 · 보너스 +3 · 방해 -2'}</span></div>
     <section class="mole-baskets" aria-label="플레이어별 망태기"><div class="mole-baskets-title">🧺 잡은 대상 보관 망태기</div><div class="mole-baskets-list">${baskets}</div></section>
     <div class="mole-board">${cells}</div>
     <p class="mole-feedback">${last ? `${esc(nameOf(last.slot))} ${last.delta > 0 ? '+' : ''}${last.delta}점!` : (m.over ? '수고했어요!' : '여러 구멍에서 동시에 등장합니다. 빠르게 눌러 주세요.')}</p>
-    <section class="mole-scores"><h2>${m.over ? '최종 결과 및 보상' : '실시간 점수'}</h2>${rows.map((r,i) => `<div class="mole-score ${r.slot === O.slot ? 'mine' : ''}"><b>${i+1}위</b><span><img src="img/emo/${r.char}-0.webp" alt=""><strong>${esc(r.name)}${r.slot === O.slot ? ' (나)' : ''}</strong></span><b>${r.score}점</b><small>${m.over ? '보상 ' + moleWon(r.reward) : r.hits + '회'}</small></div>`).join('')}</section>
+    <section class="mole-scores"><h2>${m.over ? '최종 결과 및 보상' : '실시간 점수'}</h2>${rows.map((r,i) => `<div class="mole-score ${r.slot === O.slot ? 'mine' : ''}"><b>${i+1}위</b><span><img src="img/emo/${r.char}-0.webp" alt=""><strong><i class="mole-dot" style="background:${MoleSVG.userColor(r.slot)}"></i>${esc(r.name)}${r.slot === O.slot ? ' (나)' : ''}</strong></span><b>${r.score}점</b><small>${m.over ? '보상 ' + moleWon(r.reward) : r.hits + '회'}</small></div>`).join('')}</section>
     ${m.over ? `<p class="mole-final">${rows[0] ? esc(rows[0].name) + '님 우승!' : '게임 종료'}</p><p class="mole-reward-note">보상 계산: 최종 점수 × 5,000원 · 실제 현금 지급은 포함되지 않습니다.</p><button class="btn" id="home">대기실로</button>` : ''}</main>`;
   animateMoleCatchEffects(m);
 }
@@ -935,19 +956,33 @@ function animateMoleCatchEffects(m) {
     if (!source || !target) continue;
     O.moleAnimSeen[effect.id] = true;
     const from = source.getBoundingClientRect(), to = target.getBoundingClientRect();
-    const flyer = document.createElement('img');
-    flyer.src = `img/emo/${Number.isInteger(effect.char) ? effect.char : 0}-4.webp`;
-    flyer.alt = ''; flyer.setAttribute('aria-hidden', 'true');
-    flyer.style.cssText = `position:fixed;z-index:99999;pointer-events:none;width:clamp(44px,11vw,82px);height:clamp(44px,11vw,82px);object-fit:contain;left:${from.left + from.width / 2}px;top:${from.top + from.height / 2}px;transform:translate(-50%,-50%);filter:drop-shadow(0 3px 4px #321);`;
+    const ch = Number.isInteger(effect.char) ? effect.char : 0, uc = MoleSVG.userColor(effect.targetSlot != null ? effect.targetSlot : (m.roster[0] ? m.roster[0].slot : 0));
+    const flyer = document.createElement('div');
+    flyer.setAttribute('aria-hidden', 'true');
+    flyer.className = 'mole-flyer';
+    flyer.innerHTML = MoleSVG.char(ch, 'cheer', uc);
+    const cx = from.left + from.width / 2, cy = from.top + from.height / 2;
+    flyer.style.cssText = `left:${cx}px;top:${cy}px;`;
     document.body.appendChild(flyer);
-    const dx = to.left + to.width / 2 - (from.left + from.width / 2);
-    const dy = to.top + to.height / 2 - (from.top + from.height / 2);
-    const animation = flyer.animate([
-      { transform: 'translate(-50%,-50%) scale(1) rotate(0deg)', opacity: 1 },
-      { transform: `translate(calc(-50% + ${dx * .55}px),calc(-50% + ${dy * .55}px)) scale(.72) rotate(12deg)`, opacity: 1, offset: .68 },
-      { transform: `translate(calc(-50% + ${dx}px),calc(-50% + ${dy}px)) scale(.12) rotate(25deg)`, opacity: .15 }
-    ], { duration: 620, easing: 'cubic-bezier(.2,.72,.28,1)', fill: 'forwards' });
-    animation.onfinish = () => flyer.remove();
+    const dx = to.left + to.width / 2 - cx, dy = to.top + to.height / 2 - cy;
+    // 1) 잡히면 만세! (제자리에서 폴짝)
+    const cheer = flyer.animate([
+      { transform: 'translate(-50%,-50%) scale(1)' },
+      { transform: 'translate(-50%,-68%) scale(1.12)', offset: .45 },
+      { transform: 'translate(-50%,-50%) scale(1)' }
+    ], { duration: 520, easing: 'ease-out', fill: 'forwards' });
+    cheer.onfinish = () => {
+      // 2) 뒤돌아 망태기로 달려간다 (손 없이 소매만, 다리가 번갈아 움직임)
+      flyer.innerHTML = MoleSVG.char(ch, 'run', uc);
+      flyer.classList.add('running');
+      const run = flyer.animate([
+        { transform: 'translate(-50%,-50%) scale(1)', opacity: 1 },
+        { transform: `translate(calc(-50% + ${dx * .6}px),calc(-50% + ${dy * .6}px)) scale(.8)`, opacity: 1, offset: .7 },
+        { transform: `translate(calc(-50% + ${dx}px),calc(-50% + ${dy}px)) scale(.22)`, opacity: .2 }
+      ], { duration: 680, easing: 'cubic-bezier(.35,.1,.5,1)', fill: 'forwards' });
+      run.onfinish = () => flyer.remove();
+    };
+    setTimeout(() => flyer.remove(), 1700);
   }
 }
 function hostStartMini() {
@@ -1524,9 +1559,12 @@ function renderMini() {
   if (typeof G.table === 'function') {
     // 카드 게임: 테이블 화면을 통째로 그린다
     const lc = O.chat[O.chat.length - 1];
+    const hwFx = m.spec.kind === 'gostop' && window.HwMotion;
+    if (hwFx) HwMotion.snap(m.spec.gid);
     app.innerHTML = `<div class="top slim"><button class="home" id="home" aria-label="대기실로"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linejoin="round"><path d="M3 11 12 3l9 8v10h-6v-6H9v6H3z"/></svg></button>
       <h1>${G.name}</h1><button class="chatmini" id="chatOpen2">${lc ? `<b style="color:${lc.slot >= 0 ? COLORS[lc.slot] : 'inherit'}">${esc(lc.me ? '나' : lc.name)}</b> ${esc(chatText(lc.text))}` : '채팅'}</button>${sndBtn()}</div>
       <div class="tbl tbl-${m.spec.kind}">${G.table(st, m.spec, mySide, { nameOf, colorOf, debtOf: debtOfSlot, brOf: brOfSlot, msg, newBoardFrom: m.newBoardFrom, newHandFrom: m.newHandFrom, deckPulse: m.deckPulse })}</div>`;
+    if (hwFx) HwMotion.play(st);
     // 새 판 시작 시 카드 뭉치에서 나누어 주는 모션 (한 번만 실행)
     if (m.dealtGid !== m.spec.gid && (m.spec.kind === 'poker' || m.spec.kind === 'holdem') && !st.over && m.moves.length === 0) {
       m.dealtGid = m.spec.gid;
@@ -2003,6 +2041,9 @@ chatBox.addEventListener('submit', e => {
 app.addEventListener('pointerdown', e => {
   if (e.button > 0) return;
   const t = e.target.closest('[data-tile],[data-hint]');
+  const mh = e.target.closest('[data-mole-hit]');
+  // 두더지: 화면이 자주 다시 그려져 click이 끊기므로 누르는 즉시(pointerdown) 처리
+  if (mh && S.screen === 'mole') { e.preventDefault(); sfx()?.tick(); moleHit(mh.dataset.moleHit); return; }
   const mv = e.target.closest('[data-mv]');
   if (mv && S.screen === 'mg') { e.preventDefault(); miniMove(+mv.dataset.mv); return; }
   if (!t || !S.game || S.screen !== 'play') return;
@@ -2015,7 +2056,7 @@ app.addEventListener('click', e => {
   if (!t || t.disabled) return;
   const id = t.id;
   if (id === 'sndToggle') { sfx()?.toggleMute(); render(); return; }
-  if (t.dataset.moleHit && S.screen === 'mole') { sfx()?.tick(); moleHit(t.dataset.moleHit); return; }
+  if (t.dataset.moleHit && S.screen === 'mole') { if (e.detail === 0) { sfx()?.tick(); moleHit(t.dataset.moleHit); } return; } // 키보드 조작만 click으로
   if (id === 'endGame') { sfx()?.btn(); if (isGameActive()) { S.exitModal = 'end'; render(); } else exitToLobby(); return; }
   if (id === 'speedBtn') { sfx()?.btn(); S.speedModal = true; render(); return; }
   if (id === 'speedClose') { sfx()?.btn(); S.speedModal = false; render(); return; }
@@ -2209,6 +2250,14 @@ setInterval(() => {
   const moleTime = document.getElementById('moleTime');
   if (moleTime && O && O.mole) moleTime.textContent = Math.max(0, Math.ceil((O.mole.endsAt - Date.now()) / 1000)) + '초';
 }, 250);
+// 노출 시간이 끝난 캐릭터를 제때 숨김(방장·참가자 공통)
+setInterval(() => {
+  if (!O || !O.mole || O.mole.over || S.screen !== 'mole') return;
+  const now = Date.now(), spawns = O.mole.spawns || [];
+  const expired = spawns.some(sp => !moleSpawnAlive(sp, now) && document.querySelector('[data-mole-hit="' + sp.id + '"]'));
+  if (O.moleLocalExp) { const ids = spawns.map(x => x.id); for (const id of Object.keys(O.moleLocalExp)) if (!ids.includes(id) && now - O.moleLocalExp[id] > 3000) delete O.moleLocalExp[id]; }
+  if (expired) render();
+}, 100);
 
 function boot(data) {
   S = Object.assign(freshState(), data && data.screen ? data : {});

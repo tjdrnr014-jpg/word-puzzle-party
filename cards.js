@@ -473,6 +473,8 @@
     // 더미에서 한 장 뒤집기 (조커는 가져가고 한 장 더)
     let f = null;
     while (st.pi < st.pile.length) { const x = st.pile[st.pi++]; if (isJ(x)) { st.cap[p].push(x); ev.push('조커'); evKind = evKind || 'joker'; continue; } f = x; break; }
+    st.mvN = (st.mvN || 0) + 1;
+    st.lastMv = { n: st.mvN, p, m, f };   // 화투 이동 연출용(누가 어떤 패를 내고 어떤 패를 뒤집었는지)
     if (f !== null) {
       const fm = month(f);
       if (fm === pm && ps >= 0 && ps <= 2) {
@@ -583,9 +585,9 @@
 
   // 화투 이미지: img/hwatu.webp (8열×6행, 한 줄에 두 달)
   function hwArt(c, cls = '') {
-    if (isJ(c)) return `<span class="hc jk ${cls}"><b class="mo">★</b><i class="pp">2</i><small>조커</small></span>`;
+    if (isJ(c)) return `<span class="hc jk ${cls}" data-hw="${c}" data-m="0"><b class="mo">★</b><i class="pp">2</i><small>조커</small></span>`;
     const t = typ(c), m = month(c), col = ((m - 1) % 2) * 4 + (c & 3), row = (m - 1) >> 1;
-    return `<span class="hc img t${t} ${cls}" style="background-position:${col * 100 / 7}% ${row * 100 / 5}%" role="img" aria-label="${m}월"></span>`;
+    return `<span class="hc img t${t} ${cls}" data-hw="${c}" data-m="${m}" style="background-position:${col * 100 / 7}% ${row * 100 / 5}%" role="img" aria-label="${m}월"></span>`;
   }
   function capHTML(cap, size) {
     const grp = [cap.filter(c => typ(c) === 'G'), cap.filter(c => typ(c) === 'Y'), cap.filter(c => typ(c)[0] === 'D'), cap.filter(c => piVal(c) > 0)];
@@ -598,7 +600,7 @@
     const opps = st.act.filter(i => i !== me);
     const panel = (i, isMe) => {
       const s = gsScore(st.cap[i]);
-      return `<div class="gpanel${st.turn === i ? ' turn' : ''}${isMe ? ' me' : ''}" style="--pc:${ctx.colorOf(pl[i])}">
+      return `<div class="gpanel${st.turn === i ? ' turn' : ''}${isMe ? ' me' : ''}" data-seat="${i}" style="--pc:${ctx.colorOf(pl[i])}">
         <div class="gph">${i === st.act[0] ? '<em class="sun">선</em>' : ''}<b class="nm">${isMe ? `<button class="namebtn" id="openProfile" type="button">${ctx.nameOf(pl[i])}(나)</button>` : ctx.nameOf(pl[i])}</b><b class="pt">${s.total}점</b>${st.go[i] ? `<em class="go">${st.go[i]}고</em>` : ''}${st.shake[i] ? '<em class="go" style="background:#ff922b;color:#fff">흔듬</em>' : ''}${isMe ? '' : `<span class="backs">${'<i></i>'.repeat(Math.min(st.hands[i].length, 10))}</span>`}</div>
         <div class="gcap">${capHTML(st.cap[i], 'xs')}</div>
       </div>`;
