@@ -73,6 +73,7 @@ function brOfSlot(slot) {
 function isGameActive() {
   if (S.screen === 'play' && S.game && !S.game.end) return true;
   if (S.screen === 'mg' && O && O.mg && !O.mg.st.over) return true;
+  if (S.screen === 'mole' && O && O.mole && !O.mole.over) return true;
   return false;
 }
 // 뒤로가기 가드: 처음 한 번만 기록을 하나 더 쌓아 두고, 뒤로가기를 누르면 다시 쌓으면서 직전 화면으로 이동한다
@@ -87,7 +88,7 @@ function goBack() {
     S.profModal = S.installModal = S.resignModal = S.bankModal = S.speedModal = false; S.bankPw = false; render(); return;
   }
   if (S.exitModal) { S.exitModal = false; render(); return; }
-  if (S.screen === 'play' || S.screen === 'mg' || S.screen === 'result') {
+  if (S.screen === 'play' || S.screen === 'mg' || S.screen === 'mole' || S.screen === 'result') {
     if (isGameActive()) { S.exitModal = 'end'; render(); return; }
     exitToLobby(); return;
   }
@@ -97,10 +98,11 @@ function goBack() {
 }
 function exitToLobby() {
   S.exitModal = false;
-  if (O && (S.game || O.mg)) {
+  if (O && (S.game || O.mg || O.mole)) {
     O.skip = S.game ? S.game.gid : O.mg.spec.gid;
     if (O.mg && O.mg.cpuT) clearTimeout(O.mg.cpuT);
-    S.game = null; O.mg = null; S.screen = 'lobby'; pushPresence(); render();
+    if (O.moleTimer) clearInterval(O.moleTimer);
+    S.game = null; O.mg = null; O.mole = null; O.moleTimer = null; S.screen = 'lobby'; pushPresence(); render();
   } else if (O) { S.screen = 'lobby'; render(); }
   else { S.screen = 'menu'; S.game = null; render(); }
 }
@@ -108,6 +110,7 @@ function exitToHome() {
   S.exitModal = false;
   if (O) {
     if (O.mg && O.mg.cpuT) clearTimeout(O.mg.cpuT);
+    if (O.moleTimer) clearInterval(O.moleTimer);
     leaveRoom();
   } else {
     S.game = null; S.screen = 'home'; render();
@@ -585,6 +588,8 @@ function pushPresence() {
     const b = g.boards[0];
     Object.assign(pres, { gid: g.gid, g: O.host ? { gid: g.gid, level: g.level, num: g.num, mode: g.mode, stake: g.stake } : null, b: boardString(b), m: b.mistakes, u: HINTS - b.hints, l: leftCount(b), d: b.doneAt ? b.doneAt - g.start : 0 });
   } else Object.assign(pres, { gid: null, g: null, b: null, m: 0, u: 0, l: 0, d: 0 });
+  pres.ms = O.host && O.mole ? O.mole : null;
+  pres.mh = O.moleHit || null;
   O.room.presence(pres).catch(() => {});
   // 방 목록에 보일 정보 (바뀌었을 때만 보낸다)
   if (O.room.meta) {
@@ -614,7 +619,16 @@ async function enterRoom(code, create, kind, rname) {
   try { room = await roomNS.join('np-' + code); } catch (e) { S.err = '방에 들어가지 못했어요. 잠시 뒤 다시 해 주세요.'; render(); return; }
   if (STANDALONE) try { history.replaceState(null, '', '#' + code); } catch {}
   O = { room, code, st: 0, slot: -1, host: create, name: nick || '플레이어', peers: [], ready: false, chat: [], mine: [], seen: {}, open: false, unread: 0,
-    kind: MG.games[kind] ? kind : 'word', joinAt: Date.now(), typing: false, rname: String(rname || '').slice(0, 20), mg: null, round: 0, skip: '', metaStr: '' };
+    kind: MG.games[kind] ? kind : 'word', joinAt: Date.now(), typing: false, rname: String(rname || '').slice(0, 20), mg: null, mole: null, moleHit: null, moleSeen: {}, moleTimer: null, moleUnsub: null, moleEventMode: typeof room.emit === 'function' && typeof room.on === 'function', round: 0, skip: '', metaStr: '' };
+  if (O.moleEventMode) O.moleUnsub = room.on('mole.hit', event => {
+    if (!O || O.room !== room || !O.host || !O.mole || O.mole.over || !event || !event.data) return;
+    const sender = O.peers.find(p => !p.sameTab && p.peer === event.from);
+    if (!sender) return;
+    const slot = Number(sender.presence.s), data = event.data;
+    if (!Number.isInteger(slot) || !O.mole.roster.some(x => x.slot === slot)) return;
+    if (data.gid !== O.mole.gid || typeof data.spawnId !== 'string') return;
+    acceptMoleHit(slot, data.spawnId);
+  });
   EMO.forEach((e, i) => { if (e.c === myChar()) new Image().src = `img/emo/${e.c}-${e.k}.webp`; }); // 내 이모티콘 미리 받아 두기
   S.err = ''; S.code = code; S.screen = 'lobby'; S.game = null; S.joinCode = '';
   room.onPeers(ch => { if (O && O.room === room) { O.peers = ch.peers.filter(p => p.kind === 'viewer'); onPeersUpdate(); } }, () => { if (O && O.room === room) { S.err = '연결이 끊겼어요.'; leaveRoom(); } });
@@ -635,6 +649,8 @@ function leaveRoom() {
     const settled = econ().settlePeerDebtsToBank();
     if (settled > 0) S.err = `유저에게 빌린 ${econ().fmtWon(settled)}을 은행에서 자동 대출해 상환했어요.`;
   }
+  if (O && O.moleUnsub) { try { O.moleUnsub(); } catch (e) {} }
+  if (O && O.moleTimer) clearInterval(O.moleTimer);
   if (O && O.room) O.room.leave().catch(() => {});
   if (STANDALONE) try { history.replaceState(null, '', location.pathname); } catch {}
   O = null; S.game = null; S.screen = 'home'; render(); renderChat();
@@ -648,10 +664,13 @@ function learnKind() {
 
 function onPeersUpdate() {
   if (!O) return;
+  const wasHost = O.host;
   readChat();
   learnKind();
   let dirty = false;
   const others = O.peers.filter(p => !p.sameTab);
+  if (!O.host) syncMoleFromPeers(others);
+  else if (O.mole && !O.moleEventMode) processMoleHits(others);
   if (O.ready) {
     // 같은 색을 고른 사람이 있으면 다시 고르기
     if (O.slot >= 0 && others.some(p => p.presence.s === O.slot && (+p.presence.st < O.st || (+p.presence.st === O.st && p.peer < myPeer())))) { pickSlot(); dirty = true; }
@@ -661,6 +680,19 @@ function onPeersUpdate() {
     if (!O.host && !hosts.length && O.slot >= 0 && O.slot < lowest) { O.host = true; dirty = true; }
     if (O.host && hosts.some(p => p.presence.s < O.slot)) { O.host = false; dirty = true; }
     if (O.host && O.slot < 0) { O.host = false; dirty = true; }
+  }
+  // 진행 중 방장이 이탈해 새 방장이 선출되면 오래된 판을 이어받지 않고 안전하게 중단한다.
+  // 새 방장이 ms:null 상태를 게시하면 나머지 참가자도 대기실로 돌아간다.
+  if (!wasHost && O.host && O.kind === 'mole' && O.mole && !O.mole.over) {
+    if (O.moleTimer) clearInterval(O.moleTimer);
+    O.moleTimer = null; O.mole = null; O.moleHit = null; O.moleSeen = {};
+    S.screen = 'lobby'; dirty = true;
+  }
+  // 두더지 잡기는 턴제 MG 엔진과 분리한 실시간 모드로 동기화
+  if (!O.host) {
+    const h = others.filter(p => p.presence.h).sort((a, z) => a.presence.s - z.presence.s)[0];
+    if (h && h.presence.ms && h.presence.ms.gid && h.presence.ms.gid !== O.skip && O.kind === 'mole') syncMoleFromPeers(others);
+    if (h && !h.presence.ms && O.mole) { if (O.moleTimer) clearInterval(O.moleTimer); O.mole = null; S.screen = 'lobby'; pushPresence(); render(); return; }
   }
   // 방장이 시작한 판 따라가기
   if (!O.host) {
@@ -686,7 +718,7 @@ function onPeersUpdate() {
   mergePeers();
   if (O.mg) mergeMoves();
   if (dirty) pushPresence();
-  if (S.screen === 'lobby' || S.screen === 'play' || S.screen === 'result' || S.screen === 'mg') render();
+  if (S.screen === 'lobby' || S.screen === 'play' || S.screen === 'result' || S.screen === 'mg' || S.screen === 'mole') render();
 }
 function myPeer() { const me = O.peers.find(p => p.sameTab); return me ? me.peer : ''; }
 
@@ -699,7 +731,92 @@ function hostStart(level, num) {
 
 // ---------- 오목 · 오셀로 · 빙고 (온라인 방) ----------
 // 각자 자기가 둔 수를 [순번, 수] 로 상태에 싣고, 모두의 수를 순번대로 모아 판을 다시 만든다.
+
+// ---------- 실시간 캐릭터 두더지 잡기 ----------
+function hostStartMole() {
+  if (!O || !O.host) return;
+  if (O.moleTimer) clearInterval(O.moleTimer);
+  const roster = players().filter(p => p.presence.s >= 0 && p.presence.s < 4).slice(0, 4)
+    .map(p => ({ slot: p.presence.s, name: String(p.presence.n || nameOf(p.presence.s)).slice(0, 8), char: Number.isInteger(p.presence.ci) ? p.presence.ci : p.presence.s % 4 }));
+  if (!roster.some(p => p.slot === O.slot)) roster.push({ slot: O.slot, name: O.name, char: myChar() });
+  roster.sort((a, b) => a.slot - b.slot);
+  if (roster.length < 2) { S.err = '두 명 이상 접속해야 시작할 수 있어요.'; render(); return; }
+  const now = Date.now();
+  O.mole = { gid: Math.random().toString(36).slice(2, 10), startedAt: now, endsAt: now + 60000,
+    roster, scores: roster.map(p => ({ slot: p.slot, score: 0, hits: 0 })), spawn: null, seq: 0, over: false, lastHit: null, nextSpawnAt: now + 350 };
+  O.moleSeen = {}; O.moleHit = null; S.game = null; S.screen = 'mole';
+  pushPresence(); render();
+  O.moleTimer = setInterval(moleHostTick, 160);
+}
+function moleHostTick() {
+  if (!O || !O.host || !O.mole) return;
+  const m = O.mole, now = Date.now(); let changed = false;
+  if (!m.over && now >= m.endsAt) { m.over = true; m.spawn = null; changed = true; }
+  if (!m.over && m.spawn && now >= m.spawn.expiresAt) { m.spawn = null; m.nextSpawnAt = now + 250 + Math.random() * 500; changed = true; }
+  if (!m.over && !m.spawn && now >= m.nextSpawnAt) {
+    const target = m.roster[Math.floor(Math.random() * m.roster.length)];
+    const r = Math.random(), kind = r < .14 ? 'bonus' : r < .30 ? 'bad' : 'normal';
+    m.spawn = { id: m.gid + '-' + (++m.seq), targetSlot: target.slot, kind, expiresAt: now + 1250 };
+    changed = true;
+  }
+  if (changed) { pushPresence(); render(); }
+  if (m.over && O.moleTimer) { clearInterval(O.moleTimer); O.moleTimer = null; pushPresence(); render(); }
+}
+function syncMoleFromPeers(others) {
+  if (!O || O.host) return;
+  const h = others.filter(p => p.presence.h).sort((a, b) => a.presence.s - b.presence.s)[0];
+  const state = h && h.presence.ms;
+  if (!state || typeof state.gid !== 'string' || !Array.isArray(state.roster)) return;
+  O.mole = state; S.game = null; S.screen = 'mole';
+}
+function processMoleHits(others) {
+  if (!O || !O.host || !O.mole || O.mole.over) return;
+  for (const p of others) {
+    const hit = p.presence.mh;
+    if (!hit || typeof hit.id !== 'string' || O.moleSeen[p.peer + ':' + hit.id]) continue;
+    O.moleSeen[p.peer + ':' + hit.id] = 1;
+    if (hit.gid !== O.mole.gid || !O.mole.spawn || hit.spawnId !== O.mole.spawn.id) continue;
+    const slot = +p.presence.s;
+    if (!O.mole.roster.some(x => x.slot === slot) || +hit.slot !== slot) continue;
+    acceptMoleHit(slot, hit.spawnId); break;
+  }
+}
+function acceptMoleHit(slot, spawnId) {
+  const m = O && O.mole;
+  if (!O || !O.host || !m || m.over || !m.spawn || m.spawn.id !== spawnId || Date.now() > m.spawn.expiresAt) return;
+  const kind = m.spawn.kind, delta = kind === 'bonus' ? 3 : kind === 'bad' ? -2 : 1;
+  const row = m.scores.find(x => x.slot === slot); if (!row) return;
+  row.score = Math.max(0, row.score + delta); if (delta > 0) row.hits++;
+  m.lastHit = { slot, kind, delta, at: Date.now() }; m.spawn = null; m.nextSpawnAt = Date.now() + 320;
+  pushPresence(); render();
+}
+function moleHit(spawnId) {
+  if (!O || !O.mole || O.mole.over || !O.mole.spawn || O.mole.spawn.id !== spawnId) return;
+  if (O.host) acceptMoleHit(O.slot, spawnId);
+  else if (O.moleEventMode) {
+    O.room.emit({ type: 'mole.hit', data: { gid: O.mole.gid, spawnId } }).catch(() => {});
+  } else {
+    O.moleHit = { id: Math.random().toString(36).slice(2) + Date.now().toString(36), gid: O.mole.gid, spawnId, slot: O.slot };
+    pushPresence();
+  }
+}
+function renderMole() {
+  const m = O.mole, now = Date.now(), remain = Math.max(0, Math.ceil((m.endsAt - now) / 1000));
+  const rows = m.roster.map(p => ({ ...p, ...(m.scores.find(x => x.slot === p.slot) || { score: 0, hits: 0 }) }))
+    .sort((a, b) => b.score - a.score || b.hits - a.hits);
+  const spawn = m.spawn && m.spawn.expiresAt > now ? m.spawn : null;
+  const target = spawn && m.roster.find(p => p.slot === spawn.targetSlot);
+  const last = m.lastHit && now - m.lastHit.at < 1300 ? m.lastHit : null;
+  const hole = spawn ? `<button class="mole-hole ${spawn.kind}" data-mole-hit="${esc(spawn.id)}" aria-label="캐릭터 잡기"><img src="img/emo/${target ? target.char : 0}-4.webp" alt="${target ? esc(target.name) : '캐릭터'}" draggable="false"><b>${spawn.kind === 'bonus' ? '+3 보너스!' : spawn.kind === 'bad' ? '방해 캐릭터 -2' : '+1 잡기!'}</b></button>` : '<div class="mole-empty"><span>🕳️</span></div>';
+  app.innerHTML = `<div class="top slim"><button class="home" id="home" aria-label="대기실로">⌂</button><h1>🎯 캐릭터 두더지 잡기</h1><span class="time" id="moleTime">${remain}초</span>${sndBtn()}</div>
+    <main class="mole-screen"><div class="mole-status"><b>${m.over ? '게임 종료!' : '튀어나오는 캐릭터를 잡아라!'}</b><span>${m.over ? '최종 순위' : '일반 +1 · 보너스 +3 · 방해 -2'}</span></div>
+    <div class="mole-board">${Array.from({length:9},(_,i)=>`<div class="mole-cell">${spawn && i === (m.seq % 9) ? hole : '<div class="mole-empty"><span>🕳️</span></div>'}</div>`).join('')}</div>
+    <p class="mole-feedback">${last ? `${esc(nameOf(last.slot))} ${last.delta > 0 ? '+' : ''}${last.delta}점!` : (m.over ? '수고했어요!' : '캐릭터가 나오면 빠르게 눌러 주세요.')}</p>
+    <section class="mole-scores"><h2>실시간 점수</h2>${rows.map((r,i)=>`<div class="mole-score ${r.slot === O.slot ? 'mine' : ''}"><b>${i+1}위</b><span><img src="img/emo/${r.char}-0.webp" alt=""><strong>${esc(r.name)}${r.slot === O.slot ? ' (나)' : ''}</strong></span><b>${r.score}점</b><small>${r.hits}회</small></div>`).join('')}</section>
+    ${m.over ? `<p class="mole-final">${rows[0] ? esc(rows[0].name) + '님 우승!' : '게임 종료'}</p><button class="btn" id="home">대기실로</button>` : ''}</main>`;
+}
 function hostStartMini() {
+  if (O.kind === 'mole') { hostStartMole(); return; }
   const G = MG.games[O.kind];
   const humans = players().map(p => p.presence.s).filter(s => s >= 0 && s < 4).slice(0, G.max);
   let pl = humans.slice();
@@ -980,6 +1097,7 @@ function render(fx) {
   else if (S.screen === 'create') renderCreate();
   else if (S.screen === 'lobby') renderLobby();
   else if (S.screen === 'mg') { if (O && O.mg) renderMini(); else { S.screen = 'lobby'; renderLobby(); } }
+  else if (S.screen === 'mole') { if (O && O.mole) renderMole(); else { S.screen = 'lobby'; renderLobby(); } }
   else if (!S.game) { S.screen = 'lobby'; renderLobby(); }
   else { renderGame(); if (S.screen === 'result') renderResult(); }
   if (keep) { const el = document.getElementById(keep[0]); if (el) { el.value = keep[1]; el.focus(); try { el.setSelectionRange(keep[2], keep[2]); } catch {} } }
@@ -1198,13 +1316,14 @@ function renderCreate() {
     <div class="sharebar"><button class="back" id="toHome">← 처음으로</button>${SHARE}</div>
     <h1 class="title small">게임 고르기</h1>
     <label class="namebar"><span>방 이름</span><input id="rname" maxlength="20" placeholder="${esc(def)}" value="${esc(S.rname)}"></label>
-    <div class="games">${Object.keys(MG.games).map(k => { const G = MG.games[k]; return `<button class="gcard" data-game="${k}">${gameIcon(k)}<b>${G.name}</b><small>${G.desc}</small><em>${G.min === 1 ? '1~' + G.max : G.max === 2 ? '2' : '2~' + G.max}명${k !== 'word' ? ' · 혼자면 컴퓨터와' : ''}</em></button>`; }).join('')}</div>
+    <div class="games">${Object.keys(MG.games).map(k => { const G = MG.games[k]; return `<button class="gcard" data-game="${k}">${gameIcon(k)}<b>${G.name}</b><small>${G.desc}</small><em>${G.min === 1 ? '1~' + G.max : G.max === 2 ? '2' : '2~' + G.max}명${k !== 'word' && k !== 'mole' ? ' · 혼자면 컴퓨터와' : ''}</em></button>`; }).join('')}</div>
     ${S.err ? `<p class="err">${esc(S.err)}</p>` : ''}
   </div></div>`;
 }
 
 function optionCard() {
   if (O.kind === 'word') return modeCard(Math.max(2, players().length), true);
+  if (O.kind === 'mole') return `<section class="card rulecard"><h2>게임 규칙</h2><p class="sub" style="text-align:left;margin:0">60초 동안 구멍에서 튀어나오는 캐릭터를 눌러 잡으세요. 일반 +1점 · 보너스 +3점 · 방해 -2점(최저 0점). 먼저 잡은 사람에게 점수가 들어가요.</p></section>`;
   if (O.kind === 'bingo') return `<section class="card"><h2>어떻게 할까요?</h2><div class="modes">
       ${[3, 5].map(n => `<button class="mode" data-lines="${n}" aria-pressed="${S.lines === n}"><b>${n}줄 빙고</b><small>${n === 3 ? '빠르게 한 판' : '길게 즐기기'}</small></button>`).join('')}</div></section>`;
   if (O.kind === 'poker') return `<section class="card rulecard"><h2>규칙</h2><p class="sub" style="text-align:left;margin:0">최대 6인 · 체크 · 콜 · 하프 · 풀 · 다이!</p></section>`;
@@ -1229,19 +1348,20 @@ function renderLobby() {
     </section>
     <section class="card"><h2>참가자 ${ps.length}명 <small>(최대 ${max}명)</small></h2>
       <div class="plist">${[0, 1, 2, 3].map(s => { const p = ps.find(p => p.presence.s === s); return `<div class="pl${p ? '' : ' empty'}" style="--pc:${COLORS[s]}"><i></i><span>${p ? (p.sameTab ? `<button class="namebtn" id="openProfile" type="button">${esc(nameOf(s))}</button>` : esc(nameOf(s))) : '빈자리'}</span>${p && p.sameTab ? '<em>나</em>' : ''}${p && p.presence.h ? '<em>방장</em>' : ''}</div>`; }).join('')}</div>
-      ${O.host && (O.kind !== 'word' || S.mode === 'race') ? (() => {
+      ${O.host && O.kind !== 'mole' && (O.kind !== 'word' || S.mode === 'race') ? (() => {
         const sr = econ() ? econ().stakeRule(O.kind) : { def: 1000, min: 1000, max: 10000, step: 1000, label: '판돈' };
         const maxCpu = Math.max(0, max - ps.length);
         const curCpu = Math.max(ps.length < 2 ? 1 : 0, Math.min(maxCpu, S.cpuAdd || 0));
         return `${O.kind === 'word' ? '' : `<div class="cpu-row"><span>컴퓨터 추가 (최대 ${max}인)</span><div class="cpu-ctrl"><button data-cpu-add="-1" ${curCpu <= (ps.length < 2 ? 1 : 0) ? 'disabled' : ''}>－</button><output>${curCpu}명</output><button data-cpu-add="1" ${curCpu >= maxCpu ? 'disabled' : ''}>＋</button></div></div>`}
           <div class="stake-row"><span>${sr.label}</span><div class="stake-ctrl"><button data-stake="-1">－</button><output>${stakeOf(O.kind).toLocaleString('ko-KR')}원</output><button data-stake="1">＋</button></div></div>`;
       })() : ''}
+      ${O.host && O.kind === 'mole' ? '<p class="sub">2~4명이 함께 실시간으로 플레이해요. 컴퓨터 추가 없이 접속한 사람끼리 대결합니다.</p>' : ''}
       ${O.host && O.kind === 'bingo' ? '<p class="sub">빙고는 승자가 판돈 전체(참가자 수 × 판돈)를 가져가요. 예) 3명 · 10만원 → 30만원</p>' : ''}
       ${O.host && O.kind === 'word' && S.mode !== 'race' ? '<p class="sub">함께 풀기는 맞힌 낱말 글자수 × 10,000원이 적립돼요.</p>' : ''}
       ${!O.ready ? '<p class="sub">자리를 정하는 중…</p>' : O.slot < 0 ? '<p class="sub">자리가 다 찼어요. 구경만 할 수 있어요.</p>' : ''}
       ${watchers ? `<p class="sub">구경하는 사람 ${watchers}명</p>` : ''}
     </section>
-    ${O.host ? optionCard() + `<button class="btn" id="hostGo">다함께 시작</button>${G.min > 1 && ps.length < 2 ? '<p class="sub light">혼자 시작하면 컴퓨터와 둬요.</p>' : ''}`
+    ${O.host ? optionCard() + `<button class="btn" id="hostGo" ${O.kind === 'mole' && ps.length < 2 ? 'disabled' : ''}>다함께 시작</button>${O.kind === 'mole' && ps.length < 2 ? '<p class="sub light">두더지 잡기는 2명 이상 접속해야 시작할 수 있어요.</p>' : G.min > 1 && ps.length < 2 ? '<p class="sub light">혼자 시작하면 컴퓨터와 둬요.</p>' : ''}`
       : `<section class="card"><h2>방장을 기다리는 중</h2><p class="sub" style="text-align:left;margin:0">${hostText}</p></section>`}
   </div></div>`;
 }
@@ -1760,6 +1880,7 @@ app.addEventListener('click', e => {
   if (!t || t.disabled) return;
   const id = t.id;
   if (id === 'sndToggle') { sfx()?.toggleMute(); render(); return; }
+  if (t.dataset.moleHit && S.screen === 'mole') { sfx()?.tick(); moleHit(t.dataset.moleHit); return; }
   if (id === 'endGame') { sfx()?.btn(); if (isGameActive()) { S.exitModal = 'end'; render(); } else exitToLobby(); return; }
   if (id === 'speedBtn') { sfx()?.btn(); S.speedModal = true; render(); return; }
   if (id === 'speedClose') { sfx()?.btn(); S.speedModal = false; render(); return; }
@@ -1950,6 +2071,8 @@ addEventListener('resize', () => { if (S.screen === 'play' || S.screen === 'resu
 setInterval(() => {
   const el = document.getElementById('time');
   if (el && S.game && !S.game.end) el.textContent = fmt(Date.now() - S.game.start);
+  const moleTime = document.getElementById('moleTime');
+  if (moleTime && O && O.mole) moleTime.textContent = Math.max(0, Math.ceil((O.mole.endsAt - Date.now()) / 1000)) + '초';
 }, 250);
 
 function boot(data) {

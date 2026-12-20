@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>캐릭터 잡기 - 3단계</title>
+<style>
+:root{color-scheme:dark;font-family:system-ui,-apple-system,"Noto Sans KR",sans-serif}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(circle at top,#263c59,#101827 65%);color:#f7f8fb;padding:20px}
+main{max-width:760px;margin:auto}.top{display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap}
+h1{margin:4px 0;font-size:clamp(24px,5vw,36px)}.sub{color:#b9c6d8;margin:4px 0 18px}
+.panel{background:#ffffff12;border:1px solid #ffffff20;border-radius:18px;padding:14px;margin:12px 0}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.stat{text-align:center;background:#0c1422a8;border-radius:14px;padding:12px}.stat b{display:block;font-size:clamp(22px,5vw,30px);margin-top:4px}
+button{font:inherit;border:0;border-radius:12px;padding:11px 16px;background:#79d6ff;color:#102033;font-weight:800;cursor:pointer}button:disabled{opacity:.45;cursor:not-allowed}
+#board{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;max-width:540px;margin:18px auto}
+.hole{aspect-ratio:1.1;border-radius:50% 50% 18px 18px;background:linear-gradient(#111b2a,#070c14);border:3px solid #40516a;position:relative;overflow:hidden;display:grid;place-items:center;cursor:pointer;box-shadow:inset 0 12px 20px #0008}
+.hole:after{content:"";position:absolute;bottom:7%;width:72%;height:22%;border-radius:50%;background:#02050a;z-index:2}
+.target{position:absolute;bottom:10%;z-index:1;width:76%;height:80%;display:flex;align-items:center;justify-content:center;flex-direction:column;animation:pop .16s ease-out}
+.target img{width:75%;height:75%;object-fit:contain;filter:drop-shadow(0 5px 5px #0008)}
+.target .kind{font-size:12px;font-weight:900;padding:2px 8px;border-radius:20px;background:#111d;color:white}
+.target.normal .kind{background:#267bba}.target.bonus .kind{background:#b27a00}.target.trap .kind{background:#a52c4c}
+@keyframes pop{from{transform:translateY(35px) scale(.7);opacity:.2}to{transform:translateY(0) scale(1);opacity:1}}
+.legend{display:flex;justify-content:center;gap:8px;flex-wrap:wrap;color:#d5deeb;font-size:13px}.pill{padding:6px 10px;border-radius:20px;background:#ffffff16}
+#message{text-align:center;min-height:26px;color:#d8e8ff;font-weight:700}
+.note{font-size:13px;color:#aebbd0;line-height:1.6}
+@media(max-width:480px){body{padding:12px}.panel{padding:11px}#board{gap:8px}}
+</style>
+</head>
+<body>
+<main>
+ <div class="top"><div><h1>🔨 캐릭터 잡기</h1><div class="sub">3단계 · 캐릭터 종류별 점수 적용</div></div><button id="start">게임 시작</button></div>
+ <section class="panel stats">
+  <div class="stat">점수<b id="score">0</b></div>
+  <div class="stat">남은 시간<b id="time">60</b></div>
+  <div class="stat">잡은 횟수<b id="hits">0</b></div>
+ </section>
+ <div class="legend"><span class="pill">일반 +1점</span><span class="pill">⭐ 보너스 +3점</span><span class="pill">💣 방해 -2점</span></div>
+ <section class="panel"><div id="message">시작 버튼을 눌러 게임을 시작하세요.</div><div id="board"></div></section>
+ <section class="panel note">
+  현재 선택한 내 캐릭터: <b id="profile">확인 중…</b><br>
+  점수는 0점 아래로 내려가지 않습니다. 이번 단계는 한 기기에서 규칙을 확인하는 로컬 테스트이며 온라인 상대 동기화는 다음 단계에서 구현합니다.
+ </section>
+</main>
+<script>
+(()=>{
+ const board=document.getElementById('board'), scoreEl=document.getElementById('score'), timeEl=document.getElementById('time'), hitsEl=document.getElementById('hits'), msg=document.getElementById('message');
+ let score=0,hits=0,time=60,running=false,timer=null,spawnTimer=null,active=-1,activeKind=null,char=0;
+ try { const raw=localStorage.getItem('nmpz:char'); const n=JSON.parse(raw); if(Number.isInteger(n)&&n>=0&&n<=3) char=n; } catch(e){}
+ document.getElementById('profile').textContent=`캐릭터 ${char+1}번`;
+ const holes=[];
+ for(let i=0;i<9;i++){const el=document.createElement('button');el.className='hole';el.setAttribute('aria-label',`${i+1}번 구멍`);el.addEventListener('click',()=>hit(i));board.appendChild(el);holes.push(el);}
+ const kinds=['normal','normal','normal','normal','bonus','trap'];
+ function clearActive(){if(active>=0){holes[active].innerHTML='';}active=-1;activeKind=null;}
+ function spawn(){
+  clearActive(); if(!running)return;
+  const i=Math.floor(Math.random()*9), kind=kinds[Math.floor(Math.random()*kinds.length)];
+  active=i;activeKind=kind;
+  const wrap=document.createElement('div');wrap.className=`target ${kind}`;
+  const img=document.createElement('img');img.src=`img/emo/${char}-${kind==='bonus'?7:kind==='trap'?8:4}.webp`;img.alt=`캐릭터 ${char+1}`;
+  img.onerror=()=>{img.onerror=null;img.src=`img/emo/${char}-5.webp`;};
+  const label=document.createElement('span');label.className='kind';label.textContent=kind==='bonus'?'⭐ 보너스':kind==='trap'?'💣 방해':'일반';
+  wrap.append(img,label);holes[i].append(wrap);
+  spawnTimer=setTimeout(spawn,650+Math.random()*550);
+ }
+ function hit(i){
+  if(!running||i!==active)return;
+  const kind=activeKind;clearActive();hits++;
+  score=Math.max(0,score+(kind==='bonus'?3:kind==='trap'?-2:1));
+  scoreEl.textContent=score;hitsEl.textContent=hits;
+  msg.textContent=kind==='bonus'?'⭐ 보너스! +3점':kind==='trap'?'💣 방해 캐릭터! -2점':'잡았다! +1점';
+ }
+ function end(){running=false;clearTimeout(timer);clearTimeout(spawnTimer);clearActive();msg.textContent=`종료! 최종 점수 ${score}점 · 잡은 횟수 ${hits}회`;document.getElementById('start').disabled=false;}
+ document.getElementById('start').addEventListener('click',()=>{
+  clearTimeout(timer);clearTimeout(spawnTimer);clearActive();score=0;hits=0;time=60;running=true;
+  scoreEl.textContent='0';hitsEl.textContent='0';timeEl.textContent='60';msg.textContent='빠르게 잡아보세요!';
+  document.getElementById('start').disabled=true;spawn();
+  timer=setInterval(()=>{time--;timeEl.textContent=time;if(time<=0){clearInterval(timer);end();}},1000);
+ });
+})();
+</script>
+</body></html>

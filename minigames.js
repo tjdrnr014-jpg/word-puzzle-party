@@ -208,7 +208,8 @@
   window.MG = {
     games: {
       word: { name: '낱말 퍼즐', max: 4, min: 1, icon: '가', desc: '글자 블록으로 십자 낱말 채우기' },
-      omok, othello, bingo
+      omok, othello, bingo,
+      mole: { name: '캐릭터 두더지 잡기', max: 4, min: 2, icon: '🎯', desc: '튀어나오는 친구 캐릭터를 먼저 잡아요!' }
     },
     linesOf, bingoBoard, flips
   };

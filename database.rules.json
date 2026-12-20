@@ -8,6 +8,13 @@
             ".write": "$room.matches(/^np-[a-z0-9]{4}$/) && $id.matches(/^[a-z0-9]{1,12}$/)",
             ".validate": "!newData.exists() || (newData.child('j').isString() && newData.child('j').val().length < 6000 && newData.child('t').isNumber())"
           }
+        },
+        "events": {
+          ".indexOn": ["at"],
+          "$event": {
+            ".write": "$room.matches(/^np-[a-z0-9]{4}$/)",
+            ".validate": "newData.hasChildren(['v','id','type','from','at']) && newData.child('v').val() === 1 && newData.child('id').isString() && newData.child('id').val().length <= 100 && newData.child('type').isString() && newData.child('type').val().matches(/^[a-zA-Z0-9._-]{1,40}$/) && newData.child('from').isString() && newData.child('from').val().length <= 20 && newData.child('at').isNumber() && newData.numChildren() <= 6"
+          }
         }
       }
     },
