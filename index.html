@@ -12,7 +12,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="img/icon-192.png">
 <title>어서와 우리의 게임 이야</title>
-<meta name="description" content="친구들과 온라인 방에서 즐기는 게임 모음: 낱말 퍼즐, 오목, 오셀로, 빙고, 캐릭터 두더지 잡기.">
+<meta name="description" content="친구들과 온라인 방에서 즐기는 게임 모음: 낱말 퍼즐, 오목, 오셀로, 빙고, 고스톱, 타일 맞추기.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&family=Gowun+Dodum&display=swap">
 <style>
@@ -970,6 +970,64 @@ i.tgauge{width:auto!important;height:4px!important;border-radius:2px!important;m
 @keyframes turnGauge{from{transform:scaleX(1)}to{transform:scaleX(0)}}
 @keyframes thinkBlink{50%{opacity:.55}}
 @media (prefers-reduced-motion:reduce){.toast,.think{animation:none}.omokvp .mgb.omok{transition:none}}
+/* 게임이 늘어도 한 화면에 들어오도록 게임 고르기 카드는 가로로 */
+.games{gap:7px}
+.gcard{display:grid;grid-template-columns:36px minmax(0,1fr);column-gap:8px;row-gap:1px;align-content:center;justify-items:start;text-align:left;padding:8px;min-height:64px}
+.gcard .gico{grid-row:1/4;align-self:center;width:36px;height:36px;font-size:21px}
+.gcard b{font-size:17px;line-height:1.15;word-break:keep-all}
+.gcard small{font-size:11.5px;line-height:1.25;word-break:keep-all}
+.gcard em{font-size:11px;padding:1px 6px}
+.gcard .soon{top:auto;bottom:5px;right:6px;font-size:11px}
+/* 타일 맞추기 */
+.tg-lv{margin-top:8px}.tg-lv .tier{padding:5px}.tg-lv .tier b{font-size:18px}
+.gamerow{grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}
+.gsw small{font-size:11px;letter-spacing:-.4px}
+.picking .tg-opt{display:none}
+.gcard.locked small{display:none}
+@media(max-height:785px){.menu.lob-tile{padding-top:8px;padding-bottom:10px}.lob-tile #copyLink{height:44px;font-size:20px}.lob-tile .card{padding:12px 14px}.tg-modes .mode{padding:8px 10px}.tg-modes .mode b{font-size:19px;margin:0}}
+@media(max-height:720px){.lob-tile .card{padding:8px 14px}.lob-tile .menu-in{gap:5px}.lob-tile .stake-row{margin-top:4px}.lob-tile .card h2{margin-bottom:5px}.tg-rule,.tg-modes .mode small{display:none!important}.tg-modes .mode{text-align:center}}
+.card .tg-rule{text-align:left;margin:7px 0 0;font-size:13px;line-height:1.35;word-break:keep-all}
+.g-tile{background:#12704a;color:#fff}
+.tgame{flex:1;min-height:0;display:flex;flex-direction:column;background:radial-gradient(ellipse at 22% 18%,#1f9a68 0,#12704f 42%,#0d4a41 100%)}
+.tgame .top .time{flex:none;font-size:17px;padding:4px 9px}.tg-gap{flex:1}
+.tg-info{flex:none;display:flex;gap:6px;align-items:center;justify-content:center;padding:0 60px 0 10px;height:32px}
+.tg-info em{font:15px "Jua";color:#d9f5e6;white-space:nowrap}
+.tg-p{position:relative;flex:1;max-width:190px;height:28px;display:flex;align-items:center;gap:6px;padding:0 9px;border-radius:9px;overflow:hidden;color:#fff;font:14px "Jua";background:linear-gradient(90deg,var(--pc) var(--w0),rgba(0,0,0,.34) var(--w0));border:2px solid var(--pc)}
+.tg-p span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tg-p b{font-weight:400;white-space:nowrap}
+.tg-p.me{box-shadow:0 0 0 2px #fff}
+.tg-stage{isolation:isolate;position:relative;flex:1;min-height:0;overflow:hidden;touch-action:none}
+.tg-tray{position:absolute;left:50%;top:1px;transform:translateX(-50%);display:flex;padding:4px;border-radius:12px;background:#3b1a0e;border:4px solid #b06a32;box-shadow:0 5px 12px rgba(0,0,0,.45),inset 0 3px 8px rgba(0,0,0,.6)}
+.tg-tray i{width:var(--sw);border-right:1px solid rgba(255,255,255,.1)}
+.tg-tray i:last-child{border:0}
+.tg-tray.warn{border-color:#ffb02e}
+.tg-tray.full{border-color:#ff5b4d;animation:shake .4s}
+.tt{position:absolute;left:0;top:0;width:calc(var(--w)*.97);height:calc(var(--w)*1.215);padding:calc(var(--w)*.06);border-radius:calc(var(--w)*.13);background:linear-gradient(160deg,#fff 55%,#edf0ea);box-shadow:inset 0 0 0 1px #c9d0c6,calc(var(--w)*.025) calc(var(--w)*.045) 0 #cdd5ca,calc(var(--w)*.05) calc(var(--w)*.09) 0 #17864a,calc(var(--w)*.09) calc(var(--w)*.15) calc(var(--w)*.16) rgba(0,0,0,.45);transform-origin:0 0;transition:transform .24s cubic-bezier(.3,.9,.4,1);touch-action:none}
+.tt[hidden]{display:none}
+.still .tt{transition:none}
+.tt .tf{display:block;width:100%;height:100%;pointer-events:none}
+.tt::after{content:"";position:absolute;inset:0;border-radius:inherit;background:#12201b;opacity:0;transition:opacity .2s;pointer-events:none}
+.tt.cov::after{opacity:.52}
+.tt.tr{outline:3px solid var(--pc);outline-offset:-2px}
+.tt.hint{animation:tgHint .5s ease-in-out 5 alternate}
+.tt.no .tf{animation:tgNo .28s}
+.tt.flip .tf{animation:tgFlip .4s}
+@keyframes tgHint{to{box-shadow:0 0 0 calc(var(--w)*.09) #ffd23f,0 0 calc(var(--w)*.5) #ffd23f}}
+@keyframes tgNo{25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
+@keyframes tgFlip{0%{transform:scaleX(0)}}
+.tg-spark{position:absolute;z-index:9900;width:0;height:0;pointer-events:none}
+.tg-spark i{position:absolute;width:9px;height:9px;margin:-4px;border-radius:50%;background:#ffe066;box-shadow:0 0 8px #ffd23f;animation:tgSpark .5s ease-out both}
+@keyframes tgSpark{from{transform:rotate(var(--a)) translateY(-6px) scale(1.2)}to{transform:rotate(var(--a)) translateY(-46px) scale(.1);opacity:0}}
+.tg-helps{flex:none;display:flex;gap:10px;justify-content:center;padding:6px 12px 12px}
+.tg-helps button{position:relative;flex:1;max-width:150px;height:52px;border-radius:14px;display:flex;align-items:center;justify-content:center;gap:6px;color:#fff3df;font:17px "Jua";background:linear-gradient(#a45f2b,#7a4019);border:2px solid #d18d4c;box-shadow:0 4px 0 #4b240c}
+.tg-helps button:active{transform:translateY(2px);box-shadow:0 2px 0 #4b240c}
+.tg-helps button:disabled{opacity:.45}
+.tg-helps b{position:absolute;top:-7px;right:-5px;min-width:22px;height:22px;border-radius:11px;background:#ffd23f;color:#4b240c;font:14px/22px "Jua";text-align:center}
+.tg-modal .res h2{font-size:28px}
+.tg-fail{display:flex;flex-direction:column;gap:12px}
+.tg-fail .btn{font-size:22px;height:54px}.tg-fail .btn small{font-size:14px}.tg-fail .btn:disabled{opacity:.45}
+.tg-fail .ghost{background:#e4e8f8;box-shadow:0 6px 0 #c3cae4}
+@media(prefers-reduced-motion:reduce){.tt{transition-duration:.01s}.tt.flip .tf,.tg-spark i{animation:none}.tg-spark{display:none}}
 </style>
 </head>
 <body>
@@ -984,6 +1042,8 @@ i.tgauge{width:auto!important;height:4px!important;border-radius:2px!important;m
 <script src="minigames.js"></script>
 <script src="cards.js"></script>
 <script src="hwatu-fx.js"></script>
+<script src="tile-art.js"></script>
+<script src="tile.js"></script>
 <script src="hwatu-motion.js"></script>
 <script src="mole-svg.js"></script>
 <script src="audio.js"></script>

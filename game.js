@@ -78,6 +78,7 @@ function isGameActive() {
   if (S.screen === 'play' && S.game && !S.game.end) return true;
   if (S.screen === 'mg' && O && O.mg && !O.mg.st.over) return true;
   if (S.screen === 'mole' && O && O.mole && !O.mole.over) return true;
+  if (S.screen === 'tile' && O && O.tile && !O.tile.over) return true;
   return false;
 }
 // 뒤로가기 가드: 처음 한 번만 기록을 하나 더 쌓아 두고, 뒤로가기를 누르면 다시 쌓으면서 직전 화면으로 이동한다
@@ -92,7 +93,7 @@ function goBack() {
     S.profModal = S.installModal = S.resignModal = S.bankModal = S.speedModal = S.recModal = false; S.bankPw = false; render(); return;
   }
   if (S.exitModal) { S.exitModal = false; render(); return; }
-  if (S.screen === 'play' || S.screen === 'mg' || S.screen === 'mole' || S.screen === 'result') {
+  if (S.screen === 'play' || S.screen === 'mg' || S.screen === 'mole' || S.screen === 'tile' || S.screen === 'result') {
     if (isGameActive()) { S.exitModal = 'end'; render(); return; }
     exitToLobby(); return;
   }
@@ -102,11 +103,11 @@ function goBack() {
 }
 function exitToLobby() {
   S.exitModal = false;
-  if (O && (S.game || O.mg || O.mole)) {
-    O.skip = S.game ? S.game.gid : O.mg.spec.gid;
+  if (O && (S.game || O.mg || O.mole || O.tile)) {
+    O.skip = S.game ? S.game.gid : O.tile ? O.tile.spec.gid : O.mg.spec.gid;
     if (O.mg && O.mg.cpuT) clearTimeout(O.mg.cpuT);
     if (O.moleTimer) clearInterval(O.moleTimer);
-    S.game = null; O.mg = null; O.mole = null; O.moleTimer = null; S.screen = 'lobby'; pushPresence(); render();
+    S.game = null; O.mg = null; O.mole = null; dropTile(); O.moleTimer = null; S.screen = 'lobby'; pushPresence(); render();
   } else if (O) { S.screen = 'lobby'; render(); }
   else { S.screen = 'menu'; S.game = null; render(); }
 }
@@ -141,6 +142,7 @@ function newBoard(owner) {
 }
 
 function startGame(spec) {
+  dropTile();
   const online = !!spec;
   const level = online ? spec.level : S.level, mode = online ? spec.mode : S.mode;
   const num = online ? spec.num : (spec === undefined && S.nextNum) || newNum();
@@ -713,8 +715,11 @@ function raceRows() { // 순위표: [{slot, name, ms, left, miss, me}]
 
 function pushPresence() {
   if (!O || !O.room) return;
-  const g = S.game, pres = { n: O.name, s: O.slot, st: O.st, h: O.host, ch: O.mine, ci: myChar(), lk: econ() ? econ().myLook() : null, k: O.kind, rn: O.rname, c: O.host ? { mode: S.mode, lines: S.lines, stake: stakeOf(O.kind), cpuAdd: S.cpuAdd } : null, mv: null };
-  if (O.mg) {
+  const g = S.game, pres = { n: O.name, s: O.slot, st: O.st, h: O.host, ch: O.mine, ci: myChar(), lk: econ() ? econ().myLook() : null, k: O.kind, rn: O.rname, c: O.host ? { mode: S.mode, lines: S.lines, tlv: tileLv(), stake: stakeOf(O.kind), cpuAdd: S.cpuAdd } : null, mv: null };
+  pres.tl = null;
+  if (O.tile) {
+    Object.assign(pres, { gid: O.tile.spec.gid, g: O.host ? O.tile.spec : null, tl: tilePresence(), b: null, m: 0, u: 0, l: 0, d: 0 });
+  } else if (O.mg) {
     Object.assign(pres, { gid: O.mg.spec.gid, g: O.host ? O.mg.spec : null, mv: O.mg.mine, b: null, m: 0, u: 0, l: 0, d: 0 });
   } else if (g && g.online) {
     const b = g.boards[0];
@@ -726,7 +731,7 @@ function pushPresence() {
   O.room.presence(pres).catch(() => {});
   // 방 목록에 보일 정보 (바뀌었을 때만 보낸다)
   if (O.room.meta) {
-    const meta = { k: O.kind, nm: O.rname || '', h: O.host ? 1 : 0, p: (O.mg && !O.mg.st.over) || (g && g.online && !g.end) ? 1 : 0, s: O.slot >= 0 ? 1 : 0 };
+    const meta = { k: O.kind, nm: O.rname || '', h: O.host ? 1 : 0, p: (O.mg && !O.mg.st.over) || (O.tile && !O.tile.over) || (g && g.online && !g.end) ? 1 : 0, s: O.slot >= 0 ? 1 : 0 };
     const ms = JSON.stringify(meta);
     if (ms !== O.metaStr) { O.metaStr = ms; O.room.meta(meta); }
   }
@@ -752,7 +757,7 @@ async function enterRoom(code, create, kind, rname) {
   try { room = await roomNS.join('np-' + code); } catch (e) { S.err = '방에 들어가지 못했어요. 잠시 뒤 다시 해 주세요.'; render(); return; }
   if (STANDALONE) try { history.replaceState(null, '', '#' + code); } catch {}
   O = { room, code, st: 0, slot: -1, host: create, name: nick || '플레이어', peers: [], ready: false, chat: [], mine: [], seen: {}, open: false, unread: 0,
-    kind: MG.games[kind] ? kind : 'word', joinAt: Date.now(), typing: false, rname: String(rname || '').slice(0, 20), mg: null, mole: null, moleHit: null, moleSeen: {}, moleAnimSeen: {}, moleTimer: null, moleUnsub: null, moleEventMode: typeof room.emit === 'function' && typeof room.on === 'function', round: 0, skip: '', metaStr: '' };
+    kind: MG.games[kind] ? kind : 'word', joinAt: Date.now(), typing: false, rname: String(rname || '').slice(0, 20), mg: null, tile: null, mole: null, moleHit: null, moleSeen: {}, moleAnimSeen: {}, moleTimer: null, moleUnsub: null, moleEventMode: typeof room.emit === 'function' && typeof room.on === 'function', round: 0, skip: '', metaStr: '' };
   if (O.moleEventMode) O.moleUnsub = room.on('mole.hit', event => {
     if (!O || O.room !== room || !O.host || !O.mole || O.mole.over || !event || !event.data) return;
     const sender = O.peers.find(p => !p.sameTab && p.peer === event.from);
@@ -785,6 +790,7 @@ function leaveRoom() {
   }
   if (O && O.moleUnsub) { try { O.moleUnsub(); } catch (e) {} }
   if (O && O.moleTimer) clearInterval(O.moleTimer);
+  dropTile();
   if (O && O.room) O.room.leave().catch(() => {});
   if (STANDALONE) try { history.replaceState(null, '', location.pathname); } catch {}
   O = null; S.game = null; S.screen = 'home'; render(); renderChat();
@@ -833,10 +839,16 @@ function onPeersUpdate() {
     const h = others.filter(p => p.presence.h).sort((a, z) => a.presence.s - z.presence.s)[0];
     const spec = h && h.presence.g;
     // 판이 끝난 뒤 방장이 대기실로 가면 같이 대기실로
-    if (h && !spec && ((O.mg && O.mg.st.over) || (S.game && S.game.end))) {
+    if (h && !spec && ((O.mg && O.mg.st.over) || (O.tile && O.tile.over) || (S.game && S.game.end))) {
       if (O.mg && O.mg.cpuT) clearTimeout(O.mg.cpuT);
-      O.mg = null; S.game = null; S.screen = 'lobby'; pushPresence(); render(); return;
+      O.mg = null; dropTile(); S.game = null; S.screen = 'lobby'; pushPresence(); render(); return;
     }
+    if (spec && spec.kind === 'tile') {
+      if (typeof spec.gid === 'string' && spec.gid !== O.skip && Array.isArray(spec.pl) && (!O.tile || O.tile.spec.gid !== spec.gid) && O.ready) {
+        // 같이하기는 중간에 들어와도 끼어들 수 있고, 겨루기는 처음부터 있던 사람만 한다
+        if (!spec.opt || spec.opt.mode !== 'race' || spec.pl.includes(O.slot)) { startTile(spec); return; }
+      }
+    } else
     if (spec && typeof spec.gid === 'string' && spec.gid !== O.skip && spec.kind && spec.kind !== 'word' && MG.games[spec.kind] && Array.isArray(spec.pl) && (!O.mg || O.mg.spec.gid !== spec.gid)) {
       const bank = {};
       if (spec.opt && spec.opt.bank && typeof spec.opt.bank === 'object') for (const k in spec.opt.bank) if (/^\d{1,2}$/.test(k) && isFinite(+spec.opt.bank[k])) bank[k] = Math.round(+spec.opt.bank[k]);
@@ -855,8 +867,9 @@ function onPeersUpdate() {
   }
   mergePeers();
   if (O.mg) mergeMoves();
+  if (O.tile) mergeTile();
   if (dirty) pushPresence();
-  if (S.screen === 'lobby' || S.screen === 'play' || S.screen === 'result' || S.screen === 'mg' || S.screen === 'mole') render();
+  if (S.screen === 'lobby' || S.screen === 'play' || S.screen === 'result' || S.screen === 'mg' || S.screen === 'mole' || S.screen === 'tile') render();
 }
 function myPeer() { const me = O.peers.find(p => p.sameTab); return me ? me.peer : ''; }
 
@@ -865,7 +878,7 @@ function hostStart(level, num, topic = '') {
   if (O && O.kind === 'mole') return; // 두더지는 업데이트 준비 중 (잠금)
   S.level = level;
   if (O && O.kind !== 'word') { hostStartMini(); return; }
-  if (O) O.mg = null;
+  if (O) { O.mg = null; dropTile(); }
   startGame({ gid: Math.random().toString(36).slice(2, 10), level, num: num || newNum(), topic: TOPIC_WORDS[topic] ? topic : '', mode: S.mode, stake: stakeOf('word') });
 }
 // 대기실에서 고른 주제 ('랜덤'이면 매 판 새로 뽑는다)
@@ -1128,6 +1141,7 @@ function animateMoleCatchEffects(m) {
 }
 function hostStartMini() {
   if (O.kind === 'mole') { hostStartMole(); return; }
+  if (O.kind === 'tile') { hostStartTile(); return; }
   const G = MG.games[O.kind];
   const humans = players().map(p => p.presence.s).filter(s => s >= 0 && s < 4).slice(0, G.max);
   let pl = humans.slice();
@@ -1154,7 +1168,7 @@ function hostStartMini() {
   startMini({ gid: Math.random().toString(36).slice(2, 10), kind: O.kind, pl, opt: { lines: S.lines, stake, bank }, seed: Math.floor(Math.random() * 1e9) });
 }
 function startMini(spec) {
-  S.game = null;
+  S.game = null; dropTile();
   const G = MG.games[spec.kind];
   const st0 = G.replay(spec, []);
   O.mg = {
@@ -1410,6 +1424,202 @@ function miniMove(v) {
   commitMiniMove(v);
 }
 
+// ---------- 타일 맞추기 (혼자 · 같이하기 · 겨루기) ----------
+// 같이하기: 모두가 기록 전체를 상태에 싣고 합집합을 만든다 → 누가 나가도 판이 되돌아가지 않는다.
+// 겨루기: 같은 판을 각자 치우고, 남은 타일 수와 끝낸 시간만 주고받는다.
+const tileLv = () => { const v = +store.get('tileLv', 1); return v >= 1 && v <= 3 ? v : 1; };
+const tileNo = () => Math.max(1, Math.floor(+store.get('tileNo', 1)) || 1);
+const tileSlots = () => players().filter(p => O.tile && p.presence.gid === O.tile.spec.gid || p.sameTab).map(p => p.presence.s);
+function dropTile() {
+  if (!O || !O.tile) return;
+  if (O.tile.view) O.tile.view.destroy();
+  clearTimeout(O.tile.raceT);
+  O.tile = null;
+}
+function hostStartTile() {
+  const pl = players().map(p => p.presence.s);
+  if (!pl.includes(O.slot)) pl.push(O.slot);
+  const race = pl.length > 1 && S.mode === 'race', no = tileNo();
+  startTile({ gid: Math.random().toString(36).slice(2, 10), kind: 'tile', pl, seed: Math.floor(Math.random() * 1e9),
+    opt: { mode: race ? 'race' : 'coop', lv: tileLv(), no: race ? 0 : no, lay: race ? Math.floor(Math.random() * TileGame.LAYOUTS.length) : (no - 1) % TileGame.LAYOUTS.length, cap: race ? 4 : TileGame.capFor(pl.length), stake: stakeOf('tile') } });
+}
+function startTile(raw) {
+  const T = TileGame, o = raw.opt || {}, int = (v, a, b) => Math.max(a, Math.min(b, Math.floor(+v) || 0));
+  const spec = { gid: String(raw.gid).slice(0, 16), kind: 'tile', pl: raw.pl.slice(0, 4).map(x => +x), seed: +raw.seed | 0,
+    opt: { mode: o.mode === 'race' ? 'race' : 'coop', lv: int(o.lv, 1, 3), no: int(o.no, 0, 99999), lay: int(o.lay, 0, T.LAYOUTS.length - 1), cap: int(o.cap, 4, 7), stake: int(o.stake, 0, 10000) } };
+  dropTile();
+  S.game = null; O.mg = null; S.pickGame = false;
+  const core = T.create({ lay: spec.opt.lay, lv: spec.opt.lv, seed: spec.seed, cap: spec.opt.cap });
+  O.tile = { spec, core, gen: 1, log: new Map(), base: null, st: T.replay(core, []), start: Date.now(), ms: 0, over: false, winner: -1, delta: 0, shown: false, dismissed: false, view: null, raceT: 0, fullShown: false };
+  S.screen = 'tile';
+  mergeTile(); pushPresence(); render();
+}
+function tilePresence() {
+  const t = O.tile;
+  return t.spec.opt.mode === 'race' ? { n: t.st.left + t.st.tray.length, d: t.ms } : { v: t.gen, e: TileGame.pack([...t.log.values()]) };
+}
+function tileReplay() {
+  const t = O.tile, was = t.st;
+  t.st = TileGame.replay(t.core, [...t.log.values()], t.base);
+  if (t.st.full && !was.full) {
+    sfx()?.wrong(); buzz(60);
+    setTimeout(() => { if (O && O.tile === t && t.st.full) { t.fullShown = true; render(); } }, 650);
+  }
+  if (!t.st.full) t.fullShown = false;
+}
+function tileAct(act) {
+  const t = O && O.tile;
+  if (!t || t.over || t.ms || O.slot < 0 || !TileGame.can(t.core, t.st, act)) return false;
+  let top = 0;
+  t.log.forEach(e => { if (e[0] > top) top = e[0]; });
+  t.log.set(top + 1 + '.' + O.slot, [top + 1, O.slot, act]);
+  tileReplay(); tileCheckEnd(); pushPresence();
+  return true;
+}
+function mergeTile() {
+  const t = O.tile, peers = O.peers.filter(p => !p.sameTab && p.presence.gid === t.spec.gid && p.presence.tl);
+  if (t.spec.opt.mode === 'race') { tileRaceCheck(); return; }
+  if (t.over) return;
+  let changed = false;
+  for (const p of peers) {
+    const v = Math.floor(+p.presence.tl.v) || 0;
+    if (v < t.gen || v > 9999) continue;
+    if (v > t.gen) { t.gen = v; t.log.clear(); changed = true; } // 누군가 처음부터 다시 시작했다
+    TileGame.unpack(p.presence.tl.e).forEach(e => { const k = e[0] + '.' + e[1]; if (!t.log.has(k)) { t.log.set(k, e); changed = true; } });
+  }
+  if (!changed) return;
+  const left = t.st.left;
+  tileReplay();
+  if (t.st.left < left) sfx()?.cardLand();
+  tileCheckEnd(); pushPresence();
+}
+function tapTile(id) {
+  const t = O && O.tile;
+  if (!t || t.over || t.st.full || O.slot < 0) return;
+  if (!tileAct(id)) { if (t.st.on[id]) { t.view?.shake(id); sfx()?.unplace(); } return; }
+  sfx()?.clack(); buzz(12);
+  render();
+}
+function tileRestart() {
+  const t = O.tile;
+  // 겨루기에서는 다시 쌓아도 이미 쓴 도움은 돌아오지 않는다
+  t.base = t.spec.opt.mode === 'race' ? Object.assign({}, t.st.used) : null;
+  t.gen++; t.log.clear();
+  tileReplay(); pushPresence();
+}
+function tileHelp(kind) {
+  const t = O && O.tile, T = TileGame;
+  if (!t || t.over || O.slot < 0) return;
+  if (kind === 'again') { sfx()?.dealBurst(3); tileRestart(); render(); return; }
+  if (kind === 'undo') {
+    const id = t.st.tray[t.st.tray.length - 1];
+    if (id === undefined) { toast('되돌릴 타일이 없어요'); return; }
+    if (tileAct(T.UNDO + id)) sfx()?.unplace();
+  } else if (kind === 'shuffle') {
+    if (tileAct(T.SHUFFLE)) sfx()?.dealBurst(4);
+  } else if (kind === 'hint') {
+    const ids = T.hint(t.core, t.st);
+    if (!ids.length) { toast('지금은 보이는 짝이 없어요. 섞기를 써 보세요!'); return; }
+    if (!tileAct(T.HINT)) return;
+    sfx()?.lift(); render(); t.view?.hint(ids); return;
+  }
+  render();
+}
+function tileCheckEnd() {
+  const t = O.tile;
+  if (t.ms || t.st.left || t.st.tray.length) return;
+  t.ms = Math.max(1, Date.now() - t.start);
+  if (t.spec.opt.mode === 'race') { tileRaceCheck(); return; }
+  t.over = true;
+  if (O.slot >= 0) {
+    t.delta = t.core.tiles.length / 2 * TileGame.REWARD;
+    if (econ()) econ().applyDelta(econ().me(), t.delta);
+    store.set('tileNo', Math.max(tileNo(), t.spec.opt.no + 1));
+  }
+  tileFinish(t);
+}
+function tileFinish(t) {
+  setTimeout(() => { if (O && O.tile === t) { t.shown = true; render(); } }, 1000);
+}
+function tileRows() { // 겨루기 순위: 끝낸 사람은 빠른 순, 나머지는 적게 남은 순
+  const t = O.tile, all = t.core.tiles.length;
+  return players().filter(p => p.sameTab || p.presence.gid === t.spec.gid).map(p => {
+    const tl = p.sameTab ? tilePresence() : p.presence.tl || {};
+    return { slot: p.presence.s, me: p.sameTab, left: Number.isFinite(+tl.n) ? Math.max(0, Math.min(all, +tl.n)) : all, ms: Math.max(0, +tl.d || 0) };
+  }).sort((a, b) => (a.ms || 1e12 + a.left) - (b.ms || 1e12 + b.left) || a.slot - b.slot);
+}
+function tileRaceCheck() { // 누군가 끝내면 거의 같이 끝낸 사람을 잠깐 모은 뒤 1등을 정한다
+  const t = O.tile;
+  if (t.over || t.raceT || !tileRows().some(r => r.ms)) return;
+  t.raceT = setTimeout(() => {
+    if (!O || O.tile !== t || t.over) return;
+    const rows = tileRows();
+    if (!rows.length || !rows[0].ms) { t.raceT = 0; return; }
+    t.over = true; t.fullShown = false; t.winner = rows[0].slot; t.rows = rows;
+    t.delta = O.slot < 0 ? 0 : t.winner === O.slot ? t.spec.opt.stake * (rows.length - 1) : -t.spec.opt.stake;
+    if (t.delta && econ()) econ().applyDelta(econ().me(), t.delta);
+    pushPresence(); tileFinish(t); render();
+  }, 800);
+}
+function tileOptionCard() {
+  const n = players().length, lv = tileLv();
+  return `<section class="card tg-opt"><h2>어떻게 할까요?</h2>
+      ${n > 1 ? `<div class="modes tg-modes">
+        <button class="mode" data-mode="coop" aria-pressed="${S.mode !== 'race'}"><b>같이하기</b><small>한 판을 다 함께 치워요. 받침도 함께 써요.</small></button>
+        <button class="mode" data-mode="race" aria-pressed="${S.mode === 'race'}"><b>겨루기</b><small>같은 판을 각자 치워요. 먼저 치우면 판돈 독식!</small></button>
+      </div>` : `<p class="sub" style="text-align:left;margin:0">지금 시작하면 <b>혼자 하기 ${tileNo()}판</b>이에요. 친구가 오면 같이하기 · 겨루기를 골라요.</p>`}
+      <div class="tiers tg-lv">${[1, 2, 3].map(v => `<button class="tier" data-tlv="${v}" aria-pressed="${v === lv}"><b>${TileGame.LEVELS[v].name}</b></button>`).join('')}</div>
+      <p class="sub tg-rule">밝은 타일을 눌러 받침에 모아요. 같은 그림 두 장이 모이면 사라져요. 받침이 가득 차면 막혀요!</p>
+    </section>`;
+}
+const TG_ICON = {
+  undo: '<path d="M9 7 4 12l5 5M4 12h10a5 5 0 0 1 0 10h-3" transform="translate(1 -3)"/>',
+  hint: '<path d="M9 18h6M10 21h4M8 14a6 6 0 1 1 8 0c-1 .9-1 1.6-1 2H9c0-.4 0-1.1-1-2Z"/>',
+  shuffle: '<path d="M3 7h4l10 10h4M3 17h4l3-3M14 10l3-3h4M18 4l3 3-3 3M18 14l3 3-3 3"/>'
+};
+// 타일 화면은 움직임이 끊기지 않게 판 요소를 그대로 두고 바뀐 부분만 고친다
+function renderTile() {
+  const t = O.tile, st = t.st, T = TileGame, o = t.spec.opt, race = o.mode === 'race';
+  const slots = tileSlots(), multi = !race && slots.length > 1;
+  let root = app.querySelector('.tgame');
+  if (!root || root.dataset.gid !== t.spec.gid || !t.view) {
+    window.TileArt.inject();
+    if (t.view) t.view.destroy();
+    app.innerHTML = `<div class="tgame" data-gid="${esc(t.spec.gid)}"><div class="top slim"></div><div class="tg-info"></div><div class="tg-stage" id="tgStage"></div><div class="tg-helps"></div></div>`;
+    root = app.firstElementChild;
+    t.size = '';
+  }
+  while (root.nextSibling) root.nextSibling.remove(); // 지난번에 띄운 창
+  const put = (sel, html) => { const e = root.querySelector(sel); if (e.dataset.h !== html) { e.dataset.h = html; e.innerHTML = html; } };
+  put('.top', `<button class="home" id="home" aria-label="대기실로"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linejoin="round"><path d="M3 11 12 3l9 8v10h-6v-6H9v6H3z"/></svg></button><span class="time" id="tgTime"></span><i class="tg-gap"></i>${sndBtn()}`);
+  document.getElementById('tgTime').textContent = fmt(t.over ? t.ms || Date.now() - t.start : Date.now() - t.start);
+  const all = t.core.tiles.length, left = st.left + st.tray.length;
+  const chip = (s, v, w) => `<div class="tg-p${s === O.slot ? ' me' : ''}" style="--pc:${colorOf(s)};--w0:${w}%"><span>${esc(nameOf(s))}</span><b>${v}</b></div>`;
+  put('.tg-info', race ? (t.rows || tileRows()).slice().sort((a, b) => a.slot - b.slot).map(r => chip(r.slot, r.ms ? '완료' : r.left, Math.round((1 - r.left / all) * 100))).join('')
+    : multi ? slots.map(s => chip(s, (st.by[s] || 0) + '쌍', 0)).join('') + `<em>${left}장</em>` : `<em>${o.no}판 ${T.LAYOUTS[o.lay][0]} · ${T.LEVELS[o.lv].name} · 남은 타일 ${left}</em>`);
+  put('.tg-helps', [['undo', '되돌리기'], ['hint', '힌트'], ['shuffle', '섞기']].map(([k, l]) => { const n = T.HELPS - st.used[k]; return `<button data-thelp="${k}" ${n > 0 && !t.over && O.slot >= 0 ? '' : 'disabled'}><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">${TG_ICON[k]}</svg><span>${l}</span><b>${n}</b></button>`; }).join(''));
+  const stage = document.getElementById('tgStage');
+  if (!t.size) t.view = T.View(stage, t.core, { colorOf, multi: !race && t.spec.pl.length > 1, onMatch: () => sfx()?.chip() });
+  if (t.view.size() !== t.size) { t.view.resize(); t.size = t.view.size(); }
+  t.view.sync(st);
+  if (t.fullShown && !t.over && O.slot >= 0) {
+    const u = T.HELPS - st.used.undo, sh = T.HELPS - st.used.shuffle;
+    app.insertAdjacentHTML('beforeend', `<div class="modal tg-modal" role="dialog" aria-label="받침이 가득 참"><div class="res"><h2>받침이 가득 찼어요</h2>
+      <p class="sub">${multi ? '함께 쓰는 받침이에요. 누구든 골라 주세요.' : '도움을 쓰거나 처음부터 다시 해 보세요.'}</p>
+      <div class="tg-fail"><button class="btn" data-thelp="undo" ${u > 0 ? '' : 'disabled'}>되돌리기 <small>${u}번 남음</small></button><button class="btn" data-thelp="shuffle" ${sh > 0 ? '' : 'disabled'}>섞기 <small>${sh}번 남음</small></button><button class="btn ghost" data-thelp="again">처음부터 다시</button></div></div></div>`);
+  }
+  if (t.shown && !t.dismissed) {
+    const kind = O.slot < 0 ? null : !race || t.winner === O.slot ? 'win' : 'lose';
+    if (kind && !t.sfx) { t.sfx = true; playResultFX(kind, myChar()); }
+    const won = `<p class="amt ${t.delta >= 0 ? 'plus' : 'minus'}">${t.delta >= 0 ? '+' : '-'}${Math.abs(t.delta).toLocaleString('ko-KR')}원</p>`;
+    const list = race ? t.rows.map((r, i) => `<div class="rank" style="--pc:${colorOf(r.slot)}"><b>${i + 1}</b><span>${esc(nameOf(r.slot))}${r.me ? ' (나)' : ''}</span><small>${r.ms ? fmt(r.ms) : r.left + '장 남음'}</small></div>`).join('')
+      : `<h2>${o.no}판 클리어!</h2><p class="sub">${fmt(t.ms)} 걸렸어요${multi ? ' · ' + slots.map(s => `${esc(nameOf(s))} ${st.by[s] || 0}쌍`).join(', ') : ''}</p>`;
+    app.insertAdjacentHTML('beforeend', `<div class="modal tg-modal"><div class="res">${kind ? banner(kind, myChar()) : ''}${kind ? won : ''}${list}
+      ${O.host ? '' : `<p class="sub">방장이 ${race ? '한 판 더' : '다음 판'}를 누르면 바로 시작해요.</p>`.replace('다음 판를', '다음 판을')}
+      <div class="btns" style="margin-top:12px"><button class="btn ghost" id="home">대기실</button>${O.host ? `<button class="btn" id="hostGo">${race ? '한 판 더' : '다음 판'}</button>` : '<button class="btn ghost" id="seeBoard">판 보기</button>'}</div></div></div>`);
+  }
+}
+
 // ---------- 화면 그리기 ----------
 const fmt = ms => { const s = Math.max(0, Math.floor(ms / 1000)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
 
@@ -1422,6 +1632,7 @@ function render(fx) {
   else if (S.screen === 'lobby') renderLobby();
   else if (S.screen === 'mg') { if (O && O.mg) renderMini(); else { S.screen = 'lobby'; renderLobby(); } }
   else if (S.screen === 'mole') { if (O && O.mole) renderMole(); else { S.screen = 'lobby'; renderLobby(); } }
+  else if (S.screen === 'tile') { if (O && O.tile) renderTile(); else { S.screen = 'lobby'; renderLobby(); } }
   else if (!S.game) { S.screen = 'lobby'; renderLobby(); }
   else { renderGame(); if (S.screen === 'result') renderResult(); }
   if (keep) { const el = document.getElementById(keep[0]); if (el) { el.value = keep[1]; el.focus(); try { el.setSelectionRange(keep[2], keep[2]); } catch {} } }
@@ -1434,7 +1645,7 @@ function render(fx) {
   renderSpeedModal();
   renderRecModal();
   syncBackGuard();
-  document.body.classList.toggle('playing', S.screen === 'play' || S.screen === 'result' || S.screen === 'mg');
+  document.body.classList.toggle('playing', S.screen === 'play' || S.screen === 'result' || S.screen === 'mg' || S.screen === 'tile');
 }
 
 function renderResignModal() {
@@ -1671,13 +1882,14 @@ function renderCreate() {
     <div class="sharebar"><button class="back" id="toHome">← 처음으로</button>${SHARE}</div>
     <h1 class="title small">게임 고르기</h1>
     <label class="namebar"><span>방 이름</span><input id="rname" maxlength="20" placeholder="${esc(def)}" value="${esc(S.rname)}"></label>
-    <div class="games">${Object.keys(MG.games).map(k => { const G = MG.games[k]; if (k === 'mole') return `<button class="gcard locked" type="button" disabled aria-disabled="true">${gameIcon(k)}<b>${G.name}</b><small>${G.desc}</small><span class="soon">업데이트 준비 중</span></button>`; return `<button class="gcard" data-game="${k}">${gameIcon(k)}<b>${G.name}</b><small>${G.desc}</small><em>${G.min === 1 ? '1~' + G.max : G.max === 2 ? '2' : '2~' + G.max}명${k !== 'word' && k !== 'mole' ? ' · 혼자면 컴퓨터와' : ''}</em></button>`; }).join('')}</div>
+    <div class="games">${Object.keys(MG.games).map(k => { const G = MG.games[k]; if (k === 'mole') return `<button class="gcard locked" type="button" disabled aria-disabled="true">${gameIcon(k)}<b>${G.name}</b><small>${G.desc}</small><span class="soon">업데이트 준비 중</span></button>`; return `<button class="gcard" data-game="${k}">${gameIcon(k)}<b>${G.name}</b><small>${G.desc}</small><em>${G.min === 1 ? '1~' + G.max : G.max === 2 ? '2' : '2~' + G.max}명${k !== 'word' && k !== 'mole' && k !== 'tile' ? ' · 혼자면 컴퓨터와' : ''}</em></button>`; }).join('')}</div>
     ${S.err ? `<p class="err">${esc(S.err)}</p>` : ''}
   </div></div>`;
 }
 
 function optionCard() {
   if (O.kind === 'word') return topicCard() + modeCard(Math.max(2, players().length), true) + dailyCard();
+  if (O.kind === 'tile') return tileOptionCard();
   if (O.kind === 'mole') return `<section class="card rulecard"><h2>게임 규칙</h2><p class="sub" style="text-align:left;margin:0">60초 동안 구멍에서 튀어나오는 캐릭터를 눌러 잡으세요. 일반 +1점 · 보너스 +3점 · 방해 -2점(최저 0점). 먼저 잡은 사람에게 점수가 들어가요.</p></section>`;
   if (O.kind === 'bingo') return `<section class="card"><h2>어떻게 할까요?</h2><div class="modes">
       ${[3, 5].map(n => `<button class="mode" data-lines="${n}" aria-pressed="${S.lines === n}"><b>${n}줄 빙고</b><small>${n === 3 ? '빠르게 한 판' : '길게 즐기기'}</small></button>`).join('')}</div></section>`;
@@ -1692,8 +1904,8 @@ function renderLobby() {
   const ps = players(), watchers = O ? O.peers.filter(p => !(p.presence.s >= 0)).length : 0;
   const host = O.peers.filter(p => p.presence.h).sort((a, z) => a.presence.s - z.presence.s)[0];
   const hc = host && !host.sameTab && host.presence.c;
-  const hostText = !hc ? '방장이 시작하면 바로 게임이 열려요.' : O.kind === 'word' ? `방장이 고른 것: ${hc.mode === 'race' ? '먼저 풀기 · 판돈 ' + (+hc.stake || 1000).toLocaleString('ko-KR') + '원' : '함께 풀기'}` : O.kind === 'bingo' ? `방장이 고른 것: ${+hc.lines === 5 ? 5 : 3}줄 빙고` : '방장이 시작하면 바로 게임이 열려요.';
-  app.innerHTML = `<div class="menu fit${S.pickGame ? ' picking' : ''}"><div class="menu-in">
+  const hostText = !hc ? '방장이 시작하면 바로 게임이 열려요.' : O.kind === 'word' ? `방장이 고른 것: ${hc.mode === 'race' ? '먼저 풀기 · 판돈 ' + (+hc.stake || 1000).toLocaleString('ko-KR') + '원' : '함께 풀기'}` : O.kind === 'tile' ? `방장이 고른 것: ${hc.mode === 'race' ? '겨루기 · 판돈 ' + (+hc.stake || 1000).toLocaleString('ko-KR') + '원' : '같이하기'} · ${(TileGame.LEVELS[+hc.tlv] || TileGame.LEVELS[2]).name}` : O.kind === 'bingo' ? `방장이 고른 것: ${+hc.lines === 5 ? 5 : 3}줄 빙고` : '방장이 시작하면 바로 게임이 열려요.';
+  app.innerHTML = `<div class="menu fit lob-${O.kind}${S.pickGame ? ' picking' : ''}"><div class="menu-in">
     <div class="sharebar"><button class="back" id="leave">← 방 나가기</button>${SHARE}</div>
     <div class="rtitle">${gameIcon(O.kind)}<span><b>${esc(O.rname || G.name)}</b><small>${esc(G.name)}${ps.length > max ? ` · 이 게임은 ${max}명까지, 나머지는 구경` : ''}</small></span>${O.host ? `<button class="swbtn" id="swGame">${S.pickGame ? '닫기' : '게임 바꾸기'}</button>` : ''}</div>
     ${O.host && S.pickGame ? `<div class="gamerow">${Object.keys(MG.games).map(k => k === 'mole' ? `<button class="gsw locked" type="button" disabled>${gameIcon(k)}<small>준비 중</small></button>` : `<button class="gsw${k === O.kind ? ' on' : ''}" data-switch="${k}">${gameIcon(k)}<small>${MG.games[k].name}</small></button>`).join('')}</div>` : ''}
@@ -1703,11 +1915,11 @@ function renderLobby() {
     </section>
     <section class="card"><h2>참가자 ${ps.length}명 <small>(최대 ${max}명)</small></h2>
       <div class="plist">${(O.kind === 'mole' ? [0, 1] : [0, 1, 2, 3]).map(s => { const p = ps.find(p => p.presence.s === s); return `<div class="pl${p ? '' : ' empty'}" style="--pc:${COLORS[s]}"><i></i><span>${p ? (p.sameTab ? `<button class="namebtn" id="openProfile" type="button">${esc(nameOf(s))}</button>` : esc(nameOf(s))) : '빈자리'}</span>${p && p.sameTab ? '<em>나</em>' : ''}${p && p.presence.h ? '<em>방장</em>' : ''}</div>`; }).join('')}</div>
-      ${O.host && O.kind !== 'mole' && (O.kind !== 'word' || S.mode === 'race') ? (() => {
+      ${O.host && O.kind !== 'mole' && ((O.kind !== 'word' && O.kind !== 'tile') || (S.mode === 'race' && (O.kind === 'word' || ps.length > 1))) ? (() => {
         const sr = econ() ? econ().stakeRule(O.kind) : { def: 1000, min: 1000, max: 10000, step: 1000, label: '판돈' };
         const maxCpu = Math.max(0, max - ps.length);
         const curCpu = Math.max(ps.length < 2 ? 1 : 0, Math.min(maxCpu, S.cpuAdd || 0));
-        return `${O.kind === 'word' ? '' : `<div class="cpu-row"><span>컴퓨터 추가 (최대 ${max}인)</span><div class="cpu-ctrl"><button data-cpu-add="-1" ${curCpu <= (ps.length < 2 ? 1 : 0) ? 'disabled' : ''}>－</button><output>${curCpu}명</output><button data-cpu-add="1" ${curCpu >= maxCpu ? 'disabled' : ''}>＋</button></div></div>`}
+        return `${O.kind === 'word' || O.kind === 'tile' ? '' : `<div class="cpu-row"><span>컴퓨터 추가 (최대 ${max}인)</span><div class="cpu-ctrl"><button data-cpu-add="-1" ${curCpu <= (ps.length < 2 ? 1 : 0) ? 'disabled' : ''}>－</button><output>${curCpu}명</output><button data-cpu-add="1" ${curCpu >= maxCpu ? 'disabled' : ''}>＋</button></div></div>`}
           <div class="stake-row"><span>${sr.label}</span><div class="stake-ctrl"><button data-stake="-1">－</button><output>${stakeOf(O.kind).toLocaleString('ko-KR')}원</output><button data-stake="1">＋</button></div></div>`;
       })() : ''}
       ${O.kind === 'mole' ? '<p class="sub">두더지 잡기는 업데이트 준비 중이에요. 방장이 [게임 바꾸기]로 다른 게임을 골라 주세요.</p>' : ''}
@@ -2253,6 +2465,8 @@ app.addEventListener('pointerdown', e => {
   const mh = e.target.closest('[data-mole-hit]');
   // 두더지: 화면이 자주 다시 그려져 click이 끊기므로 누르는 즉시(pointerdown) 처리
   if (mh && S.screen === 'mole') { e.preventDefault(); sfx()?.tick(); moleHit(mh.dataset.moleHit); return; }
+  const tp = e.target.closest('[data-tp]');
+  if (tp && S.screen === 'tile') { e.preventDefault(); tapTile(+tp.dataset.tp); return; }
   const mv = e.target.closest('[data-mv]');
   if (mv && S.screen === 'mg') { e.preventDefault(); miniMove(+mv.dataset.mv); return; }
   if (!t || !S.game || S.screen !== 'play') return;
@@ -2266,6 +2480,9 @@ app.addEventListener('click', e => {
   const id = t.id;
   if (id === 'sndToggle') { sfx()?.toggleMute(); render(); return; }
   if (t.dataset.moleHit && S.screen === 'mole') { if (e.detail === 0) { sfx()?.tick(); moleHit(t.dataset.moleHit); } return; } // 키보드 조작만 click으로
+  if (t.dataset.tp && S.screen === 'tile') { if (e.detail === 0) tapTile(+t.dataset.tp); return; }
+  if (t.dataset.thelp && S.screen === 'tile') { tileHelp(t.dataset.thelp); return; }
+  if (t.dataset.tlv) { sfx()?.btn(); store.set('tileLv', +t.dataset.tlv); if (O && O.host) pushPresence(); render(); return; }
   if (id === 'endGame') { sfx()?.btn(); if (isGameActive()) { S.exitModal = 'end'; render(); } else exitToLobby(); return; }
   if (id === 'speedBtn') { sfx()?.btn(); S.speedModal = true; render(); return; }
   if (id === 'speedClose') { sfx()?.btn(); S.speedModal = false; render(); return; }
@@ -2413,6 +2630,7 @@ app.addEventListener('click', e => {
   else if (t.dataset.lines) { sfx()?.btn(); S.lines = +t.dataset.lines === 5 ? 5 : 3; if (O && O.host) pushPresence(); render(); }
   else if (id === 'swGame') { sfx()?.btn(); S.pickGame = !S.pickGame; render(); }
   else if (t.dataset.switch && O && O.host && MG.games[t.dataset.switch] && t.dataset.switch !== 'mole') { sfx()?.btn(); O.kind = t.dataset.switch; S.pickGame = false; pushPresence(); render(); }
+  else if (id === 'seeBoard' && O && O.tile) { sfx()?.btn(); O.tile.dismissed = true; render(); }
   else if (id === 'seeBoard' && O && O.mg) { sfx()?.btn(); O.mg.dismissed = true; render(); }
   else if (id === 'joinRoom') { sfx()?.btn(); enterRoom(document.getElementById('code').value, false); }
   else if (id === 'leave') { sfx()?.btn(); leaveRoom(); }
@@ -2463,8 +2681,10 @@ function saveNames() {
   for (let i = 0; i < 4; i++) { const el = document.getElementById('name' + i); if (el) S.names[i] = el.value.trim() || DEFAULT_NAMES[i]; }
   store.set('names2', S.names);
 }
-addEventListener('resize', () => { if (S.screen === 'play' || S.screen === 'result' || S.screen === 'mg') render(); });
+addEventListener('resize', () => { if (S.screen === 'play' || S.screen === 'result' || S.screen === 'mg' || S.screen === 'tile') render(); });
 setInterval(() => {
+  const tt = document.getElementById('tgTime');
+  if (tt && O && O.tile && !O.tile.over) tt.textContent = fmt(Date.now() - O.tile.start);
   const el = document.getElementById('time');
   if (el && S.game && !S.game.end) el.textContent = fmt(Date.now() - S.game.start);
   const moleTime = document.getElementById('moleTime');
