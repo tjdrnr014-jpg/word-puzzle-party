@@ -12,11 +12,14 @@
 .hfx svg{position:absolute;overflow:visible}
 .hcall{position:fixed;z-index:97;pointer-events:none;display:flex;flex-direction:column;align-items:center;transform:translate(-50%,-50%);white-space:nowrap}
 .hcall .ry{position:absolute;left:50%;top:50%;width:150vmax;height:150vmax;margin:-75vmax 0 0 -75vmax;background:repeating-conic-gradient(rgba(255,236,150,.3) 0 5deg,transparent 5deg 15deg);-webkit-mask:radial-gradient(#000 0,transparent 24%);mask:radial-gradient(#000 0,transparent 24%)}
-.hcall b{position:relative;font:clamp(60px,21vw,112px)/1 "Jua";font-weight:400;letter-spacing:-2px;color:#fff;-webkit-text-stroke:10px #3a1408;paint-order:stroke fill;filter:drop-shadow(0 6px 0 #3a1408) drop-shadow(0 12px 10px rgba(0,0,0,.45))}
+.hcall b{position:relative;text-align:center;font:clamp(60px,21vw,112px)/1 "Jua";font-weight:400;letter-spacing:-2px;color:#fff;-webkit-text-stroke:10px #3a1408;paint-order:stroke fill;filter:drop-shadow(0 6px 0 #3a1408) drop-shadow(0 12px 10px rgba(0,0,0,.45))}
 .hcall b i{font-style:normal;color:#ffd02e}
 .hcall.gold b{color:#ffd02e}.hcall.red b{color:#ff6b5e}.hcall.long b{font-size:clamp(46px,15vw,84px)}
 .hcall small{position:relative;margin-top:10px;font:20px "Jua";color:#fff;background:#3a1408;border-radius:99px;padding:2px 16px}
 .hcoins{position:fixed;inset:0;width:100%;height:100%;z-index:12;pointer-events:none}
+.hcall .shown{display:flex;gap:8px;justify-content:center;margin-bottom:12px;letter-spacing:0;-webkit-text-stroke:0}
+.hcall .shown .hc{--w:min(84px,22vw);box-shadow:0 0 0 3px #ffd02e,0 6px 12px rgba(0,0,0,.5)}
+.hcall .shown .hc:nth-child(1){transform:rotate(-7deg) translateY(5px)}.hcall .shown .hc:nth-child(3){transform:rotate(7deg) translateY(5px)}
 `;
   document.head.appendChild(css);
 
@@ -69,7 +72,7 @@
     const fl = document.querySelector('.gfloor');
     if (!fl) return;
     document.querySelectorAll('.hcall').forEach(e => e.remove());
-    const r = fl.getBoundingClientRect(), D = ms(o.big ? 1500 : 1050);
+    const r = fl.getBoundingClientRect(), D = ms(o.ms || (o.big ? 1500 : 1050));
     const el = add('hcall ' + (o.cls || ''), `${o.big && !reduce() ? '<div class="ry"></div>' : ''}<b>${html}</b>${o.sub ? `<small>${o.sub}</small>` : ''}`);
     el.style.left = r.left + r.width / 2 + 'px'; el.style.top = r.top + r.height / 2 + 'px';
     const c = 'translate(-50%,-50%) ';
@@ -99,7 +102,9 @@
     ppeok: () => ['뻑!', { cls: 'red' }],
     steal4: () => ['네 장 먹기!', { cls: 'gold long' }],
     joker: () => ['보너스!', { cls: 'gold long' }],
-    shake: () => ['흔들기!', { cls: 'gold long', sub: '×2배' }],
+    // 흔든 패 3장을 모두에게 보여 준다
+    shake: cards => [`<span class="shown">${(cards || []).map(c => MG.games.gostop.art(c)).join('')}</span>흔들기!`, { cls: 'gold long', sub: '×2배', ms: 2400 }],
+    bomb: () => ['폭탄!', { cls: 'red', big: true, sub: '×2배' }],
     chongtong: () => ['총통!', { cls: 'gold', big: true }],
     combo: name => [`<i>${name}</i>!`, { cls: 'long', big: true }]
   };
