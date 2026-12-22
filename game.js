@@ -1429,17 +1429,19 @@ function miniMove(v) {
       const c = m.choose;
       m.choose = null;
       if (!c || v === -1) { sfx()?.btn(); render(); return; }
+      if (v === -2 && c.kind === 'bomb') { commitMiniMove(G.bombMove(m.st, c.card)); return; }
       if (v === -2) {
         commitMiniMove(G.shakeMove(m.st, c.card));
         const at = m.moves.length;
-        setTimeout(() => { if (O && O.mg === m && m.moves.length === at && !m.choose) miniMove(c.card); }, fxms(1000)); // 흔들기 외침 뒤에 그 패를 낸다
+        setTimeout(() => { if (O && O.mg === m && m.moves.length === at && !m.choose) miniMove(c.card); }, fxms(2300)); // 흔든 패를 보여 준 뒤에 그 패를 낸다
         return;
       }
       v = c.card; asked = true;
     }
     if (v < 50 && G.legal(m.st, v)) {
       const opts = G.choices(m.st, v);
-      if (!asked && G.shakeMove(m.st, v)) m.choose = { kind: 'shake', card: v };
+      if (!asked && G.bombMove(m.st, v)) m.choose = { kind: 'bomb', card: v };
+      else if (!asked && G.shakeMove(m.st, v)) m.choose = { kind: 'shake', card: v };
       else if (opts.length) m.choose = { kind: 'floor', card: v, opts };
       else { commitMiniMove(v); return; }
       sfx()?.lift(); render(); return;
