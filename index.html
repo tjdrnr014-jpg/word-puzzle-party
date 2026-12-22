@@ -452,7 +452,8 @@ i.st1{background:radial-gradient(circle at 35% 30%,#fff,#d4d4d4);box-shadow:0 0 
 .fgrp .hc+.hc{margin-left:calc(var(--w)*-.66)}
 .gfloor .deck{position:absolute;left:50%;top:47%;width:var(--w);height:calc(var(--w)*1.76);transform:translate(-50%,-50%);border-radius:5px;background:linear-gradient(135deg,#e8323a,#c81d26);border:2px solid #f36a6a;display:grid;place-items:center;color:rgba(255,255,255,.9);font:17px "Jua";box-shadow:2px 2px 0 #9c1219,4px 4px 0 #b3161e,6px 6px 0 #8a0f15,10px 12px 12px rgba(0,0,0,.4)}
 .glog{position:absolute;left:0;right:0;bottom:1px;margin:0;text-align:center;color:#fff;font:13px "Jua";text-shadow:0 1px 2px #143c0f,0 0 4px #143c0f;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 6px}
-.shake-btn{position:absolute;left:50%;bottom:22px;transform:translateX(-50%);z-index:2;height:40px;font-size:16px;flex:none;padding:0 16px;background:#ff922b;color:#fff;box-shadow:0 4px 0 #b8520a,0 6px 12px rgba(0,0,0,.4)}
+.shakes{position:absolute;left:0;right:0;bottom:22px;z-index:2;display:flex;justify-content:center;gap:8px;pointer-events:none}
+.shake-btn{pointer-events:auto;height:40px;font-size:16px;flex:none;padding:0 16px;background:#ff922b;color:#fff;box-shadow:0 4px 0 #b8520a,0 6px 12px rgba(0,0,0,.4)}
 .gogo{position:absolute;inset:0;background:radial-gradient(rgba(15,40,10,.85),rgba(15,40,10,.6));display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;color:#fff;font:20px "Jua";padding:0 16px;z-index:3;text-align:center}
 .gogo p{margin:0}.gogo .gg2{font-size:14px;color:#ffe08a}
 .gogo .acts{width:100%;max-width:380px;display:flex;gap:12px;margin-top:4px}
@@ -460,6 +461,12 @@ i.st1{background:radial-gradient(circle at 35% 30%,#fff,#d4d4d4);box-shadow:0 0 
 .gogo .act small{display:block;font:14px "Jua";margin-top:3px}
 .gogo .act.go{background:linear-gradient(#ff6a55,#d9262b);box-shadow:0 5px 0 #8a1216}
 .gogo .act.stop{background:linear-gradient(#4b9bf0,#1f62c4);box-shadow:0 5px 0 #123c80}
+.gpick .popts{display:flex;gap:18px;justify-content:center}
+.popt{display:flex;flex-direction:column;align-items:center;gap:2px;color:#fff;font:18px/1.15 "Jua";padding:4px 6px;border-radius:12px}
+.popt .hc{--w:58px;--w:min(68px,24cqh);box-shadow:0 0 0 3px var(--gold),0 6px 12px rgba(0,0,0,.5);margin-bottom:5px}
+.popt b{font-weight:400}.popt small{font:13px "Jua";color:#ffe08a}
+.popt:active{transform:translateY(3px)}
+.pcancel{color:#fff;font:15px "Jua";background:rgba(255,255,255,.18);border-radius:99px;padding:5px 18px}
 .gbottom{flex:none}
 /* 손패: 줄 수에 맞춘 고정 높이라 패가 줄어도 판이 흔들리지 않는다 */
 .ghand2{--hw:min(54px,6.4vh,calc((100vw - 40px)/5));display:flex;flex-wrap:wrap;gap:4px 5px;justify-content:center;align-content:center;margin:0 auto;padding:8px 4px 6px;height:calc(var(--hw)*3.52 + 18px);background:rgba(20,60,15,.28)}

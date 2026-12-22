@@ -1321,7 +1321,7 @@ function mergeMoves() {
       setTimeout(() => { if (O && O.mg === m) m.deckPulse = false; }, 320);
       // 치는 소리·외침은 패가 바닥에 닿는 순간에 맞춰 HwMotion.play 가 낸다
       const ev = m.st.lastEv, who = ev ? ev.who : m.st.lastMv ? m.st.lastMv.p : 0;
-      m.hwCue = { card: m.moves[m.moves.length - 1] < 100, ev, combo: m.st.combo, char: charOfSlot(m.spec.pl[who]) };
+      m.hwCue = { card: G.isCard(m.moves[m.moves.length - 1]), ev, combo: m.st.combo, char: charOfSlot(m.spec.pl[who]) };
     }
     if (m.st.turn !== prevSt.turn && m.spec.pl[m.st.turn] !== O.slot) { m.pending = -1; m.lifted = false; }
   }
@@ -1365,12 +1365,13 @@ function mergeMoves() {
       if (m.st.over || !isCpu(m.spec.pl[m.st.turn])) return;
       m.mine.push([m.moves.length, G.cpu(m.st)]);
       mergeMoves(); pushPresence(); render();
-    }, fxms(m.spec.kind === 'gostop' ? 2200 : 1500)); // 고스톱은 패가 다 움직인 뒤에 둔다
+    }, fxms(m.spec.kind === 'gostop' && !m.st.ask ? 2200 : 1500)); // 고스톱은 패가 다 움직인 뒤에 둔다
   }
 }
 // 고스톱 마지막 수의 연출(패 이동 + 족보·스톱 외침)이 끝날 때까지 걸리는 시간
 function gsEndMs(m) {
-  return m.moves[m.moves.length - 1] >= 100 ? 1500 : 2700 + 950 * (m.st.combo || []).length;
+  const mv = m.moves[m.moves.length - 1];
+  return (mv === undefined || MG.games.gostop.isCard(mv) ? 2700 : 1500) + 950 * (m.st.combo || []).length;
 }
 function commitMiniMove(v) {
   const m = O && O.mg;
@@ -1378,7 +1379,7 @@ function commitMiniMove(v) {
   const G = MG.games[m.spec.kind];
   const isResign = (m.spec.kind === 'omok' || m.spec.kind === 'othello') && (v === 900 || v === 901);
   if (m.st.over || (!isResign && m.spec.pl[m.st.turn] !== O.slot) || !G.legal(m.st, v)) return;
-  m.pending = -1; m.lifted = false;
+  m.pending = -1; m.lifted = false; m.choose = null;
   if (!isResign) buzz(m.spec.kind === 'gostop' ? 25 : 18); // 착수 · 화투 치기 · 카드 행동 진동
   m.mine.push([m.moves.length, v]);
   mergeMoves(); pushPresence(); render();
@@ -1406,6 +1407,29 @@ function miniMove(v) {
     }
     render();
     return;
+  }
+  // 고스톱: 흔들 수 있거나 먹을 짝을 골라야 하면 먼저 묻는다 (-1 취소, -2 흔들고 내기, -3 그냥 내기)
+  if (kind === 'gostop' && !m.st.wait && !m.st.ask) {
+    let asked = false;
+    if (v < 0) {
+      const c = m.choose;
+      m.choose = null;
+      if (!c || v === -1) { sfx()?.btn(); render(); return; }
+      if (v === -2) {
+        commitMiniMove(G.shakeMove(m.st, c.card));
+        const at = m.moves.length;
+        setTimeout(() => { if (O && O.mg === m && m.moves.length === at && !m.choose) miniMove(c.card); }, fxms(1000)); // 흔들기 외침 뒤에 그 패를 낸다
+        return;
+      }
+      v = c.card; asked = true;
+    }
+    if (v < 50 && G.legal(m.st, v)) {
+      const opts = G.choices(m.st, v);
+      if (!asked && G.shakeMove(m.st, v)) m.choose = { kind: 'shake', card: v };
+      else if (opts.length) m.choose = { kind: 'floor', card: v, opts };
+      else { commitMiniMove(v); return; }
+      sfx()?.lift(); render(); return;
+    }
   }
   commitMiniMove(v);
 }
@@ -1754,7 +1778,7 @@ function renderMini() {
     if (hwFx) HwMotion.snap(m.spec.gid);
     app.innerHTML = `<div class="top slim"><button class="home" id="home" aria-label="대기실로"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linejoin="round"><path d="M3 11 12 3l9 8v10h-6v-6H9v6H3z"/></svg></button>
       <h1>${G.name}</h1><button class="chatmini" id="chatOpen2">${lc ? `<b style="color:${lc.slot >= 0 ? COLORS[lc.slot] : 'inherit'}">${esc(lc.me ? '나' : lc.name)}</b> ${esc(chatText(lc.text))}` : '채팅'}</button>${sndBtn()}</div>
-      <div class="tbl tbl-${m.spec.kind}" style="${tStyle}">${G.table(st, m.spec, mySide, { nameOf, colorOf, debtOf: debtOfSlot, brOf: brOfSlot, msg, newBoardFrom: m.newBoardFrom, newHandFrom: m.newHandFrom, deckPulse: m.deckPulse })}</div>`;
+      <div class="tbl tbl-${m.spec.kind}" style="${tStyle}">${G.table(st, m.spec, mySide, { nameOf, colorOf, debtOf: debtOfSlot, brOf: brOfSlot, msg, newBoardFrom: m.newBoardFrom, newHandFrom: m.newHandFrom, deckPulse: m.deckPulse, choose: m.choose })}</div>`;
     if (hwFx) {
       const cue = m.hwCue; m.hwCue = null;
       const ch = cue ? cue.char : st.lastEv ? charOfSlot(pl[st.lastEv.who]) : 0;
