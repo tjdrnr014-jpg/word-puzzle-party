@@ -326,6 +326,14 @@
     const pi = piN >= 10 ? piN - 9 : 0;
     return { total: gw + ye + tt + pi, gw, ye, tt, pi, piN, gN: g.length, yN: y.length, dN: d.length };
   }
+  // 완성한 족보 이름들 (화면 외침용)
+  function combosOf(cap) {
+    const out = [], g = cap.filter(c => typ(c) === 'G');
+    if (GODORI.every(c => cap.includes(c))) out.push('고도리');
+    for (const [k, nm] of [['Dh', '홍단'], ['Dc', '초단'], ['Db', '청단']]) if (cap.filter(c => typ(c) === k).length === 3) out.push(nm);
+    if (g.length >= 3) out.push(g.length === 3 ? (g.includes(RAIN) ? '비삼광' : '삼광') : g.length === 4 ? '사광' : '오광');
+    return out;
+  }
   const bestOf = cs => cs.slice().sort((a, b) => cval(b) - cval(a))[0];
   function hasShakeMonth(hand) {
     const cnt = {};
@@ -444,6 +452,7 @@
   const take = (st, c) => { const k = st.floor.indexOf(c); if (k >= 0) st.floor.splice(k, 1); };
   function gsMove(st, m) {
     const p = st.turn;
+    st.combo = [];
     if (st.wait) {
       st.wait = false;
       if (m === 101) { finish(st, p); return; }
@@ -509,7 +518,9 @@
       }
     }
     if (pend) { take(st, pend[1]); got.push(...pend); }
+    const had = combosOf(st.cap[p]);
     st.cap[p].push(...got);
+    st.combo = combosOf(st.cap[p]).filter(x => !had.includes(x));
     if (!st.floor.length && st.pi < st.pile.length) { steal++; ev.push('쓸'); evKind = 'sseul'; }
     if (steal) {
       for (const q of st.act) {
@@ -613,22 +624,35 @@
     const grp = [cap.filter(c => typ(c) === 'G'), cap.filter(c => typ(c) === 'Y'), cap.filter(c => typ(c)[0] === 'D'), cap.filter(c => piVal(c) > 0)];
     const s = gsScore(cap);
     const cnt = [s.gN, s.yN, s.dN, s.piN];
-    return grp.map((g, k) => g.length ? `<span class="cgrp">${g.map(c => hwArt(c, size)).join('')}<em>${cnt[k]}</em></span>` : '').join('');
+    // 겹쳐 쌓기: 한 줄에 최대 5장(피는 7장), 넘치면 아랫줄로
+    return grp.map((g, k) => g.length ? `<span class="cgrp" style="--n:${Math.min(g.length, k === 3 ? 7 : 5)}">${g.map(c => hwArt(c, size)).join('')}<em>${cnt[k]}</em></span>` : '').join('');
+  }
+  // 바닥 자리: 더미 둘레에 흩어 놓는다. 한 번 깔린 달은 그 자리를 지켜서 다른 패가 빠져도 움직이지 않는다 (화면 전용)
+  const SPOTS = [[29, 16], [71, 78], [89, 47], [11, 47], [71, 16], [29, 78], [50, 16], [50, 78], [10, 16], [90, 78], [90, 16], [10, 78], [30, 47], [70, 47]];
+  let spotGid = '', spotOf = {};
+  function floorSpots(gid, months) {
+    if (spotGid !== gid) { spotGid = gid; spotOf = {}; }
+    for (const m in spotOf) if (!months.includes(+m)) delete spotOf[m];
+    const used = new Set(Object.values(spotOf));
+    for (const m of months) if (spotOf[m] === undefined) { let k = 0; while (used.has(k)) k++; spotOf[m] = k; used.add(k); }
+    return m => { const [x, y] = SPOTS[spotOf[m] % SPOTS.length]; return `left:${x + (m * 7 % 5 - 2) * .6}%;top:${y + (m * 5 % 5 - 2) * .6}%`; };
   }
   function gsTable(st, spec, me, ctx) {
     const pl = spec.pl, mine = me >= 0 && me !== st.gw;
     const opps = st.act.filter(i => i !== me);
+    const money = i => won(st.bank0[i] + st.delta[i]);
+    const debt = i => { const d = ctx.debtOf ? ctx.debtOf(pl[i]) : 0; return d > 0 ? `<small class="debt-mini">빚 ${short(d)}</small>` : ''; };
     const panel = (i, isMe) => {
       const s = gsScore(st.cap[i]);
-      return `<div class="gpanel${st.turn === i ? ' turn' : ''}${isMe ? ' me' : ''}" data-seat="${i}" style="--pc:${ctx.colorOf(pl[i])}">${st.wait ? '' : tgauge(st, i, isMe ? i : -1)}
-        <div class="gph">${i === st.act[0] ? '<em class="sun">선</em>' : ''}<b class="nm">${isMe ? `<button class="namebtn" id="openProfile" type="button">${ctx.nameOf(pl[i])}(나)</button>` : ctx.nameOf(pl[i])}</b><b class="pt">${s.total}점</b>${st.go[i] ? `<em class="go">${st.go[i]}고</em>` : ''}${st.shake[i] ? '<em class="go" style="background:#ff922b;color:#fff">흔듬</em>' : ''}${isMe ? '' : `<span class="backs">${'<i></i>'.repeat(Math.min(st.hands[i].length, 10))}</span>`}</div>
-        <div class="gcap">${capHTML(st.cap[i], 'xs')}</div>
-      </div>`;
+      const mult = (st.go[i] >= 3 ? 2 ** (st.go[i] - 2) : 1) * 2 ** st.shake[i];
+      const bar = `<div class="gph">${i === st.act[0] ? '<em class="sun">선</em>' : ''}<b class="nm">${isMe ? `<button class="namebtn" id="openProfile" type="button">${ctx.nameOf(pl[i])}(나)</button>` : ctx.nameOf(pl[i])}</b><b class="pt">${s.total}점${mult > 1 ? `<small>×${mult}배</small>` : ''}</b>${st.go[i] ? `<em class="go">${st.go[i]}고</em>` : ''}${st.shake[i] ? '<em class="go sh">흔듬</em>' : ''}${isMe ? '' : `<span class="backs" aria-label="남은 패 ${st.hands[i].length}장"><i></i>${st.hands[i].length}</span>`}<span class="mny">${debt(i)}${money(i)}원</span>${st.wait ? '' : tgauge(st, i, isMe ? i : -1)}</div>`;
+      const cap = `<div class="gcap">${capHTML(st.cap[i], 'xs')}</div>`;
+      return `<div class="gpanel${st.turn === i ? ' turn' : ''}${isMe ? ' me' : ''}" data-seat="${i}" style="--pc:${ctx.colorOf(pl[i])}">${isMe ? bar + cap : cap + bar}</div>`;
     };
     const byM = {};
     st.floor.forEach(c => { (byM[month(c)] = byM[month(c)] || []).push(c); });
-    const groups = Object.keys(byM).sort((a, b) => a - b).map(m => `<span class="fgrp">${byM[m].map(c => hwArt(c, 'md')).join('')}</span>`);
-    const half = Math.ceil(groups.length / 2);
+    const months = Object.keys(byM).map(Number).sort((a, b) => a - b), spot = floorSpots(spec.gid || '', months);
+    const groups = months.map(m => `<span class="fgrp" style="${spot(m)}">${byM[m].map(c => hwArt(c, 'md')).join('')}</span>`);
     const hand = mine ? st.hands[me] : [];
     const fm = new Set(st.floor.map(month));
     const myTurnNow = mine && !st.over && !st.wait && st.turn === me; // 내 차례일 때만 바닥과 짝이 맞는 패(+조커)를 강조
@@ -639,26 +663,32 @@
       const stopSc = goBonusScore(curSc, st.go[me]);
       goUI = `<div class="gogo">
         <p>${curSc}점 달성! (${st.go[me] ? `${st.go[me]}고 → ` : ''}스톱 시 ${stopSc}점)</p>
-        <p style="font-size:13px;color:#ffd8a8">${goDesc(curSc, nextG)} · 역전패 시 ${st.isMatgo ? '고박 ×2배' : '독박 주의!'}</p>
-        <div class="acts"><button class="act hi" data-mv="100">고! (${nextG}고)</button><button class="act" data-mv="101">스톱!</button></div>
+        <p class="gg2">${goDesc(curSc, nextG)} · 역전패 시 ${st.isMatgo ? '고박 ×2배' : '독박 주의!'}</p>
+        <div class="acts"><button class="act go" data-mv="100">고!<small>${nextG}고</small></button><button class="act stop" data-mv="101">스톱!<small>${stopSc}점</small></button></div>
       </div>`;
     }
     const canShake = mine && !st.over && !st.wait && st.turn === me && !st.shakeDone[me] && hasShakeMonth(hand) > 0;
-    const shakeBar = canShake ? `<button class="act shake-btn" style="height:36px;font-size:14px;flex:none;padding:0 12px" data-mv="102">${hasShakeMonth(hand)}월 흔들기 (×2배)</button>` : '';
+    const shakeBar = canShake ? `<button class="act shake-btn" data-mv="102">${hasShakeMonth(hand)}월 흔들기 (×2배)</button>` : '';
     const gwText = st.gw >= 0 ? ` · 광팔이 ${ctx.nameOf(pl[st.gw])} +${won(st.gwPay * st.act.length)}원` : '';
-    const money = i => won(st.bank0[i] + st.delta[i]);
-    const gwPanel = me === st.gw ? `<div class="gwhand"><b>광팔이 완료! 판 패 ${st.gwSold.length}장 → +${won(st.gwPay * st.act.length)}원</b><div class="gwcards">${st.gwSold.length ? st.gwSold.map(c => hwArt(c, 'md')).join('') : '<span style="color:#cfe;font:13px Jua">광·쌍피가 없었어요</span>'}</div></div>` : '';
+    const gwPanel = st.gw >= 0 && me === st.gw ? `<div class="gwhand"><b>광팔이 완료! 판 패 ${st.gwSold.length}장 → +${won(st.gwPay * st.act.length)}원</b><div class="gwcards">${st.gwSold.length ? st.gwSold.map(c => hwArt(c, 'md')).join('') : '<span style="color:#cfe;font:13px Jua">광·쌍피가 없었어요</span>'}</div><span class="mny">내 돈 ${money(st.gw)}원${debt(st.gw)}</span></div>` : '';
+    // 손패 자리는 줄 수를 고정한다 (맞고 2줄 · 고스톱 1줄). 맞고에서 5장 이하가 되면 한 줄로 크게
+    const handCls = !st.isMatgo ? 'one' : hand.length <= 5 ? 'big' : 'two';
     return `<div class="gtable">
-      <div class="gbar">더미 ${st.pile.length - st.pi} · ${st.isMatgo ? '2인 맞고' : '3인 고스톱'} ${st.goal}점 · 선 ${ctx.nameOf(pl[st.act[0]])}${gwText}</div>
+      <div class="gbar">${st.isMatgo ? '2인 맞고' : '3인 고스톱'} ${st.goal}점 · 점당 ${won(st.point)}원${gwText}</div>
       <div class="gopps c${opps.length}">${opps.map(i => panel(i, false)).join('')}</div>
-      <div class="gfloor"><div class="fside">${groups.slice(0, half).join('')}</div><div class="deck${ctx.deckPulse ? ' deal-pulse' : ''}"><span>${st.pile.length - st.pi}</span></div><div class="fside">${groups.slice(half).join('')}</div>
-        <p class="glog">${esc(ctx.msg || '')}</p>${goUI}</div>
-      ${shakeBar}
-      ${mine ? `<div class="gbottom">${panel(me, true)}<div class="ghand2 n${hand.length > 8 ? 5 : 4}">${hand.map(c => `<button class="hcb${myTurnNow && (fm.has(month(c)) || isJ(c)) ? ' match' : ''}" data-mv="${c}">${hwArt(c)}</button>`).join('')}</div></div>` : gwPanel}
-      <div class="gmoney">${st.act.map(i => { const d = ctx.debtOf ? ctx.debtOf(pl[i]) : 0; return `<span style="--pc:${ctx.colorOf(pl[i])}">${ctx.nameOf(pl[i])} ${money(i)}원${d > 0 ? `<small class="debt-mini"> 빚${short(d)}</small>` : ''}</span>`; }).join('')}${st.gw >= 0 ? `<span style="--pc:${ctx.colorOf(pl[st.gw])}">${ctx.nameOf(pl[st.gw])}(광팔이) ${money(st.gw)}원</span>` : ''}</div>
+      <div class="gfloor">${groups.join('')}<div class="deck${ctx.deckPulse ? ' deal-pulse' : ''}"><span>${st.pile.length - st.pi}</span></div>
+        <p class="glog">${esc(ctx.msg || '')}</p>${shakeBar}${goUI}</div>
+      ${mine ? `<div class="gbottom">${panel(me, true)}<div class="ghand2 ${handCls}${myTurnNow ? ' my' : ''}">${hand.map(c => `<button class="hcb${myTurnNow && (fm.has(month(c)) || isJ(c)) ? ' match' : ''}" data-mv="${c}">${hwArt(c)}</button>`).join('')}</div></div>` : gwPanel}
     </div>`;
   }
   gostop.table = gsTable;
+  // 내가 이겼을 때의 결과 화면 머리말: 나무 간판 + 획득 금액 + 보유 금액 (금화는 HwFX가 그린다)
+  gostop.winHead = function (st, me) {
+    const best = st.res && (st.res.go >= 3 || st.res.score >= 20);
+    return `<div class="wsign"><b>${best ? '최고의 승리!' : '승리!'}</b></div>
+      <p class="wlab">획득 금액</p><p class="wamt" data-count="${st.delta[me]}">+${won(st.delta[me])}원</p>
+      <p class="wlab">내 보유 금액</p><p class="wtot">${won(st.bank0[me] + st.delta[me])}원</p>`;
+  };
   // 결과 비교 무대 (고스톱): 승자가 먹은 패(총통이면 손패)와, 졌다면 내가 먹은 패
   gostop.stage = function (st, spec, me, ctx) {
     if (!st.over || !st.winIdx || !st.winIdx.length) return '';

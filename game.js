@@ -1317,11 +1317,11 @@ function mergeMoves() {
         }
       }
     } else if (kind === 'gostop') {
-      sfx()?.hwatuSnap();
       m.deckPulse = true;
       setTimeout(() => { if (O && O.mg === m) m.deckPulse = false; }, 320);
-      const ev = m.st.lastEv;
-      if (ev && ev.kind) voice()?.say(ev.kind, charOfSlot(m.spec.pl[ev.who]), ev.extra);
+      // 치는 소리·외침은 패가 바닥에 닿는 순간에 맞춰 HwMotion.play 가 낸다
+      const ev = m.st.lastEv, who = ev ? ev.who : m.st.lastMv ? m.st.lastMv.p : 0;
+      m.hwCue = { card: m.moves[m.moves.length - 1] < 100, ev, combo: m.st.combo, char: charOfSlot(m.spec.pl[who]) };
     }
     if (m.st.turn !== prevSt.turn && m.spec.pl[m.st.turn] !== O.slot) { m.pending = -1; m.lifted = false; }
   }
@@ -1353,7 +1353,7 @@ function mergeMoves() {
       const prevWin = O.lastEnd && O.lastEnd.kind === m.spec.kind ? O.lastEnd.winner : undefined;
       O.lastEnd = { kind: m.spec.kind, gid: m.spec.gid, bank, deltas, winner: m.st.winners.length ? m.st.winners[0] : prevWin };
       const mi = m.spec.pl.indexOf(O.slot);
-      if (mi >= 0 && deltas[mi]) toast(`${deltas[mi] > 0 ? '🏆 정산' : '정산'} ${wonStr(deltas[mi])}`, deltas[mi] > 0 ? 'plus' : 'minus');
+      if (mi >= 0 && deltas[mi]) setTimeout(() => toast(`${deltas[mi] > 0 ? '🏆 정산' : '정산'} ${wonStr(deltas[mi])}`, deltas[mi] > 0 ? 'plus' : 'minus'), m.spec.kind === 'gostop' ? fxms(gsEndMs(m)) : 0); // 고스톱은 승부 연출 뒤에
     }
     return;
   }
@@ -1365,8 +1365,12 @@ function mergeMoves() {
       if (m.st.over || !isCpu(m.spec.pl[m.st.turn])) return;
       m.mine.push([m.moves.length, G.cpu(m.st)]);
       mergeMoves(); pushPresence(); render();
-    }, fxms(1500));
+    }, fxms(m.spec.kind === 'gostop' ? 2200 : 1500)); // 고스톱은 패가 다 움직인 뒤에 둔다
   }
+}
+// 고스톱 마지막 수의 연출(패 이동 + 족보·스톱 외침)이 끝날 때까지 걸리는 시간
+function gsEndMs(m) {
+  return m.moves[m.moves.length - 1] >= 100 ? 1500 : 2700 + 950 * (m.st.combo || []).length;
 }
 function commitMiniMove(v) {
   const m = O && O.mg;
@@ -1751,7 +1755,11 @@ function renderMini() {
     app.innerHTML = `<div class="top slim"><button class="home" id="home" aria-label="대기실로"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linejoin="round"><path d="M3 11 12 3l9 8v10h-6v-6H9v6H3z"/></svg></button>
       <h1>${G.name}</h1><button class="chatmini" id="chatOpen2">${lc ? `<b style="color:${lc.slot >= 0 ? COLORS[lc.slot] : 'inherit'}">${esc(lc.me ? '나' : lc.name)}</b> ${esc(chatText(lc.text))}` : '채팅'}</button>${sndBtn()}</div>
       <div class="tbl tbl-${m.spec.kind}" style="${tStyle}">${G.table(st, m.spec, mySide, { nameOf, colorOf, debtOf: debtOfSlot, brOf: brOfSlot, msg, newBoardFrom: m.newBoardFrom, newHandFrom: m.newHandFrom, deckPulse: m.deckPulse })}</div>`;
-    if (hwFx) HwMotion.play(st);
+    if (hwFx) {
+      const cue = m.hwCue; m.hwCue = null;
+      const ch = cue ? cue.char : st.lastEv ? charOfSlot(pl[st.lastEv.who]) : 0;
+      HwMotion.play(st, cue, { gid: m.spec.gid, sfx: sfx(), say: (k, x) => voice()?.say(k, ch, x), speak: t => voice()?.speak(t, ch) });
+    }
     // 새 판 시작 시 카드 뭉치에서 나누어 주는 모션 (한 번만 실행)
     if (m.dealtGid !== m.spec.gid && (m.spec.kind === 'poker' || m.spec.kind === 'holdem') && !st.over && m.moves.length === 0) {
       m.dealtGid = m.spec.gid;
@@ -1793,7 +1801,7 @@ function renderMini() {
     stageHTML = G.stage(st, m.spec, mySide, { nameOf, colorOf, avatarOf: (s, mood) => econ() ? econ().renderAvatar(charOfSlot(s), lookOfSlot(s), mood, '', '') : '' });
   }
   if (st.over && !m.shown) {
-    const stageDelay = fxms(700), stageDur = fxms(1500);
+    const stageDelay = fxms(m.spec.kind === 'gostop' ? gsEndMs(m) : 700), stageDur = fxms(1500);
     if (stageHTML && !m.stageOn && !m.stageT) m.stageT = setTimeout(() => { if (O && O.mg === m) { m.stageOn = true; m.stageStart = Date.now(); render(); } }, stageDelay);
     m.shownT = m.shownT || setTimeout(() => { if (O && O.mg === m) { m.shown = true; render(); } }, stageHTML ? stageDelay + stageDur + fxms(1800) : fxms(1500));
   }
@@ -1808,11 +1816,13 @@ function renderMini() {
     if (resKind && !m.resultSfx) { m.resultSfx = true; playResultFX(resKind, myChar()); }
     const myDelta = O.lastEnd && O.lastEnd.gid === m.spec.gid && mySide >= 0 ? O.lastEnd.deltas[mySide] : (st.delta && mySide >= 0 ? st.delta[mySide] : 0);
     const castHTML = resKind && econ() ? renderResultCast(pl, O.slot, resKind, st.winners) : '';
-    app.insertAdjacentHTML('beforeend', `<div class="modal"><div class="res">${resKind ? banner(resKind, myChar()) : ''}${stageHTML ? `<div class="res-stage">${stageHTML}</div>` : ''}${castHTML}
-      ${mySide >= 0 ? `<p class="amt ${myDelta >= 0 ? 'plus' : 'minus'}">${myDelta >= 0 ? '+' : '-'}${Math.abs(myDelta).toLocaleString('ko-KR')}원</p>` : ''}<h2>${esc(msg)}</h2><p class="sub">${sub}</p>
+    const gwin = resKind === 'win' && typeof G.winHead === 'function' && window.HwFX; // 고스톱 승리: 나무 간판 + 금화
+    app.insertAdjacentHTML('beforeend', `<div class="modal${gwin ? ' gwin' : m.spec.kind === 'gostop' ? ' glose' : ''}">${gwin ? HwFX.stacks() : ''}<div class="res">${gwin ? G.winHead(st, mySide) : resKind ? banner(resKind, myChar()) : ''}${stageHTML ? `<div class="res-stage">${stageHTML}</div>` : ''}${castHTML}
+      ${mySide >= 0 && !gwin ? `<p class="amt ${myDelta >= 0 ? 'plus' : 'minus'}">${myDelta >= 0 ? '+' : '-'}${Math.abs(myDelta).toLocaleString('ko-KR')}원</p>` : ''}<h2>${esc(msg)}</h2><p class="sub">${sub}</p>
 
       ${isHost ? '' : '<p class="sub">방장이 한 판 더를 누르면 바로 시작해요.</p>'}
       <div class="btns" style="margin-top:14px"><button class="btn ghost" id="home">대기실</button>${isHost ? '<button class="btn" id="hostGo">한 판 더</button>' : '<button class="btn ghost" id="seeBoard">판 보기</button>'}</div></div></div>`);
+    if (gwin) { HwFX.coins(m.spec.gid); HwFX.count(m.spec.gid); }
   }
 }
 
