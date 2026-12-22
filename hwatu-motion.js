@@ -112,8 +112,9 @@
   function shout(cue, io, at) {
     if (!cue) return;
     const go = (t, kind, extra, talk) => later(t, () => { window.HwFX && HwFX.event(kind, extra); talk(); });
+    const say = () => cue.ev.kind === 'bomb' ? io.speak('폭탄!') : io.say(cue.ev.kind, cue.ev.extra);
     let t = at;
-    const evCall = () => { if (cue.ev && cue.ev.kind) { go(t, cue.ev.kind, cue.ev.extra, () => io.say(cue.ev.kind, cue.ev.extra)); t += ms(850); } };
+    const evCall = () => { if (cue.ev && cue.ev.kind) { go(t, cue.ev.kind, cue.ev.extra, say); t += ms(850); } };
     const last = cue.ev && cue.ev.kind === 'stop'; // 스톱은 족보를 외친 뒤에
     if (!last) evCall();
     (cue.combo || []).forEach(n => { go(t, 'combo', n, () => io.speak(n + '!')); t += ms(950); });
@@ -156,8 +157,9 @@
     if (mv) lastKey = key;
     const deckR = deck ? rectOf(deck) : snapData.deck;
 
-    const T_PLAY = ms(520), T_FLIP_AT = newMove ? ms(640) : 0, T_FLIP = ms(520);
-    const phaseB = newMove ? (mv.f != null ? T_FLIP_AT + T_FLIP + ms(220) : T_PLAY + ms(160)) : 0;
+    const played = newMove ? mv.ms || [mv.m] : [], nP = played.length; // 폭탄은 3장을 연달아 친다
+    const T_PLAY = ms(520), T_FLIP_AT = newMove ? (nP ? ms(640 + (nP - 1) * 130) : ms(60)) : 0, T_FLIP = ms(520);
+    const phaseB = newMove ? (mv.f != null ? T_FLIP_AT + T_FLIP + ms(220) : T_PLAY + ms(160 + Math.max(0, nP - 1) * 130)) : 0;
     const T_CAP = ms(420);
     const isCap = z => z && z.indexOf('cap') === 0;
 
@@ -189,7 +191,7 @@
     now.forEach((c, id) => {
       const o = snapData.cards.get(id);
       const cap = captured.has(id);
-      const isPlayed = newMove && id === mv.m, isFlipped = newMove && id === mv.f;
+      const pi = played.indexOf(id), isPlayed = pi >= 0, isFlipped = newMove && id === mv.f;
       const moved = o && (Math.abs(o.rect.x - c.rect.x) > 3 || Math.abs(o.rect.y - c.rect.y) > 3 || Math.abs(o.rect.w - c.rect.w) > 2);
       if (o && !moved && !cap) return;
       const face = c.el;
@@ -202,7 +204,8 @@
         // 쪽: 뒤집은 패는 방금 낸 패 위에 떨어진다
         const jjok = !meet && cap && isFlipped && now.get(mv.m) && now.get(mv.m).month === c.month ? openSpot() : null;
         const land = meet || (jjok ? { ...jjok, x: jjok.x + jjok.w * .24, y: jjok.y + jjok.h * .1 } : cap ? openSpot() : c.rect);
-        const t0 = isFlipped ? T_FLIP_AT : 0, t1 = isFlipped ? T_FLIP_AT + T_FLIP : T_PLAY;
+        if (pi > 0) { land.x += land.w * .2 * pi; land.y += land.h * .05 * pi; }
+        const t0 = isFlipped ? T_FLIP_AT : ms(Math.max(0, pi) * 130), t1 = isFlipped ? T_FLIP_AT + T_FLIP : t0 + T_PLAY;
         let s, r0 = 0;
         if (isFlipped) { s = deckR || c.rect; r0 = 180; }
         else if (o) s = o.rect;
@@ -215,7 +218,7 @@
         pts.push(...slam(t0, t1, land, r0));
         if (cap) pts.push(...toCap(land));
         else if (land !== c.rect) pts.push({ t: phaseB, r: land }, { t: phaseB + ms(200), r: c.rect });
-        opt = { z: isFlipped ? 93 : 92, trail: [t0 + (t1 - t0) * .3, t1] };
+        opt = { z: isFlipped ? 95 : 92 + Math.max(0, pi), trail: [t0 + (t1 - t0) * .3, t1] };
         strike(t1, land, !!(meet || jjok));
       } else if (o && cap) {                     // 바닥에 있던 짝패 / 뺏긴 피: 가만히 있다가 점수 영역으로
         pts = [{ t: 0, r: o.rect }, ...toCap(o.rect)];
