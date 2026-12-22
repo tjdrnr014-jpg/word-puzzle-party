@@ -16,3 +16,16 @@
 - `tile.js` : 쌓기 모양 12가지, 문제 만들기(항상 풀 수 있게), 규칙, 판 그리기. 화면 연결은 `game.js`의 '타일 맞추기' 부분
 - `tile-art.js` : 타일 그림 42종 (직접 그린 SVG). 한자 윤곽은 LXGW WenKai TC Bold ([SIL Open Font License 1.1](https://openfontlicense.org))에서 옮겼습니다.
 - 혼자 하기 · 같이하기(받침을 함께 쓰며 한 판 치우기) · 겨루기(같은 판을 먼저 치우면 승리)
+
+## 낱말 퀴즈 (새 게임)
+
+원래의 낱말 퍼즐과 따로 있는 게임입니다. 낱말 8,864개, 뜻풀이와 문제 3,117개로 만들었어요.
+
+- 놀이 10가지: 뜻풀이 십자말, 먼저 풀기, 땅따먹기 십자말, 스피드 퀴즈, 초성 퀴즈, 이모지 퀴즈, 낱말 찾기, 오늘의 낱말, 끝말잇기, 낱말 파티
+- 파일: `words.js`(낱말), `clues.js`(뜻풀이), `quiz-extra.js`(사자성어·속담·신조어·난센스·그림 문제), `quiz.js`(문제 만들기), `quiz-meta.js`(기록과 모으기), `quiz-ui.js`(진행과 화면), `quiz.css`
+- 뜻풀이 더하기: `clues.js`에 `낱말:뜻` 한 줄을 넣어요. 앞에 `*`를 붙이면 고수부터 나오는 어려운 낱말이에요. 낱말은 `words.js`에도 있어야 해요.
+- 낱말이나 규칙을 바꾸면 `quiz.js`의 `VER`와 `sw.js`의 `CACHE` 숫자를 하나씩 올려요.
+
+### 끝말잇기 사전 출처
+
+`chain-words.txt`의 낱말 목록은 [hunspell-dict-ko](https://github.com/spellcheck-ko/hunspell-dict-ko) 2.0.0(npm `dictionary-ko`)의 명사에서 두~다섯 글자 낱말을 골라 만들었습니다. 원본 낱말 자료는 국립국어원 자료 등을 바탕으로 하며 CC BY-SA 4.0 / CC BY-SA 2.0 KR(일부 MPL·GPL·LGPL) 조건을 따릅니다. 이 목록도 같은 CC BY-SA 4.0 조건으로 나눕니다.
