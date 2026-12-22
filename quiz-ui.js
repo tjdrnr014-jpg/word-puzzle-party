@@ -1,21 +1,32 @@
-// 낱말 퀴즈: 놀이 모드 10가지의 진행, 온라인 맞추기, 화면. 문제는 quiz.js, 기록과 모으기는 quiz-meta.js
+// 낱말 퀴즈·퍼즐: 놀이 모드 18가지의 진행, 온라인 맞추기, 화면. 문제는 quiz.js, 기록과 모으기는 quiz-meta.js
 // 각자 자기 답을 접속 정보(presence)의 qz 에 싣고, 모두의 qz 를 합쳐 같은 판을 만든다. 글자 하나하나가 아니라 맞힌 낱말만 보낸다.
 (function () {
   const Z = window.QZ, M = window.QuizMeta;
   let A, Q = null, esc, root;
+  // tab: 고르는 창에서 어느 묶음에 보이는가, base: 진행 방식이 같은 놀이, blk: 뜻풀이 대신 글자 블록을 채운다
   const MODES = {
-    cross: { n: '뜻풀이 십자말', i: '🧩', d: '뜻을 읽고 다 함께 칸을 채워요', board: 1, coop: 1, tp: 1 },
-    race: { n: '먼저 풀기', i: '🏁', d: '같은 십자말을 각자! 먼저 끝내면 승리', board: 1, tp: 1 },
-    land: { n: '땅따먹기 십자말', i: '🚩', d: '맞힌 칸은 내 땅. 겹친 칸은 뺏을 수 있어요', board: 1, tp: 1 },
-    speed: { n: '스피드 퀴즈', i: '⚡', d: '60초 동안 뜻에 맞는 낱말 고르기', tp: 1 },
-    cho: { n: '초성 퀴즈', i: '🔤', d: '초성만 보고 먼저 맞히기 10문제', tp: 1 },
-    emoji: { n: '이모지 퀴즈', i: '😀', d: '그림을 보고 60초 동안 맞히기' },
-    find: { n: '낱말 찾기', i: '🔍', d: '글자판에 숨은 낱말을 줄 그어 찾기', tp: 1 },
-    word: { n: '오늘의 낱말', i: '🟩', d: '자음·모음 6개, 6번 안에 맞히기', nolv: 1 },
-    chain: { n: '끝말잇기', i: '🔗', d: '사전에 있는 낱말로 이어 가기' },
-    party: { n: '낱말 파티', i: '🎉', d: '다섯 가지 놀이를 이어서, 점수 합산', tp: 1 }
+    block: { n: '글자 블록 퍼즐', i: '🧱', d: '빈칸에 글자 블록을 채워 낱말 완성', tab: 0, base: 'cross', blk: 1, board: 1, coop: 1, tp: 1, how: ['몇 글자만 보이는 낱말판이에요. 아래 블록으로 빈칸을 모두 채우세요.', '채울 낱말을 누르고 블록을 차례로 누르세요. 판에 들어갈 글자가 모두 아래에 있어요.', '낱말이 완성되면 색이 바뀌고, 틀리면 블록이 돌아와요.', '친구가 있으면 한 판을 같이 채워요.'] },
+    brace: { n: '블록 먼저 채우기', i: '🏎️', d: '같은 블록판을 각자! 먼저 채우면 승리', tab: 0, base: 'race', blk: 1, board: 1, tp: 1, how: ['모두 똑같은 블록판을 따로 받아요.', '가장 먼저 다 채운 사람이 이겨요.', '세 번 이어서 맞히면 아이템을 얻어요.'] },
+    bland: { n: '블록 땅따먹기', i: '🏴', d: '완성한 낱말 칸이 내 땅이 돼요', tab: 0, base: 'land', blk: 1, board: 1, tp: 1, how: ['한 판을 나눠 채워요. 완성한 낱말의 칸은 내 땅이에요.', '겹치는 칸은 나중에 완성한 사람이 가져가요.', '판이 다 차면 땅이 넓은 사람이 이겨요.'] },
+    wheel: { n: '낱말 바퀴', i: '🎯', d: '바퀴의 글자를 이어 숨은 낱말 찾기', tab: 0, coop: 1, how: ['바퀴의 글자를 손가락으로 죽 이어 낱말을 만드세요.', '하나씩 누른 다음 가운데 확인을 눌러도 돼요.', '빈칸에 맞는 낱말이면 칸이 채워지고, 사전에 있는 다른 낱말이면 보너스 점수를 받아요.'] },
+    group: { n: '끼리끼리', i: '🧺', d: '같은 종류 낱말을 네 개씩 묶기', tab: 0, coop: 1, how: ['섞여 있는 낱말에서 같은 종류 네 개를 고르세요.', '네 개를 고르고 묶기를 누르면 맞는지 알려 드려요.', '세 개만 맞으면 하나가 다르다고 알려 드려요. 틀려도 계속할 수 있어요.'] },
+    find: { n: '낱말 찾기', i: '🔍', d: '글자판에 숨은 낱말을 줄 그어 찾기', tab: 0, tp: 1, how: ['글자판에서 아래 낱말을 찾아 손가락으로 줄을 그으세요.', '가로, 세로, 대각선으로 숨어 있어요.', '긴 낱말을 찾을수록 점수가 커요.'] },
+    cross: { n: '뜻풀이 십자말', i: '🧩', d: '뜻을 읽고 다 함께 칸을 채워요', tab: 1, board: 1, coop: 1, tp: 1, how: ['뜻을 읽고 아래 글자 블록으로 답을 쓰세요.', '가짜 글자도 섞여 있어요.', '막히면 힌트를 쓰세요. 40초 동안 막히면 반값이에요.'] },
+    race: { n: '먼저 풀기', i: '🏁', d: '같은 십자말을 각자! 먼저 끝내면 승리', tab: 1, board: 1, tp: 1, how: ['모두 똑같은 십자말을 따로 풀어요.', '가장 먼저 끝낸 사람이 이겨요. 틀리면 3초 쉬어요.'] },
+    land: { n: '땅따먹기 십자말', i: '🚩', d: '맞힌 칸은 내 땅. 겹친 칸은 뺏을 수 있어요', tab: 1, board: 1, tp: 1, how: ['한 십자말을 나눠 풀어요. 맞힌 칸은 내 땅이에요.', '겹치는 칸은 나중에 맞힌 사람이 가져가요.'] },
+    chain: { n: '끝말잇기', i: '🔗', d: '사전에 있는 낱말로 이어 가기', tab: 1, how: ['앞 낱말의 끝 글자로 시작하는 낱말을 쓰세요.', '두 번 못 이으면 탈락이에요. 뒤로 갈수록 시간이 짧아져요.'] },
+    word: { n: '오늘의 낱말', i: '🟩', d: '자음·모음 6개, 6번 안에 맞히기', tab: 1, nolv: 1, how: ['자음과 모음 여섯 개로 된 낱말을 여섯 번 안에 맞히세요.', '초록은 자리까지 맞음, 노랑은 자리만 다름, 회색은 없음이에요.'] },
+    party: { n: '낱말 파티', i: '🎉', d: '다섯 가지 놀이를 이어서, 점수 합산', tab: 1, tp: 1, how: ['판마다 다른 놀이 다섯 가지를 이어서 해요.', '등수대로 점수를 받고, 다 더해서 1등을 가려요.'] },
+    speed: { n: '스피드 퀴즈', i: '⚡', d: '60초 동안 뜻에 맞는 낱말 고르기', tab: 2, tp: 1, how: ['60초 동안 뜻에 맞는 낱말을 고르세요.', '이어서 맞힐수록 점수가 커져요.'] },
+    spell: { n: '맞춤법 퀴즈', i: '✍️', d: '60초 동안 바른 말 고르기', tab: 2, nolv: 1, how: ['둘 가운데 맞춤법에 맞는 말을 고르세요.', '틀리면 까닭을 알려 드려요.'] },
+    match: { n: '뜻 짝맞추기', i: '🧲', d: '60초 동안 낱말과 뜻을 이어요', tab: 2, tp: 1, how: ['왼쪽 낱말과 오른쪽 뜻을 하나씩 눌러 이으세요.', '한 묶음을 다 이으면 새 묶음이 나와요.'] },
+    cho: { n: '초성 퀴즈', i: '🔤', d: '초성만 보고 먼저 맞히기 10문제', tab: 2, tp: 1, how: ['초성만 보고 낱말을 맞히세요.', '먼저 맞힌 사람이 점수를 가져가요.'] },
+    emoji: { n: '이모지 퀴즈', i: '😀', d: '그림을 보고 60초 동안 맞히기', tab: 2, how: ['그림을 보고 떠오르는 낱말을 쓰세요.', '7초가 지나면 초성이 나와요.'] },
+    boss: { n: '괴물 물리치기', i: '👾', d: '맞힐 때마다 공격! 힘을 합쳐 이겨요', tab: 2, coop: 1, tp: 1, how: ['뜻에 맞는 낱말을 고르면 괴물의 힘이 줄어요. 세 번 이어서 맞히면 두 배로 공격해요.', '틀리면 괴물이 잠깐 얼려요.', '시간이 끝나기 전에 힘을 0으로 만드세요. 문제는 사람마다 달라요.'] }
   };
-  const ROUNDS = ['speed', 'cho', 'emoji', 'find', 'land'], SOLO_ROUNDS = ['speed', 'cho', 'emoji', 'find', 'cross'];
+  const TABS = ['🧱 퍼즐', '🧩 십자말·잇기', '⚡ 빨리 맞히기'];
+  const POOL = ['speed', 'cho', 'emoji', 'find', 'spell', 'match'], SHARE = ['cross', 'land', 'find', 'wheel', 'group'], QUICK = ['speed', 'emoji', 'spell', 'match'];
+  const BOSS = [['🐙', '먹물 문어'], ['🐉', '받아쓰기 용'], ['👹', '심술 도깨비'], ['🧟', '졸린 좀비'], ['🦖', '글자 공룡'], ['👻', '깜깜 유령']];
   const PTS = [5, 3, 2, 1], CPU = 90;
   const ITEMS = { ink: ['🦑', '먹물', '앞선 사람 화면에 먹물 4초'], ice: ['🧊', '얼음', '앞선 사람을 3초 얼리기'], shield: ['🛡️', '방패', '다음 공격을 한 번 막기'], dbl: ['✖️2', '두 배', '다음 정답 점수 두 배'], key: ['🔑', '열쇠', '글자 하나 공짜로 열기'] };
   const HUE = { 음식: 22, 동물: 95, 스포츠: 205, 생활상식: 265, '자연·날씨': 160, '직업·장소': 230, '나라·도시': 190, 우리나라: 350, '역사·전통': 32, '동화·이야기': 285, '사람·마음': 335, '옷·꾸미기': 310, '학교·과학': 175, '음악·놀이': 250, '탈것·교통': 215, 사자성어: 40, 속담: 75, 신조어: 295, 난센스: 325 };
@@ -24,12 +35,14 @@
 
   const O = () => A.O(), S = () => A.S(), sfx = () => A.sfx(), now = () => Date.now();
   const int = (v, a = 0, b = 1e9) => Math.max(a, Math.min(b, Math.floor(+v) || 0));
-  const opt = () => { const o = A.store.get('quizOpt', {}) || {}; return { m: MODES[o.m] ? o.m : 'cross', lv: int(o.lv || 1, 1, 4), topic: Z.ALL_TOPICS.includes(o.topic) ? o.topic : '' }; };
+  const opt = () => { const o = A.store.get('quizOpt', {}) || {}; return { m: MODES[o.m] ? o.m : 'block', lv: int(o.lv || 1, 1, 4), topic: Z.ALL_TOPICS.includes(o.topic) ? o.topic : '' }; };
   const setOpt = o => { A.store.set('quizOpt', Object.assign(opt(), o)); if (O() && O().host) A.pushPresence(); };
   const humans = () => A.players().map(p => p.presence.s).filter(s => s >= 0 && s < 4);
   const isCpu = s => s >= 90;
-  const vs = () => Q.pl.length > 1 && !MODES[Q.m].coop;       // 겨루는 판
-  const hasItems = () => vs() && !isCpu(Q.pl[1]) && ['race', 'land', 'speed', 'emoji', 'find'].includes(Q.m); // 아이템을 쓰는 판
+  const coop = () => !!MODES[Q.id].coop || Q.o.stage >= 0;    // 같이하는 판. 여행 지도에서는 모든 놀이를 함께 한다
+  const vs = () => Q.pl.length > 1 && !coop();                // 겨루는 판
+  const hurry = () => QUICK.includes(Q.m);                    // 시간 안에 점수를 모으는 판
+  const hasItems = () => vs() && !isCpu(Q.pl[1]) && ['race', 'land', 'speed', 'emoji', 'find', 'spell', 'match'].includes(Q.m); // 아이템을 쓰는 판
   const multi = () => humans().length > 1;
 
   // ---------- 판 시작 ----------
@@ -43,56 +56,73 @@
     let pl = humans(); if (!pl.includes(O().slot)) pl.push(O().slot);
     pl = [...new Set(pl)].slice(0, 4);
     let { m, lv, topic, party } = o, seed = Math.floor(Math.random() * 1e9), avoid = M.avoid();
-    if (o.stage >= 0) { const s = Z.stage(o.stage), lap = Math.floor(o.stage / Z.STOPS.length); m = 'cross'; lv = Math.min(4, s.lv + lap); topic = s.topic; seed = s.seed; avoid = M.banned(); }
-    if (o.daily) { m = 'cross'; lv = [2, 1, 2, 2, 3, 3, 3][M.today() % 7]; topic = ''; seed = M.today() * 6151; avoid = M.banned(); }
-    if (m === 'party') { if (!party) party = { r: 0, tot: {} }; m = (pl.length > 1 ? ROUNDS : SOLO_ROUNDS)[party.r]; }
-    if (pl.length < 2 && (m === 'land' || m === 'chain')) pl.push(CPU);
-    const spec = { gid: Math.random().toString(36).slice(2, 10), kind: 'quiz', pl, seed, opt: { m, lv, topic, stage: o.stage, daily: o.daily ? 1 : 0, day: M.today(), today: m === 'word' && (o.today || pl.length < 2 && M.d.word.d !== M.today()) ? 1 : 0, stake: A.stakeOf('quiz'), party: party || null, ver: Z.VER } };
+    if (o.stage >= 0) { const s = Z.stage(o.stage), lap = Math.floor(o.stage / Z.STOPS.length); m = s.m; lv = Math.min(4, s.lv + lap); topic = s.topic; seed = s.seed; avoid = M.banned(); }
+    if (o.daily) { m = ['block', 'cross', 'wheel'][M.today() % 3]; lv = [2, 1, 2, 2, 3, 3, 3][M.today() % 7]; topic = ''; seed = M.today() * 6151; avoid = M.banned(); }
+    if (m === 'party') { if (!party) party = { r: 0, tot: {}, l: Z.shuffle(POOL, Math.random).slice(0, 4).concat(pl.length > 1 ? 'bland' : 'block') }; m = party.l[party.r]; }
+    if (pl.length < 2 && (m === 'land' || m === 'bland' || m === 'chain')) pl.push(CPU);
+    const spec = { gid: Math.random().toString(36).slice(2, 10), kind: 'quiz', pl, seed, opt: { m, lv, topic, stage: o.stage, daily: o.daily ? 1 : 0, day: M.today(), today: m === 'word' && (o.today || pl.length < 2 && M.d.word.d !== M.today()) ? 1 : 0, stake: A.stakeOf('quiz'), party: party || null, calm: M.d.calm ? 1 : 0, ver: Z.VER } };
     if (MODES[m].board) spec.opt.pz = Z.pack(Z.cross(seed, lv, topic, avoid));
     start(spec);
   }
   function clean(raw) { // 받은 판 정보를 믿지 않고 하나씩 확인한다
     const o = raw && raw.opt; if (!o || !MODES[o.m] || o.m === 'party' || !Array.isArray(raw.pl)) return null;
-    const s = { gid: String(raw.gid).slice(0, 16), kind: 'quiz', pl: raw.pl.slice(0, 5).map(x => int(x, 0, 99)), seed: +raw.seed | 0, opt: { m: o.m, lv: int(o.lv, 1, 4), topic: Z.ALL_TOPICS.includes(o.topic) ? o.topic : '', stage: Number.isInteger(o.stage) && o.stage >= 0 ? Math.min(o.stage, 9999) : -1, daily: o.daily ? 1 : 0, day: int(o.day), today: o.today ? 1 : 0, stake: int(o.stake, 0, 10000), party: null, ver: int(o.ver) } };
-    if (o.party && typeof o.party === 'object') { const tot = {}; s.pl.forEach(x => { tot[x] = int(o.party.tot && o.party.tot[x]); }); s.opt.party = { r: int(o.party.r, 0, 4), tot }; }
+    const s = { gid: String(raw.gid).slice(0, 16), kind: 'quiz', pl: raw.pl.slice(0, 5).map(x => int(x, 0, 99)), seed: +raw.seed | 0, opt: { m: o.m, lv: int(o.lv, 1, 4), topic: Z.ALL_TOPICS.includes(o.topic) ? o.topic : '', stage: Number.isInteger(o.stage) && o.stage >= 0 ? Math.min(o.stage, 9999) : -1, daily: o.daily ? 1 : 0, day: int(o.day), today: o.today ? 1 : 0, stake: int(o.stake, 0, 10000), party: null, calm: o.calm ? 1 : 0, ver: int(o.ver) } };
+    if (o.party && typeof o.party === 'object') { const l = o.party.l; if (!Array.isArray(l) || l.length !== 5 || l.some(x => !MODES[x] || x === 'party')) return null; const tot = {}; s.pl.forEach(x => { tot[x] = int(o.party.tot && o.party.tot[x]); }); s.opt.party = { r: int(o.party.r, 0, 4), tot, l: l.slice() }; }
     if (MODES[o.m].board) { if (!Z.unpack(o.pz)) return null; s.opt.pz = o.pz; }
     return s;
   }
   // 방장이 시작한 판을 따라 시작한다. 함께 풀기는 중간에도 들어올 수 있고, 겨루기는 처음부터 있던 사람만 한다
   function follow(raw) {
     const s = clean(raw); if (!s || Q && Q.gid === s.gid) return false;
-    if (!MODES[s.opt.m].coop && !s.pl.includes(O().slot)) return false;
+    if (!MODES[s.opt.m].coop && s.opt.stage < 0 && !s.pl.includes(O().slot)) return false;
     if (s.opt.ver !== Z.VER) A.toast('방장과 앱 버전이 달라요. 새로고침해 주세요', 'warn');
     start(s); return true;
   }
   function start(raw) {
     const spec = clean(raw); if (!spec) return;
     drop(); A.clearGames();
-    const o = spec.opt, m = o.m, timed = !['cross', 'word'].includes(m);
-    Q = O().quiz = { spec, gid: spec.gid, m, o, lv: o.lv, topic: o.topic, pl: spec.pl, seed: spec.seed, t0: now() + (timed ? 3200 : 0), last: now(), score: 0, right: 0, miss: 0, combo: 0, top: 0, done: 0, over: false, shown: false, solved: new Map(), fill: {}, open: new Set(), wiped: new Set(), cho: new Set(), used: { cho: 0, wipe: 0, letter: 0, word: 0 }, items: [], fx: {}, log: [], seen: new Set(), ask: -1, asks: {}, got: [], freeze: 0, mine: [] };
+    const o = spec.opt, id = o.m, m = MODES[id].base || id, blk = !!MODES[id].blk, timed = !['cross', 'word', 'wheel', 'group'].includes(m);
+    Q = O().quiz = { spec, gid: spec.gid, id, m, blk, o, lv: o.lv, topic: o.topic, pl: spec.pl, seed: spec.seed, t0: now() + (timed ? 3200 : 0), last: now(), score: 0, right: 0, miss: 0, combo: 0, top: 0, done: 0, over: false, shown: false, solved: new Map(), fill: {}, open: new Set(), wiped: new Set(), cho: new Set(), used: { cho: 0, wipe: 0, letter: 0, word: 0 }, items: [], fx: {}, log: [], seen: new Set(), ask: -1, asks: {}, got: [], freeze: 0, mine: [], hits: {}, golds: 0, gold: -1, bonusW: [] };
     if (MODES[m].board) { Q.board = Z.unpack(o.pz); Q.words = Q.board.words; Q.clues = Q.words.map(x => Z.clue(x.w, o.topic, o.lv)); Q.order = Object.keys(Q.board.cells).sort((a, b) => { const p = Q.board.cells[a], q = Q.board.cells[b]; return p.r - q.r || p.c - q.c; }); Q.sel = 0; }
-    if (m === 'speed' || m === 'cho' || m === 'emoji') { Q.qs = Z.questions(m, Q.seed, o.topic, o.lv, m === 'cho' ? (o.party ? 6 : 10) : 60); Q.qi = 0; Q.qAt = Q.t0; Q.limit = m === 'cho' ? 20000 : o.party ? 40000 : 60000; Q.wins = {}; }
+    if (blk) { const g = Z.given(Q.board, Q.seed, o.lv); g.forEach(k => Q.open.add(k)); Q.pool = Z.blocks(Q.board, g, Q.seed); Q.clues = Q.words.map(x => ({ tag: '블록', text: Z.groupOf(x.w) ? `'${Z.groupOf(x.w)}' 낱말이에요` : `'${Z.topicOf(x.w)}' 낱말이에요`, cat: '' })); }
+    if (m === 'speed' || m === 'cho' || m === 'emoji') { Q.qs = Z.questions(m, Q.seed, o.topic, o.lv, m === 'cho' ? (o.party ? 6 : 10) : 60); Q.wins = {}; }
+    if (m === 'spell') Q.qs = Z.spells(Q.seed, 90);
+    if (m === 'match') { Q.qs = Z.matches(Q.seed, o.topic, o.lv); Q.mt = { a: '', b: '', ok: [] }; }
+    if (m === 'boss') { Q.qs = Z.questions('speed', Q.seed + O().slot * 977, o.topic, o.lv, 60); Q.hp = (7 + o.lv * 2) * Math.max(1, Q.pl.length); Q.who = BOSS[Math.abs(o.stage >= 0 ? Math.floor(o.stage / 10) : Q.seed) % BOSS.length]; }
+    if (Q.qs) { Q.qi = 0; Q.qAt = Q.t0; Q.limit = (m === 'cho' ? 20000 : m === 'boss' ? 84000 - o.lv * 6000 : o.party ? 40000 : 60000) * (o.calm && Q.pl.length < 2 ? 1.5 : 1); }
+    if (m === 'wheel') { const w = Z.wheel(Q.seed, o.lv); Q.words = w.words; Q.letters = w.letters; Q.ring = w.letters.map((_, i) => i); Q.wh = []; loadDict(); }
+    if (m === 'group') { const g = Z.groups(Q.seed, o.lv); Q.words = g.words; Q.cards = g.cards; Q.pickd = []; }
     if (m === 'find') { Q.grid = Z.findGrid(Q.seed, o.topic, o.lv); Q.words = Q.grid.words; }
+    if (Q.words && m !== 'group') Q.gold = Math.abs(Q.seed >> 3) % Q.words.length;
     if (m === 'word') { Q.ans = o.today ? Z.todayWord(o.day) : Z.SIX[Math.abs(Q.seed) % Z.SIX.length]; Q.key = Z.jamo(Q.ans); Q.rows6 = []; Q.typing = ''; }
     if (m === 'chain') { Q.moves = new Map(); Q.turnN = -1; loadDict(); }
-    S().screen = 'quiz'; S().qsheet = '';
+    resume(); S().screen = 'quiz'; S().qsheet = '';
+    if (!M.d.seen[id]) { M.d.seen[id] = 1; if (!timed && !multi()) S().qsheet = 'how'; }
     M.count('games'); if (multi()) M.count('friend');
     clearInterval(Q.iv); Q.iv = setInterval(tick, 150); M.bgm(true);
     merge(); A.pushPresence(); A.render();
+  }
+  // 혼자 하던 십자말과 블록판(여행 지도, 오늘의 퍼즐)은 저장해 두었다가 이어서 한다
+  const keepable = () => Q.board && Q.m === 'cross' && (Q.o.stage >= 0 || Q.o.daily) && !multi();
+  function keep(clear) { if (!keepable()) return; M.d.keep = clear || !Q.solved.size && Q.open.size === (Q.blk ? Q.order.length - Q.pool.length : 0) ? null : { k: Q.id + Q.o.pz, s: packSolved(), o: [...Q.open].map(k => Q.order.indexOf(k)), t: now() - Q.t0, p: Q.score, u: Q.used, x: Q.miss }; M.save(); }
+  function resume() {
+    const k = M.d.keep; if (!k || !keepable() || k.k !== Q.id + Q.o.pz) return; Q.t0 = now() - int(k.t); Q.score = int(k.p); Q.miss = int(k.x); Object.assign(Q.used, k.u);
+    k.o.forEach(i => { if (Q.order[i]) Q.open.add(Q.order[i]); }); k.s.split('|').forEach(x => { const m = x.split('.'); if (Q.words[+m[0]]) Q.solved.set(+m[0], { s: O().slot, t: parseInt(m[2], 36) || 1 }); }); if (Q.solved.has(0)) selectNext(); A.toast('하던 데서 이어서 해요');
   }
   function drop() { if (Q) { clearInterval(Q.iv); clearTimeout(Q.t); M.bgm(false); } Q = null; if (O()) O().quiz = null; }
 
   let dict = null, dictP = null;
   function loadDict() {
     if (dict || dictP) return;
-    dictP = fetch('./chain-words.txt').then(r => { if (!r.ok) throw 0; return r.text(); }).then(t => { dict = Z.chainDict(t); }, () => { A.toast('사전을 불러오지 못했어요. 인터넷을 확인해 주세요', 'warn'); }).then(() => { dictP = null; if (Q && Q.m === 'chain') { Q.t0 = Math.max(Q.t0, now() + 500); if (dict) A.render(); } });
+    dictP = fetch('./chain-words.txt').then(r => { if (!r.ok) throw 0; return r.text(); }).then(t => { dict = Z.chainDict(t); }, () => { A.toast('사전을 불러오지 못했어요. 인터넷을 확인해 주세요', 'warn'); }).then(() => { dictP = null; if (Q && Q.m === 'wheel') return; if (Q && Q.m === 'chain') { Q.t0 = Math.max(Q.t0, now() + 500); if (dict) A.render(); } });
   }
 
   // ---------- 온라인으로 보내고 합치기 ----------
   const packSolved = () => [...Q.solved].map(([i, e]) => [i, e.s, e.t.toString(36)].join('.')).join('|');
   function presence() {
     const p = { p: Q.score, n: Q.right, d: Q.done, a: Q.ask + 1, x: Q.log.slice(-4).join('|') };
-    if (Q.m === 'cross' || Q.m === 'land' || Q.m === 'find') p.s = packSolved();
+    if (SHARE.includes(Q.m)) p.s = packSolved();
+    if (Q.m === 'boss') { p.t = Math.max(0, Math.floor((now() - Q.t0) / 1000)); p.h = Q.hit || 0; if (Q.lost) p.l = 1; }
     if (Q.m === 'race') p.n = Q.solved.size;
     if (Q.m === 'cross') p.o = [...Q.open].map(k => Q.order.indexOf(k)).join('.');
     if (Q.m === 'cho') p.w = Q.mine.map(e => e[0] + '.' + e[1].toString(36)).join('|');
@@ -110,15 +140,16 @@
     for (const p of O().peers) {
       const z = p.presence.qz, s = p.presence.s; if (p.sameTab || p.presence.gid !== Q.gid || !z || typeof z !== 'object') continue;
       const each = (v, re, f) => { if (typeof v === 'string' && v.length < 3000) v.split('|').forEach(x => { const m = re.exec(x); if (m) f(m); }); };
-      if (Q.words && Q.m !== 'race') each(z.s, /^(\d{1,2})\.(\d{1,2})\.([0-9a-z]{1,7})$/, m => { const t = parseInt(m[3], 36); if (Q.m === 'cross' && t < 864e5 && t > now() - Q.t0) Q.t0 = now() - t - 1; if (+m[1] < Q.words.length && claim(+m[1], +m[2], t)) ch = true; }); // 늦게 들어온 사람은 시계를 먼저 온 사람에 맞춘다
+      if (Q.words && Q.m !== 'race') each(z.s, /^(\d{1,2})\.(\d{1,2})\.([0-9a-z]{1,7})$/, m => { const t = parseInt(m[3], 36); if (coop() && t < 864e5 && t > now() - Q.t0) Q.t0 = now() - t - 1; if (+m[1] < Q.words.length && claim(+m[1], +m[2], t)) ch = true; }); // 늦게 들어온 사람은 시계를 먼저 온 사람에 맞춘다
       if (Q.m === 'cross' && typeof z.o === 'string') z.o.split('.').forEach(i => { const k = i !== '' && Q.order[+i]; if (k && !Q.open.has(k)) { Q.open.add(k); ch = true; } });
+      if (Q.m === 'boss') { const h = int(z.h, 0, 999); if (h > (Q.hits[s] || 0)) { Q.hits[s] = h; ch = true; bossHit(); } if (z.l && p.presence.h) Q.lost = true; if (int(z.t, 0, 3600) * 1000 > now() - Q.t0 + 1500) Q.t0 = now() - z.t * 1000; }
       if (Q.m === 'cho') each(z.w, /^(\d{1,2})\.([0-9a-z]{1,6})$/, m => { if (+m[1] < Q.qs.length && choWin(+m[1], s, parseInt(m[2], 36))) ch = true; });
       if (Q.m === 'chain') each(z.l, /^(\d{1,3}):(\d{1,2}):([가-힣]{2,5}|-)$/, m => { if (chainPut(+m[1], +m[2], m[3])) ch = true; });
       each(z.x, /^(\d{1,3})\.(ink|ice)\.(\d{1,2})$/, m => { const id = s + ':' + m[1]; if (Q.seen.has(id)) return; Q.seen.add(id); if (+m[3] === O().slot && !Q.done) hitBy(m[2], s); });
       if (Q.m === 'cross') { const a = int(z.a) - 1; if (Q.asks[s] !== a) { Q.asks[s] = a; if (a >= 0 && Q.words[a] && !Q.solved.has(a)) { A.toast(`🙋 ${A.nameOf(s)}님이 ${label(a)} 문제를 도와 달래요!`); sfx()?.lift(); } ch = true; } }
     }
-    if (Q.solved.size > before) { sfx()?.cardLand(); Q.last = now(); fillCrossed(); }
-    if (ch && (Q.m === 'cross' || Q.m === 'land' || Q.m === 'find')) A.pushPresence(); // 합친 결과를 다시 실어 늦게 온 사람도 볼 수 있게
+    if (Q.solved.size > before) { sfx()?.cardLand(); Q.last = now(); fillCrossed(); if (Q.pickd) Q.pickd = Q.pickd.filter(c => !Q.solved.has(Q.cards[c].g)); if (Q.blk) delete Q.fill[Q.sel]; }
+    if (ch && SHARE.includes(Q.m)) A.pushPresence(); // 합친 결과를 다시 실어 늦게 온 사람도 볼 수 있게
     check();
   }
   const cellDone = k => Q.open.has(k) || Q.board.cells[k].words.some(i => Q.solved.has(i));
@@ -131,7 +162,7 @@
     const q = Q.qs[Q.qi]; return q && { key: 'q' + Q.qi, w: q.w, fixed: i => Q.open.has(Q.qi + ':' + i), open: i => Q.open.add(Q.qi + ':' + i) };
   }
   const fillOf = c => Q.fill[c.key] = Q.fill[c.key] || Array(c.w.length).fill(-1);
-  const trayOf = c => Z.tray(c.w, Q.board ? Z.LEVELS[Q.lv].decoy : 3 + Q.lv, Q.seed);
+  const trayOf = c => Q.blk ? Q.pool : Z.tray(c.w, Q.board ? Z.LEVELS[Q.lv].decoy : 3 + Q.lv, Q.seed);
   const label = i => { const o = Q.words[i]; return `${o.d ? '세로' : '가로'} ${o.no}번`; };
   function blocked() { const t = now(); return !Q || Q.over || Q.done || O().slot < 0 || t < Q.t0 || t < Q.freeze || t < (Q.fx.ice || 0) || Q.m === 'cho' && choClosed(); }
   function tapTile(i) {
@@ -154,17 +185,17 @@
     Q.last = now(); Q.right++;
     if (!free) {
       Q.combo++; Q.top = Math.max(Q.top, Q.combo);
-      const pt = (w.length * 100 + Math.min(Q.combo - 1, 5) * 50) * (Q.dbl ? 2 : 1); Q.dbl = false; Q.score += pt;
-      pop(`+${pt}${Q.combo > 1 ? ` · ${Q.combo}연속!` : ''}`);
-      M.word(w, true); M.count('combo', Q.combo, true); if (!Q.board) M.count(Q.m);
+      const gold = Q.gold >= 0 && Q.words[Q.gold].w === w, pt = (Math.min(w.length, 6) * 100 + Math.min(Q.combo - 1, 8) * 50) * (Q.dbl ? 2 : 1) * (gold ? 2 : 1); if (gold) { Q.golds++; M.count('gold'); } Q.dbl = false; Q.score += pt;
+      pop(`${gold ? '🌟 황금 낱말 ' : ''}+${pt}${Q.combo > 1 ? ` · ${Q.combo}연속!` : ''}`);
+      if (Q.m === 'spell' || Q.m === 'group') M.count('words'); else M.word(w, true); M.count('combo', Q.combo, true); if (!Q.board && !['boss', 'wheel', 'group'].includes(Q.m)) M.count(Q.m); if (Q.blk) M.count('blk');
       if (hasItems() && Q.combo % 3 === 0 && Q.items.length < 2) { const l = Q.m === 'race' ? ['ink', 'ice', 'shield', 'key'] : ['ink', 'ice', 'shield', 'dbl']; const it = l[Math.floor(Math.random() * 4)]; Q.items.push(it); A.toast(`🎁 ${ITEMS[it][1]} 아이템을 얻었어요!`, 'plus'); }
     }
-    Q.got.push(w); sfx()?.correct(); A.buzz(20);
+    Q.got.push(w); M.ding(free ? 0 : Q.combo - 1); A.buzz(20);
     if (Q.combo === 5 || Q.combo === 10) { A.voice()?.say('correct', A.myChar()); sfx()?.bingoPop(); }
   }
   function wrong(w) {
-    Q.miss++; Q.combo = 0; M.word(w, false); sfx()?.wrong(); A.buzz(60);
-    if (vs()) Q.freeze = now() + (Q.m === 'speed' ? 1200 : 3000);
+    Q.miss++; Q.combo = 0; if (w && Q.m !== 'spell') M.word(w, false); sfx()?.wrong(); A.buzz(60);
+    if (Q.m === 'boss') Q.freeze = now() + 1800; else if (vs()) Q.freeze = now() + (Q.m === 'speed' || Q.m === 'spell' || Q.m === 'match' ? 1200 : 3000);
     Q.shake = now(); pop('아쉬워요!', 1);
   }
   function pop(text, bad) { const e = root && root.querySelector('.qz-pop'); if (!e) return; e.textContent = text; e.className = 'qz-pop' + (bad ? ' bad' : ''); e.animate([{ opacity: 0, transform: 'translate(-50%,12px) scale(.7)' }, { opacity: 1, transform: 'translate(-50%,0) scale(1.08)', offset: .2 }, { opacity: 1, transform: 'translate(-50%,-4px) scale(1)', offset: .7 }, { opacity: 0, transform: 'translate(-50%,-22px) scale(1)' }], { duration: 1100, easing: 'ease-out' }); }
@@ -174,8 +205,9 @@
     claim(i, O().slot, Math.max(1, now() - Q.t0)); if (Q.ask === i) Q.ask = -1;
     const cells = Q.words[i].cells; Q.burst = { cells: new Set(cells), at: now() };
     fillCrossed(); if (Q.solved.has(Q.sel)) selectNext();
-    A.pushPresence(); check();
+    spark([...root.querySelectorAll('.qz-c')].filter(e => cells.includes(e.dataset.k)), i === Q.gold); keep(); A.pushPresence(); check();
   }
+  function spark(els, gold) { els.forEach((el, n) => { if (!el || !root) return; const a = el.getBoundingClientRect(), b = root.getBoundingClientRect(), e = document.createElement('span'); e.className = 'qz-spark' + (gold ? ' gold' : ''); e.style.cssText = `left:${a.left - b.left + a.width / 2}px;top:${a.top - b.top + a.height / 2}px;--d:${n * .06}s`; e.innerHTML = Array.from({ length: 6 }, (_, k) => `<i style="--a:${k * 60 + n * 20}deg"></i>`).join(''); root.appendChild(e); setTimeout(() => e.remove(), 900 + n * 60); }); }
   function selectNext(step = 1) {
     const n = Q.words.length; let i = Q.sel;
     // 방금 푼 낱말과 엇갈린 낱말이 있으면 거기부터 이어 간다
@@ -199,20 +231,68 @@
   const stuck = () => now() - Q.last > 40000;
   const costOf = k => M.d.tk[k] > 0 ? 0 : M.HELP[k][1] / (stuck() ? 2 : 1);
   const leftOf = k => (vs() ? { cho: 2, wipe: 2, letter: 2, word: 0 } : { cho: 5, wipe: 5, letter: 5, word: 3 })[k] - Q.used[k];
+  const HELPS = () => Q.board ? (Q.blk ? ['cho', 'letter', 'word'] : ['cho', 'wipe', 'letter', 'word']) : Q.m === 'wheel' ? ['cho', 'letter', 'word'] : Q.m === 'group' ? ['letter'] : [];
+  const helpName = k => Q.m === 'group' ? '짝 두 개 보기' : M.HELP[k][0];
   function help(k) {
-    if (blocked() || !Q.board || leftOf(k) <= 0) return;
+    if (blocked() || !HELPS().includes(k) || leftOf(k) <= 0) return;
+    if (!Q.board) { helpX(k); return; }
     const c = cur(), money = A.econ() ? A.econ().me().money : 0, cost = costOf(k);
     if (k === 'cho' && (Q.cho.has(Q.sel) || Q.clues[Q.sel].tag === '초성')) { A.toast('이 문제는 이미 초성이 보여요'); return; }
     if (k === 'wipe' && Q.wiped.has(Q.sel)) { A.toast('이 문제는 이미 지웠어요'); return; }
-    if (money < cost) { A.toast('돈이 모자라요. 오늘의 퍼즐이나 미션으로 모아 보세요', 'warn'); return; }
-    if (cost) { M.pay(-cost); A.toast(`힌트 -${M.won(cost)}`, 'minus'); } else { M.d.tk[k]--; M.save(); A.toast(`🎫 ${M.HELP[k][0]}표를 썼어요`); }
-    Q.used[k]++; sfx()?.lift(); A.voice()?.say('hint', A.myChar());
+    if (!payHelp(k, cost, money)) return;
     if (k === 'cho') Q.cho.add(Q.sel);
     else if (k === 'wipe') { Q.wiped.add(Q.sel); delete Q.fill[Q.sel]; }
     else if (k === 'letter') openLetter(c);
     else { Q.combo = 0; [...c.w].forEach((_, i) => c.open(i)); right(c.w, true); Q.right--; solve(Q.sel); }
     A.pushPresence(); draw();
   }
+  function payHelp(k, cost, money) {
+    if (money < cost) { A.toast('돈이 모자라요. 오늘의 퍼즐이나 미션으로 모아 보세요', 'warn'); return false; }
+    if (cost) { M.pay(-cost); A.toast(`힌트 -${M.won(cost)}`, 'minus'); } else { M.d.tk[k]--; M.save(); A.toast(`🎫 ${M.HELP[k][0]}표를 썼어요`); }
+    Q.used[k]++; sfx()?.lift(); A.voice()?.say('hint', A.myChar()); return true;
+  }
+  function helpX(k) { // 낱말 바퀴와 끼리끼리의 힌트
+    const left = Q.words.map((_, i) => i).filter(i => !Q.solved.has(i)), i = k === 'cho' ? left.find(x => !Q.cho.has(x)) : left[0]; if (i == null) { A.toast('이미 다 보여요'); return; }
+    if (!payHelp(k, costOf(k), A.econ() ? A.econ().me().money : 0)) return; Q.last = now();
+    if (Q.m === 'group') { Q.pickd = []; Q.cards.forEach((c, n) => { if (c.g === i && Q.pickd.length < 2) Q.pickd.push(n); }); }
+    else if (k === 'cho') Q.cho.add(i);
+    else if (k === 'word') { Q.combo = 0; solveX(i, true); }
+    else { const w = Q.words[i].w, at = [...w].findIndex((_, n) => !Q.open.has(i + ':' + n)); Q.open.add(i + ':' + at); if ([...w].every((_, n) => Q.open.has(i + ':' + n))) solveX(i, true); }
+    A.pushPresence(); draw();
+  }
+  function solveX(i, free) { right(Q.words[i].w, free); if (free) Q.right--; claim(i, O().slot, Math.max(1, now() - Q.t0)); A.pushPresence(); draw(); spark([...root.querySelectorAll(`[data-w="${i}"]`)], i === Q.gold); check(); }
+
+  // ---------- 낱말 바퀴 ----------
+  function wheelAdd(i) { const l = Q.wh, at = l.indexOf(i); if (at === l.length - 2 && at >= 0) l.pop(); else if (at < 0) { l.push(i); M.tock(); A.buzz(8); } else return; drawWheel(); }
+  function wheelGo() {
+    const w = Q.wh.map(i => Q.letters[i]).join(''); Q.wh = []; if (w.length < 2) { draw(); return; }
+    const i = Q.words.findIndex(o => o.w === w);
+    if (i >= 0 && !Q.solved.has(i)) { solveX(i); return; }
+    if (i >= 0 || Q.bonusW.includes(w)) A.toast('이미 찾은 낱말이에요');
+    else if (dict && dict.has(w)) { Q.bonusW.push(w); Q.score += w.length * 50; M.count('bonus'); pop(`보너스 낱말! +${w.length * 50}`); sfx()?.chip(); }
+    else { Q.combo = 0; sfx()?.unplace(); const e = root.querySelector('.qz-say6'); if (e) e.animate([{ transform: 'none' }, { transform: 'translateX(-7px)' }, { transform: 'translateX(7px)' }, { transform: 'none' }], { duration: 110, iterations: 2 }); }
+    draw();
+  }
+
+  // ---------- 끼리끼리 ----------
+  function card(n) { if (blocked()) return; const l = Q.pickd, at = l.indexOf(n); if (at >= 0) l.splice(at, 1); else if (l.length < 4) l.push(n); else return; M.tock(); draw(); }
+  function bundle() {
+    if (blocked() || Q.pickd.length < 4) return; const cnt = {}; Q.pickd.forEach(n => { const g = Q.cards[n].g; cnt[g] = (cnt[g] || 0) + 1; }); const g = +Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a])[0];
+    if (cnt[g] === 4) { const els = Q.pickd.map(n => root.querySelector(`[data-q="card:${n}"]`)); spark(els); Q.pickd = []; Q.words[g].items.forEach(w => M.word(w, true)); right(Q.words[g].w); claim(g, O().slot, Math.max(1, now() - Q.t0)); A.pushPresence(); check(); }
+    else { wrong(''); A.toast(cnt[g] === 3 ? '아까워요! 하나만 달라요' : '서로 다른 종류가 섞여 있어요'); }
+    draw();
+  }
+
+  // ---------- 뜻 짝맞추기 ----------
+  function matchTap(side, i) {
+    if (blocked()) return; const r = Q.qs[Q.qi], t = Q.mt, w = r[side][i]; if (t.ok.includes(w)) return; t[side] = t[side] === w ? '' : w; M.tock();
+    if (t.a && t.b) { if (t.a === t.b) { t.ok.push(w); right(w); if (t.ok.length === r.words.length) { Q.qi = (Q.qi + 1) % Q.qs.length; Q.mt = { a: '', b: '', ok: [] }; } else t.a = t.b = ''; A.pushPresence(); } else { wrong(t.a); t.a = t.b = ''; } }
+    draw();
+  }
+
+  // ---------- 괴물 ----------
+  const hpLeft = () => Math.max(0, Q.hp - (Q.hit || 0) - Object.values(Q.hits).reduce((a, b) => a + b, 0));
+  function bossHit() { const b = root && root.querySelector('.tp-mon'); if (b) b.animate([{ transform: 'none' }, { transform: 'translateX(-9px) rotate(-14deg) scale(.9)' }, { transform: 'translateX(9px) rotate(14deg)' }, { transform: 'none' }], { duration: 330 }); }
   function openLetter(c) {
     const f = fillOf(c); let i = f.findIndex((v, k) => v < 0 && !c.fixed(k)); if (i < 0) i = [...c.w].findIndex((_, k) => !c.fixed(k)); if (i < 0) return;
     delete Q.fill[c.key]; c.open(i); Q.last = now();
@@ -236,10 +316,10 @@
   // ---------- 이어지는 문제 ----------
   function nextQ() { Q.qi++; Q.qAt = now(); A.pushPresence(); }
   function pick(i) {
-    if (blocked() || Q.m !== 'speed' || Q.flash) return;
+    if (blocked() || !['speed', 'spell', 'boss'].includes(Q.m) || Q.flash) return;
     const q = Q.qs[Q.qi], w = q.opt[i], ok = w === q.w; Q.flash = { i, ok };
-    if (ok) right(q.w); else wrong(q.w);
-    draw(); setTimeout(() => { if (!Q || !Q.flash) return; Q.flash = null; if (!Q.over) { nextQ(); draw(); } }, ok ? 280 : 1200);
+    if (ok) { right(q.w); if (Q.m === 'boss') { Q.hit = (Q.hit || 0) + (Q.combo % 3 === 0 ? 2 : 1); bossHit(); A.pushPresence(); check(); } } else wrong(q.w);
+    draw(); setTimeout(() => { if (!Q || !Q.flash) return; Q.flash = null; if (!Q.over) { nextQ(); draw(); } }, ok ? 280 : Q.m === 'spell' ? 2000 : Q.m === 'boss' ? 1700 : 1200);
   }
   function choWin(i, s, t) { const e = Q.wins[i]; if (e && (e.t < t || e.t === t && e.s <= s)) return false; Q.wins[i] = { s, t }; if (i > Q.qi) { Q.qi = i; Q.qAt = now(); } if (i === Q.qi && !Q.close) Q.close = now(); return true; }
   const choClosed = () => !!Q.close;
@@ -295,15 +375,16 @@
     if (Q.rows) return Q.rows;
     const terr = Q.m === 'land' ? territory().n : null, ch = Q.m === 'chain' ? chainState() : null;
     const wins = {}; if (Q.m === 'cho') Object.values(Q.wins).forEach(e => { wins[e.s] = (wins[e.s] || 0) + 1; });
-    const found = {}; if (Q.m === 'find' || Q.m === 'cross') Q.solved.forEach((e, i) => { found[e.s] = (found[e.s] || 0) + (Q.m === 'find' ? Q.words[i].w.length : 1); });
-    const list = A.players().filter(p => (p.sameTab || p.presence.gid === Q.gid) && p.presence.s >= 0 && (Q.m === 'cross' || Q.pl.includes(p.presence.s))).map(p => { const z = p.sameTab ? presence() : p.presence.qz || {}; return { slot: p.presence.s, me: !!p.sameTab, p: int(z.p), n: int(z.n), d: int(z.d), g: typeof z.g === 'string' ? z.g : '' }; });
+    const found = {}; if (['find', 'cross', 'wheel', 'group'].includes(Q.m)) Q.solved.forEach((e, i) => { found[e.s] = (found[e.s] || 0) + (Q.m === 'find' ? Q.words[i].w.length : 1); });
+    const list = A.players().filter(p => (p.sameTab || p.presence.gid === Q.gid) && p.presence.s >= 0 && (coop() || Q.pl.includes(p.presence.s))).map(p => { const z = p.sameTab ? presence() : p.presence.qz || {}; return { slot: p.presence.s, me: !!p.sameTab, p: int(z.p), n: int(z.n), d: int(z.d), g: typeof z.g === 'string' ? z.g : '' }; });
     Q.pl.filter(isCpu).forEach(s => list.push({ slot: s, me: false, p: 0, n: 0, d: 0, g: '' }));
     list.forEach(r => {
       r.tb = 0;
       if (Q.m === 'race') { r.v = r.d ? 1e9 - r.d : r.n; r.txt = r.d ? A.fmt(r.d) : `${r.n}/${Q.words.length}`; r.pc = r.n / Q.words.length; }
       else if (Q.m === 'land') { r.v = terr[r.slot] || 0; r.txt = r.v + '칸'; }
       else if (Q.m === 'find') { r.v = found[r.slot] || 0; r.txt = r.v + '글자'; }
-      else if (Q.m === 'cross') { r.v = found[r.slot] || 0; r.txt = r.v + '개'; }
+      else if (Q.m === 'cross' || Q.m === 'wheel' || Q.m === 'group') { r.v = found[r.slot] || 0; r.txt = r.v + '개'; }
+      else if (Q.m === 'boss') { r.v = r.me ? Q.hit || 0 : Q.hits[r.slot] || 0; r.txt = `공격 ${r.v}`; }
       else if (Q.m === 'cho') { r.v = wins[r.slot] || 0; r.txt = r.v + '문제'; }
       else if (Q.m === 'word') { const t = r.g ? r.g.split('|').length : 0, ok = r.d && r.d < 999999999; r.v = ok ? 10 - t : 0; r.tb = ok ? r.d : 0; r.txt = ok ? `${t}번 만에!` : r.d ? '못 맞힘' : `${t}/6`; }
       else if (Q.m === 'chain') { const k = ch.out.indexOf(r.slot); r.v = k < 0 ? 100 : k; r.txt = '♥'.repeat(ch.life[r.slot] || 0) || '탈락'; }
@@ -320,10 +401,11 @@
     if (t < Q.t0) { const c = Math.ceil((Q.t0 - t) / 1000); if (Q.cnt !== c) { Q.cnt = c; if (c <= 3) sfx()?.tick(); draw(); } return; }
     if (Q.cnt) { Q.cnt = 0; Q.last = t; if (Q.qAt < t) Q.qAt = t; sfx()?.btn(); draw(); }
     if (Q.over) {
-      if (Q.o.party && Q.o.party.r < 4 && o.host && t - Q.overAt > 7000) launch({ m: 'party', lv: Q.lv, topic: Q.topic, stage: -1, daily: 0, party: { r: Q.o.party.r + 1, tot: Q.tot } });
+      if (Q.o.party && Q.o.party.r < 4 && o.host && t - Q.overAt > 7000) launch({ m: 'party', lv: Q.lv, topic: Q.topic, stage: -1, daily: 0, party: { r: Q.o.party.r + 1, tot: Q.tot, l: Q.o.party.l } });
       live(); return;
     }
-    if ((Q.m === 'speed' || Q.m === 'emoji') && !Q.done && t - Q.t0 >= Q.limit) { Q.done = Q.limit; Q.doneAt = t; Q.flash = null; sfx()?.bingoPop(); A.pushPresence(); draw(); }
+    if (Q.m === 'boss' && o.host && !Q.lost && t - Q.t0 >= Q.limit && hpLeft() > 0) { Q.lost = true; A.pushPresence(); }
+    if (hurry() && !Q.done && t - Q.t0 >= Q.limit) { Q.done = Q.limit; Q.doneAt = t; Q.flash = null; sfx()?.bingoPop(); A.pushPresence(); draw(); }
     if (Q.m === 'cho') {
       if (!Q.close && t - Q.qAt > Q.limit) { Q.close = t; sfx()?.unplace(); draw(); }
       if (Q.close && t - Q.close > 1900) { if (Q.qi + 1 >= Q.qs.length) { Q.last10 = true; } else { Q.qi++; Q.qAt = t; Q.close = 0; if (Q.wins[Q.qi]) Q.close = t; draw(); } }
@@ -348,9 +430,10 @@
   function check() {
     if (!Q || Q.over || now() < Q.t0) return;
     const m = Q.m, all = Q.words && Q.solved.size >= Q.words.length;
-    if ((m === 'cross' || m === 'land' || m === 'find') && all) { if (!Q.endAt) { Q.endAt = now(); const q = Q; setTimeout(() => { if (Q === q) finish(); }, multi() || m !== 'cross' ? 900 : 150); } return; }
+    if (m === 'boss') { const win = hpLeft() <= 0; if ((win || Q.lost) && !Q.endAt) { Q.endAt = now(); Q.beat = win; const q = Q; setTimeout(() => { if (Q === q) finish(); }, 900); } return; }
+    if (SHARE.includes(m) && all) { if (!Q.endAt) { Q.endAt = now(); const q = Q; setTimeout(() => { if (Q === q) finish(); }, multi() || m !== 'cross' ? 900 : 150); } return; }
     if (m === 'race') { if (all && !Q.done) { Q.done = Math.max(1, now() - Q.t0); A.pushPresence(); } if (!Q.endAt && rows().some(r => r.d)) { Q.endAt = now(); const q = Q; setTimeout(() => { if (Q === q) finish(); }, 900); } return; }
-    if (m === 'speed' || m === 'emoji') { if (Q.done && (rows().every(r => r.d) && now() - Q.doneAt > 700 || now() - Q.doneAt > 4000)) finish(); return; }
+    if (hurry()) { if (Q.done && (rows().every(r => r.d) && now() - Q.doneAt > 700 || now() - Q.doneAt > 4000)) finish(); return; }
     if (m === 'cho') { if (Q.last10) finish(); return; }
     if (m === 'word') { if (Q.done && rows().every(r => r.d) || O().slot < 0 && rows().every(r => r.d)) { if (!Q.endAt) { Q.endAt = now(); const q = Q; setTimeout(() => { if (Q === q) finish(); }, 1500); } } return; }
     if (m === 'chain' && dict && chainState().turn < 0) finish();
@@ -358,7 +441,7 @@
   function finish() {
     if (!Q || Q.over) return;
     const rs = rows(), me = O().slot, solo = rs.length < 2, party = Q.o.party, meIn = me >= 0 && rs.some(r => r.me), E = A.econ();
-    Q.rows = rs; Q.over = true; Q.overAt = now(); Q.ms = Q.done && Q.done < 9e8 ? Q.done : now() - Q.t0; Q.delta = 0; Q.bonus = [];
+    Q.rows = rs; Q.over = true; Q.overAt = now(); Q.ms = Q.done && Q.done < 9e8 ? Q.done : now() - Q.t0; Q.delta = 0; Q.bonus = []; Q.bad = Q.m === 'boss' && !Q.beat;
     Q.winner = solo || tie(rs[0], rs[1]) || rs[0].v <= 0 ? -1 : rs[0].slot;
     if (solo) Q.winner = me;
     if (Q.m === 'find' || Q.m === 'cho' || Q.m === 'land') Q.score = Math.max(Q.score, 0);
@@ -368,27 +451,29 @@
     }
     if (meIn) {
       const last = !party || party.r === 4, cpu = rs.some(r => isCpu(r.slot));
-      if (last && !solo && Q.m !== 'cross' || last && party && !solo) {
+      if (last && !solo && (!coop() || party)) {
         if (cpu) { if (Q.winner === me) Q.delta = 10000 * Q.lv; }
         else if (Q.winner >= 0) Q.delta = Q.winner === me ? Q.o.stake * (rs.length - 1) : -Q.o.stake;
         if (Q.winner === me) { M.count('wins'); if (party) M.count('partywin'); else M.count(Q.m + 'win'); }
-      } else if (last && Q.m === 'cross') { let n = 0; Q.solved.forEach((e, i) => { if (e.s === me) n += Q.words[i].w.length; }); Q.delta = n * 2000 * Q.lv; }
+      } else if (last && coop() && !party) { let n = 0; if (Q.m === 'boss') n = Q.bad ? 0 : (Q.hit || 0) * 2; else Q.solved.forEach((e, i) => { if (e.s === me) n += Q.m === 'group' ? 6 : Q.words[i].w.length; }); Q.delta = n * 2000 * Q.lv; }
       else if (last) Q.delta = Math.min(200000, Q.score * 10);
-      if (Q.board && Q.m !== 'land') {
-        const h = Q.used.cho + Q.used.wipe + Q.used.letter * 2 + Q.used.word * 3; Q.stars = h <= 1 && Q.miss <= 2 ? 3 : h <= 5 && Q.miss <= 6 ? 2 : 1;
-        if (!h) M.count('nohint');
-        if (Q.o.stage >= 0) { const old = M.d.stars[Q.o.stage] || 0; if (Q.stars > old) { M.d.stars[Q.o.stage] = Q.stars; Q.delta += (Q.stars - old) * 10000; Q.bonus.push(`새 별 ${Q.stars - old}개 +${M.won((Q.stars - old) * 10000)}`); } M.count('stage'); }
+      if ((Q.board && Q.m !== 'land' || coop()) && !Q.bad) {
+        const h = Q.used.cho + Q.used.wipe + Q.used.letter * 2 + Q.used.word * 3, left = 1 - Q.ms / (Q.limit || 1); Q.stars = Q.m === 'boss' ? (left > .4 ? 3 : left > .15 ? 2 : 1) : h <= 1 && Q.miss <= 2 ? 3 : h <= 5 && Q.miss <= 6 ? 2 : 1; if (Q.o.calm && Q.m === 'boss') Q.stars = Math.min(2, Q.stars);
+        if (['wheel', 'group', 'boss'].includes(Q.m)) M.count(Q.m === 'boss' ? 'bosswin' : Q.m); if (Q.blk) M.count('block');
+        if (!h && Q.board) M.count('nohint');
+        if (Q.o.stage >= 0) { const old = M.d.stars[Q.o.stage] || 0; Q.fresh = !old; M.d.streak++; if (M.d.streak % 3 === 0) { const k = ['cho', 'letter', 'wipe', 'word'][M.d.streak / 3 % 4]; M.d.tk[k]++; Q.bonus.push(`🎁 ${M.d.streak}번 연속 성공! ${M.HELP[k][0]}표 1장`); } if (Q.stars > old) { M.d.stars[Q.o.stage] = Q.stars; Q.delta += (Q.stars - old) * 10000; Q.bonus.push(`새 별 ${Q.stars - old}개 +${M.won((Q.stars - old) * 10000)}`); } M.count('stage'); }
       }
+      if (Q.bad && Q.o.stage >= 0) M.d.streak = 0;
       if (Q.o.daily) { const first = M.d.att.last !== M.today(), r = M.attend(); if (first) { Q.delta += r; Q.bonus.push(`${M.d.att.run}일째 출석 +${M.won(r)}`); M.count('daily'); } }
-      if (Q.m === 'speed' || Q.m === 'emoji') { if (M.best(Q.m, Q.score)) Q.bonus.push('🎉 내 최고 기록!'); M.best(Q.m + 'N', Q.right); }
+      if (hurry() && !(Q.o.calm && solo)) { if (M.best(Q.m, Q.score)) Q.bonus.push('🎉 내 최고 기록!'); M.best(Q.m + 'N', Q.right); }
       if (Q.m === 'chain' && M.best('chain', Q.right)) Q.bonus.push('🎉 가장 길게 이었어요!');
       if (Q.m === 'land') M.count('land', 1);
-      if (Q.m === 'cross' || Q.m === 'race') { if (solo && M.best('cross' + Q.lv, Q.ms, true)) Q.bonus.push('🎉 가장 빨리 풀었어요!'); }
-      M.score(Q.score); if (Q.delta) M.pay(Q.delta);
+      if (Q.m === 'cross' || Q.m === 'race') { if (solo && M.best(Q.id + Q.lv, Q.ms, true)) Q.bonus.push('🎉 가장 빨리 풀었어요!'); }
+      keep(true); M.score(Q.score); if (Q.delta) M.pay(Q.delta);
     }
     if (Q.stars === 3) sfx()?.bingoPop();
     A.pushPresence(); A.render();
-    const q = Q; Q.t = setTimeout(() => { if (Q === q) { q.shown = true; A.render(); } }, Q.board || Q.m === 'find' ? 1100 : 500);
+    const q = Q; Q.t = setTimeout(() => { if (Q === q) { q.shown = true; A.render(); } }, Q.words ? 1100 : 500);
   }
 
   // ---------- 화면 ----------
@@ -398,25 +483,28 @@
   const slotCls = c => `style="--pc:${A.colorOf(c)}"`;
   const charOf = s => A.charOfSlot(s), hatOf = s => s === O().slot ? M.d.hat : M.hatOf(A.players().find(p => p.presence.s === s));
 
+  const josa = (w, a, b) => w + ((w.charCodeAt(w.length - 1) - 0xac00) % 28 ? a : b); // 받침에 맞는 조사
+  const hue = () => Q.o.stage >= 0 ? M.stageName(Q.o.stage).hue : HUE[Q.topic] ?? { block: 265, brace: 15, bland: 150, wheel: 190, group: 330, spell: 165, match: 285, boss: 275 }[Q.id] ?? 225;
   function render() {
-    const app = A.app, body = MODES[Q.m].board ? 'board' : Q.m;
+    const app = A.app, body = Q.board ? 'board' : Q.m === 'spell' || Q.m === 'boss' ? 'speed' : Q.m;
     root = app.querySelector('.qz');
     if (!root || root.dataset.gid !== Q.gid) {
-      app.innerHTML = `<div class="qz" data-gid="${esc(Q.gid)}"><div class="top slim"></div><div class="qz-p"></div><div class="qz-items"></div><div class="qz-main m-${body}">${{ board: '<div class="qz-stage"><div class="qz-board"></div></div><div class="qz-clue"></div><div class="qz-tray"></div><div class="qz-helps"></div>', speed: '<div class="qz-time"></div><div class="qz-q"></div><div class="qz-opts"></div>', cho: '<div class="qz-time"></div><div class="qz-q"></div><div class="qz-slots"></div><div class="qz-tray"></div>', emoji: '<div class="qz-time"></div><div class="qz-q"></div><div class="qz-slots"></div><div class="qz-tray"></div>', find: '<div class="qz-stage"><div class="qz-grid"></div></div><div class="qz-fwords"></div>', word: '<div class="qz-six"></div><p class="qz-tip"></p><div class="qz-keys"></div>', chain: '<div class="qz-time"></div><div class="qz-q"></div><div class="qz-say"></div><div class="qz-hist"></div>' }[body]}</div><div class="qz-pop" aria-live="polite"></div><div class="qz-ink" hidden></div><div class="qz-ice" hidden></div><div class="qz-count" hidden></div></div>`;
+      app.innerHTML = `<div class="qz" data-gid="${esc(Q.gid)}"><div class="top slim"></div><div class="qz-p"></div><div class="qz-items"></div>${Q.m === 'boss' ? '<div class="tp-boss"></div>' : ''}<div class="qz-main m-${body}${Q.blk ? ' blk' : ''}">${{ board: '<div class="qz-stage"><div class="qz-board"></div></div><div class="qz-clue"></div><div class="qz-tray"></div><div class="qz-helps"></div>', speed: '<div class="qz-time"></div><div class="qz-q"></div><div class="qz-opts"></div>', cho: '<div class="qz-time"></div><div class="qz-q"></div><div class="qz-slots"></div><div class="qz-tray"></div>', emoji: '<div class="qz-time"></div><div class="qz-q"></div><div class="qz-slots"></div><div class="qz-tray"></div>', find: '<div class="qz-stage"><div class="qz-grid"></div></div><div class="qz-fwords"></div>', wheel: '<div class="qz-slots6"></div><p class="qz-say6"></p><div class="qz-ring"></div><div class="qz-helps"></div>', group: '<div class="qz-done4"></div><div class="qz-cards"></div><button class="btn qz-go" data-q="bundle">묶기</button><div class="qz-helps"></div>', match: '<div class="qz-time"></div><div class="qz-match"></div>', word: '<div class="qz-six"></div><p class="qz-tip"></p><div class="qz-keys"></div>', chain: '<div class="qz-time"></div><div class="qz-q"></div><div class="qz-say"></div><div class="qz-hist"></div>' }[body]}</div><div class="qz-pop" aria-live="polite"></div><div class="qz-ink" hidden></div><div class="qz-ice" hidden></div><div class="qz-count" hidden></div></div>`;
       root = app.firstElementChild;
     }
     const showRes = Q.shown && !Q.dismissed && !S().qsheet; // 결과 창은 그대로 두어야 움직임이 처음부터 다시 나오지 않는다
     for (let e = root.nextSibling, n; e; e = n) { n = e.nextSibling; if (!(showRes && e === Q.resEl)) e.remove(); }
-    root.className = 'qz' + SIZE[M.d.font] + (M.d.night ? ' night' : '') + ' bg-' + M.d.bg; root.style.setProperty('--hue', HUE[Q.topic] ?? 225);
-    put('.top', `<button class="home" id="home" aria-label="대기실로"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linejoin="round"><path d="M3 11 12 3l9 8v10h-6v-6H9v6H3z"/></svg></button><span class="time" id="qzTime"></span><button class="sndbtn" data-q="sheet:set" aria-label="낱말 퀴즈 설정">⚙️</button><i class="tg-gap"></i>${A.sndBtn()}`);
+    root.className = 'qz' + SIZE[M.d.font] + (M.d.night ? ' night' : '') + ' bg-' + M.d.bg; root.style.setProperty('--hue', hue());
+    put('.top', `<button class="home" id="home" aria-label="대기실로"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linejoin="round"><path d="M3 11 12 3l9 8v10h-6v-6H9v6H3z"/></svg></button><span class="time" id="qzTime"></span><button class="sndbtn" data-q="sheet:how" aria-label="놀이 방법">❔</button><button class="sndbtn" data-q="sheet:set" aria-label="낱말 게임 설정">⚙️</button><i class="tg-gap"></i>${A.sndBtn()}`);
     const rs = rows(), first = Q.m === 'chain' ? Q.pl.map(s => rs.find(r => r.slot === s)).filter(Boolean) : rs.slice().sort((a, b) => a.slot - b.slot), ct = Q.m === 'chain' ? chainState() : null;
-    const name = Q.o.stage >= 0 ? `${M.stageName(Q.o.stage).icon} ${Q.o.stage + 1}단계 ${M.stageName(Q.o.stage).name}` : Q.o.daily ? '📅 오늘의 퍼즐' : Q.o.party ? `🎉 파티 ${Q.o.party.r + 1}/5 · ${MODES[Q.m].n}` : `${MODES[Q.m].i} ${Q.m === 'word' && !Q.o.today ? '낱말 맞히기' : MODES[Q.m].n}`;
-    const sub = [Q.board || Q.m === 'find' ? `${Q.solved.size}/${Q.words.length}` : '', Q.m !== 'word' && first.length < 2 ? Q.score + '점' : '', Q.combo > 1 ? `🔥${Q.combo}` : '', MODES[Q.m].nolv ? '' : Z.LEVELS[Q.lv].name, MODES[Q.m].tp ? (Q.topic || '여러 주제') : ''].filter(Boolean).join(' · ');
+    const name = Q.o.stage >= 0 ? `${M.stageName(Q.o.stage).icon} ${Q.o.stage + 1}단계 ${M.stageName(Q.o.stage).name}` : Q.o.daily ? `📅 오늘의 퍼즐 · ${MODES[Q.id].n}` : Q.o.party ? `🎉 파티 ${Q.o.party.r + 1}/5 · ${MODES[Q.id].n}` : `${MODES[Q.id].i} ${Q.m === 'word' && !Q.o.today ? '낱말 맞히기' : MODES[Q.id].n}`;
+    const sub = [Q.words ? `${Q.solved.size}/${Q.words.length}` : '', Q.m !== 'word' && first.length < 2 ? Q.score + '점' : '', Q.combo > 1 ? `🔥${Q.combo}` : '', MODES[Q.id].nolv ? '' : Z.LEVELS[Q.lv].name, MODES[Q.id].tp ? (Q.topic || '여러 주제') : ''].filter(Boolean).join(' · ');
     put('.qz-p', `<div class="qz-name"><b>${name}</b><span>${sub}</span></div>${first.length > 1 ? `<div class="qz-chips">${first.map(r => `<div class="qz-chip${r.me ? ' me' : ''}${ct && ct.turn === r.slot ? ' turn' : ''}${rs[0] === r && r.v > 0 && !ct ? ' first' : ''}" ${slotCls(r.slot)}>${M.face(charOf(r.slot), hatOf(r.slot))}<span>${esc(A.nameOf(r.slot))}</span><b>${r.txt}</b></div>`).join('')}</div>` : ''}`);
     root.querySelector('.qz-items').hidden = !hasItems(); // 판 크기를 재기 전에 그려야 자리가 맞는다
     put('.qz-items', !hasItems() ? '' : (Q.items.map((k, i) => `<button data-q="item:${i}" aria-label="${ITEMS[k][1]}: ${ITEMS[k][2]}">${ITEMS[k][0]} ${ITEMS[k][1]}</button>`).join('') || '<span>🎁 3번 이어서 맞히면 아이템!</span>') + (Q.shield ? '<i>🛡️ 막는 중</i>' : '') + (Q.dbl ? '<i>✖️2 다음 정답</i>' : ''));
-    ({ board: drawBoard, speed: drawSpeed, cho: drawTiles, emoji: drawTiles, find: drawFind, word: drawSix, chain: drawChain })[body]();
-    const cnt = root.querySelector('.qz-count'); cnt.hidden = !(now() < Q.t0 && !Q.over); if (!cnt.hidden) put('.qz-count', `<small>${MODES[Q.m].i} ${MODES[Q.m].n}</small><b>${Math.min(3, Math.ceil((Q.t0 - now()) / 1000))}</b><p>${MODES[Q.m].d}</p>`);
+    if (Q.m === 'boss') put('.tp-boss', `<b class="tp-mon">${hpLeft() ? Q.who[0] : '💫'}</b><span><small>${Q.who[1]} · 힘 ${hpLeft()} / ${Q.hp}</small><i class="tp-hp"><u style="width:${hpLeft() / Q.hp * 100}%"></u></i></span>`);
+    ({ wheel: drawWheel, group: drawGroup, match: drawMatch, board: drawBoard, speed: drawSpeed, cho: drawTiles, emoji: drawTiles, find: drawFind, word: drawSix, chain: drawChain })[body]();
+    const cnt = root.querySelector('.qz-count'); cnt.hidden = !(now() < Q.t0 && !Q.over); if (!cnt.hidden) put('.qz-count', `<small>${MODES[Q.id].i} ${MODES[Q.id].n}</small><b>${Math.min(3, Math.ceil((Q.t0 - now()) / 1000))}</b><p>${MODES[Q.id].d}</p>`);
     live(); if (showRes) result();
     sheets();
   }
@@ -431,7 +519,7 @@
     if (bar) { const c = Q.m === 'chain' ? 1 - (t - (Q.turnAt || t)) / turnMs(Math.max(0, Q.turnN)) : Q.m === 'cho' ? (Q.close ? 0 : 1 - (t - Q.qAt) / Q.limit) : left / Q.limit; const p = Math.max(0, Math.min(1, t < Q.t0 ? 1 : c)); bar.style.setProperty('--p', p.toFixed(3)); bar.classList.toggle('hot', p < .3); }
     const fz = Math.max(Q.freeze, Q.fx.ice || 0) - t, ice = $('.qz-ice'); ice.hidden = Q.over || fz <= 0 || t < Q.t0; if (!ice.hidden) { const h = (Q.fx.ice || 0) > t ? '🧊 얼었어요!' : '잠깐 쉬어요'; put('.qz-ice', `<b>${h}</b><span>${Math.ceil(fz / 1000)}</span>`); }
     const ink = $('.qz-ink'); ink.hidden = Q.over || (Q.fx.ink || 0) <= t; if (!ink.hidden && !ink.firstChild) ink.innerHTML = '<svg viewBox="0 0 100 100" preserveAspectRatio="none">' + [[28, 30, 20], [66, 24, 17], [50, 55, 24], [22, 72, 15], [78, 68, 19]].map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}"/><circle cx="${x + r}" cy="${y + r * .7}" r="${r / 4}"/>`).join('') + '</svg>';
-    if (Q.board && !Q.over) { const s = stuck(); if (s !== Q.wasStuck) { Q.wasStuck = s; if (s && O().slot >= 0 && !vs()) A.toast('💡 막혔나요? 힌트를 반값에 드려요'); drawHelps(); } }
+    if (HELPS().length && !Q.over) { const s = stuck(); if (s !== Q.wasStuck) { Q.wasStuck = s; if (s && O().slot >= 0 && !vs()) A.toast('💡 막혔나요? 힌트를 반값에 드려요'); drawHelps(); } }
     if (Q.m === 'emoji' && !Q.over && !Q.done) { const h = t - Q.qAt > 7000; if (h !== Q.hinted) { Q.hinted = h; drawTiles(); } }
     if (Q.m === 'cho' && !Q.over) { const h = t - Q.qAt > 10000 && !Q.close; if (h && !Q.open.has(Q.qi + ':0') && t >= Q.t0) { delete Q.fill['q' + Q.qi]; Q.open.add(Q.qi + ':0'); drawTiles(); } }
   }
@@ -448,7 +536,7 @@
       const k = el.dataset.k, cell = B.cells[k], done = cellDone(k), i = o.cells.indexOf(k), sel = i >= 0 && !Q.over && !Q.solved.has(Q.sel);
       const last = cell.words.map(x => Q.solved.get(x)).filter(Boolean).sort((a, b) => b.t - a.t)[0], who = terr ? terr[k] : last ? last.s : null;
       const ch = done || Q.over ? cell.ch : sel && f && f[i] >= 0 ? tr[f[i]].ch : '';
-      const cls = 'qz-c' + (done ? ' ok' : '') + (sel ? ' sel' : '') + (sel && i === next ? ' next' : '') + (!done && ch && !Q.over ? ' my' : '') + (!done && Q.over ? ' miss' : '') + (asked.has(k) ? ' ask' : '');
+      const cls = 'qz-c' + (done ? ' ok' : '') + (sel ? ' sel' : '') + (sel && i === next ? ' next' : '') + (!done && ch && !Q.over ? ' my' : '') + (!done && Q.over ? ' miss' : '') + (asked.has(k) ? ' ask' : '') + (Q.gold >= 0 && Q.words[Q.gold].cells.includes(k) && !done ? ' au' : '') + (Q.blk && Q.open.has(k) && !cell.words.some(x => Q.solved.has(x)) ? ' given' : '');
       const h = (cell.no ? `<i>${cell.no}</i>` : '') + ch;
       if (el._h !== h) { el._h = h; el.innerHTML = h; } if (el.className !== cls) el.className = cls;
       const pc = done && many && who != null ? A.colorOf(who) : ''; if (el._pc !== pc) { el._pc = pc; if (pc) el.style.setProperty('--pc', pc); else el.style.removeProperty('--pc'); }
@@ -458,27 +546,53 @@
     if (Q.shake && now() - Q.shake < 300) { Q.shake = 0; [...bd.children].filter(e => o.cells.includes(e.dataset.k)).forEach(e => e.animate([{ transform: 'none' }, { transform: 'translateX(-5px)' }, { transform: 'translateX(5px)' }, { transform: 'none' }], { duration: 110, iterations: 3 })); }
     const q = Q.clues[Q.sel], solvedSel = Q.solved.has(Q.sel);
     put('.qz-clue', `<button data-q="move:-1" aria-label="앞 문제">◀</button><div class="${q.big ? 'big' : ''}"><small><em>${q.tag}</em>${label(Q.sel)} · ${c.w.length}글자${q.cat && q.cat !== q.tag ? ` · ${esc(q.cat)}` : ''}${Q.cho.has(Q.sel) ? ` · <u>${Z.chosung(c.w)}</u>` : ''}</small><p class="${q.text.length > 26 ? 'long' : ''}">${esc(q.text)}</p></div><button data-q="move:1" aria-label="다음 문제">▶</button>
-      <span class="qz-cl"><button data-q="sheet:clues">문제 목록</button>${Q.m === 'cross' && multi() ? `<button data-q="ask" class="${Q.ask === Q.sel ? 'on' : ''}">🙋 도와줘</button>` : ''}<button data-q="report">문제 신고</button></span>`);
+      <span class="qz-cl"><button data-q="sheet:clues">문제 목록</button>${Q.m === 'cross' && multi() ? `<button data-q="ask" class="${Q.ask === Q.sel ? 'on' : ''}">🙋 도와줘</button>` : ''}${Q.blk ? '' : '<button data-q="report">문제 신고</button>'}</span>`);
     drawTray(solvedSel ? null : c); drawHelps();
   }
   function drawTray(c) {
     if (!c || Q.over || O().slot < 0) { put('.qz-tray', Q.over || O().slot >= 0 ? '' : '<p class="sub light">구경하는 중이에요.</p>'); return; }
-    if (M.d.kb) { put('.qz-tray', '<form class="qz-form" data-f="ans"><input id="qzAns" autocomplete="off" autocapitalize="off" maxlength="8" placeholder="답을 쓰고 확인"><button class="btn small">확인</button></form>'); return; }
+    if (M.d.kb && !Q.blk) { put('.qz-tray', '<form class="qz-form" data-f="ans"><input id="qzAns" autocomplete="off" autocapitalize="off" maxlength="8" placeholder="답을 쓰고 확인"><button class="btn small">확인</button></form>'); return; }
     const t = trayOf(c), f = Q.fill[c.key] || [], hide = new Set(f.filter(v => v >= 0));
-    [...c.w].forEach((ch, i) => { if (c.fixed(i)) { const k = t.findIndex((x, j) => x.ok && x.ch === ch && !hide.has(j)); if (k >= 0) hide.add(k); } }); // 이미 열린 글자의 블록은 뺀다
+    if (Q.blk) t.forEach((x, i) => { if (cellDone(x.cell)) hide.add(i); }); else [...c.w].forEach((ch, i) => { if (c.fixed(i)) { const k = t.findIndex((x, j) => x.ok && x.ch === ch && !hide.has(j)); if (k >= 0) hide.add(k); } }); // 이미 열린 글자의 블록은 뺀다
     const n = t.length, wiped = Q.wiped.has(c.key);
-    put('.qz-tray', `<div class="qz-tiles" style="--n:${n > 7 ? Math.ceil(n / 2) : n}">${t.map((x, i) => `<button class="${hide.has(i) ? 'used' : wiped && !x.ok ? 'gone' : ''}" data-qt="${i}" ${hide.has(i) || wiped && !x.ok ? 'disabled' : ''}>${x.ch}</button>`).join('')}</div>`);
+    put('.qz-tray', `<div class="qz-tiles" style="--n:${n > 16 ? Math.ceil(n / 3) : n > 7 ? Math.ceil(n / 2) : n}">${t.map((x, i) => `<button class="${hide.has(i) ? 'used' : wiped && !x.ok ? 'gone' : ''}" data-qt="${i}" ${hide.has(i) || wiped && !x.ok ? 'disabled' : ''}>${x.ch}</button>`).join('')}</div>`);
   }
   function drawHelps() {
-    if (!Q.board) return; const s = stuck() && !vs();
-    put('.qz-helps', Q.over || O().slot < 0 ? '' : Object.keys(M.HELP).map(k => { const l = leftOf(k), c = costOf(k); return vs() && k === 'word' ? '' : `<button class="${s ? 'glow' : ''}" data-q="help:${k}" ${l > 0 ? '' : 'disabled'}><b>${M.HELP[k][0]}</b><small>${c ? c.toLocaleString() + '원' : `표 ${M.d.tk[k]}장`}</small><i>${l}</i></button>`; }).join('') + '<button data-q="undo" class="qz-undo"><b>지우개</b><small>한 칸</small></button>');
+    const hs = HELPS(); if (!hs.length) return; const s = stuck() && !vs();
+    put('.qz-helps', Q.over || O().slot < 0 ? '' : hs.map(k => { const l = leftOf(k), c = costOf(k); return vs() && k === 'word' ? '' : `<button class="${s ? 'glow' : ''}" data-q="help:${k}" ${l > 0 ? '' : 'disabled'}><b>${helpName(k)}</b><small>${c ? c.toLocaleString() + '원' : `표 ${M.d.tk[k]}장`}</small><i>${l}</i></button>`; }).join('') + (Q.board ? '<button data-q="undo" class="qz-undo"><b>지우개</b><small>한 칸</small></button>' : ''));
   }
 
   function drawSpeed() {
     const q = Q.qs[Q.qi], wait = Q.done && !Q.over;
     if (!q || wait) { put('.qz-q', `<b class="qz-end">시간 끝!</b><p>${Q.right}문제 맞혔어요. ${wait && Q.pl.length > 1 ? '친구들을 기다리는 중…' : ''}</p>`); put('.qz-opts', ''); return; }
-    put('.qz-q', `<small><em>${esc(q.cat)}</em>${Q.qi + 1}번째 문제</small><p class="${q.q.length > 26 ? 'long' : ''}">${esc(q.q)}</p>`);
+    put('.qz-q', `<small><em>${esc(q.cat)}</em>${Q.qi + 1}번째 문제</small><p class="${q.q.length > 26 ? 'long' : ''}${q.why ? ' spell' : ''}">${q.why ? esc(q.q).replace('○', `<u>${Q.flash ? esc(q.w) : '&nbsp;'}</u>`) : esc(q.q)}</p>${q.why && Q.flash && !Q.flash.ok ? `<small class="qz-why">💡 ${esc(q.why)}</small>` : ''}`);
     put('.qz-opts', q.opt.map((w, i) => `<button class="${Q.flash ? (w === q.w ? 'ok' : Q.flash.i === i ? 'no' : '') : ''}" data-q="pick:${i}">${w}</button>`).join(''));
+  }
+  function drawWheel() {
+    const N = Q.letters.length, sel = Q.wh, R = 37;
+    put('.qz-slots6', Q.words.map((o, i) => { const e = Q.solved.get(i), ok = !!e; return `<div class="${ok ? 'ok' : ''}${i === Q.gold && !ok ? ' au' : ''}" ${ok && Q.pl.length > 1 ? slotCls(e.s) : ''} data-w="${i}">${[...o.w].map((ch, k) => `<i class="${ok || Q.over || Q.open.has(i + ':' + k) ? 'on' : ''}">${ok || Q.over || Q.open.has(i + ':' + k) ? ch : Q.cho.has(i) ? `<u>${Z.chosung(ch)}</u>` : ''}</i>`).join('')}</div>`; }).join(''));
+    put('.qz-say6', sel.length ? sel.map(i => `<b>${Q.letters[i]}</b>`).join('') : Q.bonusW.length ? `<small>보너스 낱말 ${Q.bonusW.length}개: ${Q.bonusW.slice(-4).join(', ')}</small>` : '<small>글자를 이어 낱말을 만드세요</small>');
+    const at = p => { const a = p / N * Math.PI * 2 - Math.PI / 2; return [50 + R * Math.cos(a), 50 + R * Math.sin(a)]; }, pos = i => at(Q.ring.indexOf(i));
+    // 손가락이 닿은 버튼이 사라지면 끌기가 끊기므로, 바퀴는 순서가 바뀔 때만 새로 그리고 평소에는 모양만 바꾼다
+    put('.qz-ring', Q.over || O().slot < 0 ? '' : `<div class="qz-disc"><svg viewBox="0 0 100 100"><polyline fill="none" stroke="#ff7a1a" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>${Q.letters.map((ch, i) => { const [x, y] = pos(i); return `<button data-wh="${i}" style="left:${x}%;top:${y}%">${ch}</button>`; }).join('')}<button class="mid"></button></div>`);
+    const disc = root.querySelector('.qz-disc'); if (disc) {
+      const go = sel.length && !Q.dragW, mid = disc.querySelector('.mid');
+      disc.querySelector('polyline').setAttribute('points', sel.map(i => pos(i).join()).join(' ')); disc.querySelectorAll('[data-wh]').forEach(b => b.classList.toggle('on', sel.includes(+b.dataset.wh)));
+      mid.dataset.q = go ? 'wheelgo' : 'mix'; mid.textContent = go ? '확인' : '🔀'; mid.setAttribute('aria-label', go ? '확인' : '글자 섞기');
+    }
+    drawHelps();
+  }
+  function drawGroup() {
+    const COL = ['#ffd43b', '#8ce99a', '#99e9f2', '#d0bfff', '#ffc9c9'];
+    put('.qz-done4', Q.words.map((o, i) => Q.solved.has(i) || Q.over ? `<div style="background:${COL[i]}"><b>${o.w}${Q.pl.length > 1 && Q.solved.has(i) ? ` · ${esc(A.nameOf(Q.solved.get(i).s))}` : ''}</b><span>${o.items.join(', ')}</span></div>` : '').join(''));
+    put('.qz-cards', Q.over ? '' : Q.cards.map((c, n) => Q.solved.has(c.g) ? '' : `<button class="${Q.pickd.includes(n) ? 'on' : ''}${c.w.length > 4 ? ' sm' : ''}" data-q="card:${n}">${c.w}</button>`).join(''));
+    const b = root.querySelector('.qz-go'); b.hidden = Q.over || O().slot < 0; b.disabled = Q.pickd.length < 4; b.textContent = Q.pickd.length < 4 ? `${Q.pickd.length} / 4개 골랐어요` : '묶기';
+    if (Q.shake && now() - Q.shake < 300) { Q.shake = 0; root.querySelectorAll('.qz-cards .on').forEach(e => e.animate([{ transform: 'none' }, { transform: 'translateX(-6px)' }, { transform: 'translateX(6px)' }, { transform: 'none' }], { duration: 110, iterations: 3 })); }
+    drawHelps();
+  }
+  function drawMatch() {
+    const r = Q.qs[Q.qi], t = Q.mt, wait = Q.done; if (wait) { put('.qz-match', `<div class="qz-q"><b class="qz-end">시간 끝!</b><p>${Q.right}쌍 이었어요.</p></div>`); return; }
+    put('.qz-match', r.a.map((w, i) => { const v = r.b[i]; return `<button class="w${t.ok.includes(w) ? ' ok' : t.a === w ? ' on' : ''}" data-q="ma:${i}" ${t.ok.includes(w) ? 'disabled' : ''}>${w}</button><button class="${t.ok.includes(v) ? 'ok' : t.b === v ? 'on' : ''}" data-q="mb:${i}" ${t.ok.includes(v) ? 'disabled' : ''}>${esc(Z.meaning(v))}</button>`; }).join(''));
   }
   function drawTiles() { // 초성 · 이모지
     const q = Q.qs[Q.qi], cho = Q.m === 'cho', wait = Q.done && !Q.over;
@@ -534,18 +648,18 @@
 
   // ---------- 결과 ----------
   function result() {
-    const rs = Q.rows, me = O().slot, solo = rs.length < 2, party = Q.o.party, mid = party && party.r < 4, coop = Q.m === 'cross' && !party;
-    const kind = me < 0 || !rs.some(r => r.me) ? null : solo || coop ? (Q.m === 'word' && Q.done > 9e8 ? 'lose' : 'win') : Q.winner < 0 ? 'draw' : Q.winner === me ? 'win' : 'lose';
+    const rs = Q.rows, me = O().slot, solo = rs.length < 2, party = Q.o.party, mid = party && party.r < 4, together = coop() && !party;
+    const kind = me < 0 || !rs.some(r => r.me) ? null : solo || together ? (Q.bad || Q.m === 'word' && Q.done > 9e8 ? 'lose' : 'win') : Q.winner < 0 ? 'draw' : Q.winner === me ? 'win' : 'lose';
     if (kind && !Q.sfx) { Q.sfx = true; if (mid) sfx()?.bingoPop(); else A.playResultFX(kind, A.myChar()); }
     const amt = Q.delta ? `<p class="amt ${Q.delta > 0 ? 'plus' : 'minus'}">${A.wonStr(Q.delta)}</p>` : '';
     const order = party ? rs.slice().sort((a, b) => Q.tot[b.slot] - Q.tot[a.slot]) : rs;
     const list = solo ? '' : `<div class="qz-ranks">${order.map((r, i) => `<div class="rank" style="--pc:${A.colorOf(r.slot)}"><b>${i && (party ? Q.tot[r.slot] === Q.tot[order[i - 1].slot] : tie(r, order[i - 1])) ? '·' : i + 1}</b>${M.face(charOf(r.slot), hatOf(r.slot))}<span>${esc(A.nameOf(r.slot))}${r.me ? ' (나)' : ''}</span><small>${party ? `${r.txt} · +${r.pt}<br><strong>합계 ${Q.tot[r.slot]}점</strong>` : r.txt}</small></div>`).join('')}</div>`;
-    const head = mid ? `<h2>${MODES[Q.m].i} ${party.r + 1}라운드 끝</h2>` : solo || coop ? `<div class="qz-win">${M.face(A.myChar(), M.d.hat).replace('-0.webp', kind === 'lose' ? '-2.webp' : '-5.webp')}<h2>${kind === 'lose' ? '다음엔 맞혀요!' : Q.o.stage >= 0 ? `${Q.o.stage + 1}단계 성공!` : Q.m === 'speed' || Q.m === 'emoji' || Q.m === 'cho' ? `${Q.right}문제 정답!` : '다 풀었어요!'}</h2>${Q.stars ? `<p class="qz-stars">${[1, 2, 3].map(i => `<i class="${i <= Q.stars ? 'on' : ''}" style="--i:${i}">★</i>`).join('')}</p>` : ''}</div>` : A.banner(kind || 'draw', A.myChar());
-    const info = [Q.m === 'speed' || Q.m === 'emoji' || Q.m === 'chain' ? '' : A.fmt(Q.ms) + ' 걸림', solo && Q.score ? Q.score.toLocaleString() + '점' : '', Q.top > 1 ? `최고 ${Q.top}연속` : '', solo && party ? `합계 ${Q.tot[me]}점` : ''].filter(Boolean).join(' · ');
-    const nx = mid && MODES[(Q.pl.length > 1 ? ROUNDS : SOLO_ROUNDS)[party.r + 1]];
+    const head = mid ? `<h2>${MODES[Q.id].i} ${party.r + 1}라운드 끝</h2>` : solo || together ? `<div class="qz-win">${Q.fresh ? `<div class="tp-got">${M.card(Q.o.stage % Z.STOPS.length, 1)}<small>새 엽서를 받았어요!</small></div>` : M.face(A.myChar(), M.d.hat).replace('-0.webp', kind === 'lose' ? '-2.webp' : '-5.webp')}<h2>${kind === 'lose' ? (Q.bad ? `${josa(Q.who[1], '이', '가')} 도망갔어요` : '다음엔 맞혀요!') : Q.o.stage >= 0 ? `${Q.o.stage + 1}단계 성공!` : Q.m === 'boss' ? `${josa(Q.who[1], '을', '를')} 물리쳤어요!` : hurry() || Q.m === 'cho' ? `${Q.right}문제 정답!` : '다 풀었어요!'}</h2>${Q.stars ? `<p class="qz-stars">${[1, 2, 3].map(i => `<i class="${i <= Q.stars ? 'on' : ''}" style="--i:${i}">★</i>`).join('')}</p>` : ''}</div>` : A.banner(kind || 'draw', A.myChar());
+    const info = [hurry() || Q.m === 'chain' ? '' : A.fmt(Q.ms) + ' 걸림', solo && Q.score ? Q.score.toLocaleString() + '점' : '', Q.top > 1 ? `최고 ${Q.top}연속` : '', solo && party ? `합계 ${Q.tot[me]}점` : ''].filter(Boolean).join(' · ');
+    const nx = mid && MODES[party.l[party.r + 1]];
     const html = `<div class="modal qz-modal qz-res"><div class="res">${head}${amt}<p class="sub">${info}</p>${Q.bonus.map(b => `<p class="qz-bonus">${b}</p>`).join('')}${list}
       ${Q.got.length || Q.words ? '<div class="qz-act"><button class="hint" data-q="sheet:words">낱말 뜻 보기</button><button class="hint" data-q="share">결과 그림</button><button class="hint" data-q="board">판 보기</button></div>' : ''}
-      ${mid ? `<p class="qz-next">다음은 ${nx.i} <b>${nx.n}</b><br><span id="qzSec"></span>초 뒤에 시작해요</p>` : `${O().host ? '' : '<p class="sub">방장이 다시 시작하면 바로 이어져요.</p>'}<div class="btns"><button class="btn ghost" id="home">대기실</button>${O().host ? `<button class="btn" id="hostGo">${Q.o.stage >= 0 ? '다음 단계' : '한 판 더'}</button>` : ''}</div>`}</div></div>`;
+      ${mid ? `<p class="qz-next">다음은 ${nx.i} <b>${nx.n}</b><br><span id="qzSec"></span>초 뒤에 시작해요</p>` : `${O().host ? '' : '<p class="sub">방장이 다시 시작하면 바로 이어져요.</p>'}<div class="btns"><button class="btn ghost" id="home">대기실</button>${O().host ? `<button class="btn" id="hostGo">${Q.o.stage >= 0 ? Q.bad ? '다시 도전' : '다음 단계' : Q.bad ? '다시 도전' : '한 판 더'}</button>` : ''}</div>`}</div></div>`;
     if (Q.resEl && Q.resEl.isConnected && Q.resHtml === html) return;
     if (Q.resEl) Q.resEl.remove();
     A.app.insertAdjacentHTML('beforeend', html); Q.resEl = A.app.lastElementChild; Q.resHtml = html;
@@ -553,19 +667,19 @@
 
   // 결과 그림: 답은 넣지 않고 점수와 색깔 판만 그린다
   async function share() {
-    const c = document.createElement('canvas'), W = c.width = 900, H = c.height = 1100, g = c.getContext('2d'), hue = HUE[Q.topic] ?? 225;
+    const c = document.createElement('canvas'), W = c.width = 900, H = c.height = 1100, g = c.getContext('2d'), hue_ = hue();
     try { await document.fonts.load('60px Jua', '낱말'); } catch {}
-    const gr = g.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, `hsl(${hue} 65% 48%)`); gr.addColorStop(1, `hsl(${hue} 65% 26%)`); g.fillStyle = gr; g.fillRect(0, 0, W, H);
+    const gr = g.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, `hsl(${hue_} 65% 48%)`); gr.addColorStop(1, `hsl(${hue_} 65% 26%)`); g.fillStyle = gr; g.fillRect(0, 0, W, H);
     const text = (s, y, size, col = '#fff') => { g.font = `${size}px Jua, sans-serif`; g.textAlign = 'center'; g.fillStyle = col; g.fillText(s, W / 2, y, W - 80); };
-    text(`${MODES[Q.m].i} ${Q.o.stage >= 0 ? `${Q.o.stage + 1}단계 ${M.stageName(Q.o.stage).name}` : Q.o.daily ? '오늘의 퍼즐' : MODES[Q.m].n}`, 120, 72);
+    text(`${MODES[Q.id].i} ${Q.o.stage >= 0 ? `${Q.o.stage + 1}단계 ${M.stageName(Q.o.stage).name}` : Q.o.daily ? '오늘의 퍼즐' : MODES[Q.id].n}`, 120, 72);
     text(`${S().nick || '나'}${M.d.title ? ' · ' + M.d.title : ''}`, 190, 40, 'rgba(255,255,255,.85)');
     const box = (x, y, s, col) => { g.fillStyle = col; g.beginPath(); if (g.roundRect) g.roundRect(x, y, s, s, s * .18); else g.rect(x, y, s, s); g.fill(); };
     const area = 560, top = 240;
     if (Q.board) { const s = Math.min(area / Q.board.cols, area / Q.board.rows), x0 = (W - s * Q.board.cols) / 2, y0 = top + (area - s * Q.board.rows) / 2, own = territory().own, css = getComputedStyle(document.documentElement), col = v => { const m = /var\((.+)\)/.exec(v); return m ? css.getPropertyValue(m[1]).trim() : v; }; Q.order.forEach(k => { const q = Q.board.cells[k]; box(x0 + q.c * s + 3, y0 + q.r * s + 3, s - 6, own[k] != null ? (Q.pl.length > 1 ? col(A.colorOf(own[k])) : '#8ce99a') : '#fff'); }); }
     else if (Q.m === 'word') Q.rows6.forEach((r, y) => r.res.forEach((v, x) => box(W / 2 - 282 + x * 94, top + y * 94, 86, ['#868e96', '#fcc419', '#40c057'][v])));
-    else { text(Q.m === 'chain' ? `${Q.right}번` : Q.m === 'find' ? `${Q.solved.size}개` : `${Q.right}문제`, top + 280, 200, '#ffd43b'); text('맞혔어요!', top + 390, 64); }
+    else { text(Q.m === 'chain' ? `${Q.right}번` : Q.words ? `${Q.solved.size}개` : `${Q.right}문제`, top + 280, 200, '#ffd43b'); text('맞혔어요!', top + 390, 64); }
     if (Q.stars) text('★'.repeat(Q.stars) + '☆'.repeat(3 - Q.stars), 890, 90, '#ffd43b');
-    text(Q.rows.length > 1 && Q.m !== 'cross' ? (Q.winner === O().slot ? '🏆 1등!' : `${Q.rows.findIndex(r => r.me) + 1}등`) + ` · ${Q.rows.length}명 겨루기` : `${A.fmt(Q.ms)} · ${Q.score.toLocaleString()}점`, 970, 52);
+    text(Q.rows.length > 1 && !coop() ? (Q.winner === O().slot ? '🏆 1등!' : `${Q.rows.findIndex(r => r.me) + 1}등`) + ` · ${Q.rows.length}명 겨루기` : `${A.fmt(Q.ms)} · ${Q.score.toLocaleString()}점`, 970, 52);
     text('어서와 우리의 게임 이야', 1050, 34, 'rgba(255,255,255,.75)');
     c.toBlob(async b => {
       const file = new File([b], 'quiz-result.png', { type: 'image/png' });
@@ -585,11 +699,13 @@
       <div class="qz-menu">${menu.map(([k, i, n]) => `<button data-q="sheet:${k}"><b>${i}</b>${n}${dot[k] ? '<i></i>' : ''}</button>`).join('')}</div></section>`;
   }
   const staked = () => !MODES[opt().m].coop;
+  let mtab = -1; const tabNow = () => mtab < 0 ? MODES[opt().m].tab : mtab;
   const SHEETS = {
-    mode: () => M.sheet('무엇을 할까요?', `<div class="qz-modes">${Object.keys(MODES).map(k => `<button class="${opt().m === k ? 'on' : ''}" data-q="mode:${k}"><b>${MODES[k].i}</b><span>${MODES[k].n}</span><small>${MODES[k].d}</small></button>`).join('')}</div>`),
+    how: () => { const k = Q ? Q.id : opt().m; return M.sheet(`${MODES[k].i} ${MODES[k].n}`, `<ol class="tp-how">${MODES[k].how.map(x => `<li>${x}</li>`).join('')}</ol>${Q && Q.gold >= 0 ? '<p class="tp-obs"><b>🌟</b><span><strong>황금 낱말</strong>노란 테두리 낱말을 맞히면 점수가 두 배예요.</span></p>' : ''}<button class="btn" data-q="sheet:">알겠어요</button>`); },
+    mode: () => M.sheet('무엇을 할까요?', `<div class="qz-tabs three">${TABS.map((n, i) => `<button class="${tabNow() === i ? 'on' : ''}" data-q="mtab:${i}">${n}</button>`).join('')}</div><div class="qz-modes">${Object.keys(MODES).filter(k => MODES[k].tab === tabNow()).map(k => `<button class="${opt().m === k ? 'on' : ''}" data-q="mode:${k}"><b>${MODES[k].i}</b><span>${MODES[k].n}</span><small>${MODES[k].d}</small></button>`).join('')}</div>`),
     topic: () => M.sheet('주제 고르기', `<div class="qz-topics"><button class="all${opt().topic ? '' : ' on'}" data-q="topic:">🎲 여러 주제 섞기</button>${Z.ALL_TOPICS.map(t => `<button class="${opt().topic === t ? 'on' : ''}" data-q="topic:${t}">${Z.ICON[t]} ${t}</button>`).join('')}</div><p class="sub">낱말 ${Z.WORD_COUNT.toLocaleString()}개, 뜻풀이와 문제 ${Z.CLUE_COUNT.toLocaleString()}개</p>`),
     clues: () => !Q || !Q.board ? '' : M.sheet('문제 목록', `<div class="qz-clues">${[0, 1].map(d => `<div><h3>${d ? '세로' : '가로'}</h3>${Q.words.map((o, i) => o.d !== d ? '' : `<button class="${Q.solved.has(i) ? 'ok' : ''}${Q.sel === i ? ' on' : ''}" data-q="goto:${i}"><b>${o.no}</b><span>${esc(Q.clues[i].text)}${Q.solved.has(i) ? ` <em>${o.w}</em>` : ` <small>${o.w.length}글자</small>`}</span></button>`).join('')}</div>`).join('')}</div>`, 'clues'),
-    words: () => { if (!Q) return ''; const l = [...new Set(Q.words ? Q.words.map(o => o.w) : Q.m === 'word' ? [Q.ans] : Q.got)].slice(-14); return M.sheet('이번 판 낱말', `<div class="qz-wl">${l.map(w => `<p><b class="${Z.isHard(w) ? 'gold' : ''}">${esc(w)}</b><span>${esc(Z.meaning(w) || '-')}</span></p>`).join('')}</div>`, 'clues'); },
+    words: () => { if (!Q) return ''; const l = [...new Set(Q.m === 'group' ? [].concat(...Q.words.map(o => o.items)) : Q.words ? Q.words.map(o => o.w) : Q.m === 'word' ? [Q.ans] : Q.got)].slice(Q.m === 'group' ? -20 : -14); const why = w => { const q = Q.m === 'spell' && Q.qs.find(x => x.w === w); return q ? q.why : Z.meaning(w); }; return M.sheet('이번 판 낱말', `<div class="qz-wl">${l.map(w => `<p><b class="${Z.isHard(w) ? 'gold' : ''}">${esc(w)}</b><span>${esc(why(w) || '-')}</span></p>`).join('')}</div>`, 'clues'); },
     report: () => { if (!Q || !Q.board) return ''; return M.sheet('문제 신고', `<p class="qz-mean"><b>${label(Q.sel)}</b> ${esc(Q.clues[Q.sel].text)}</p><p class="sub">답이나 뜻풀이가 이상하면 신고해 주세요. 내가 만드는 판에는 다시 나오지 않고, 설정에서 모아 복사할 수 있어요.</p><button class="btn" data-q="reportok">신고하기</button>`); }
   };
   let shut = '';
@@ -602,8 +718,9 @@
   // ---------- 누르기 ----------
   function act(k, a, b) {
     const s = S();
-    if (k === 'sheet') { s.qsheet = a || ''; if (a) M.open(a); sfx()?.btn(); }
-    else if (k === 'mode') { setOpt({ m: a }); s.qsheet = ''; sfx()?.btn(); }
+    if (k === 'sheet') { s.qsheet = a || ''; mtab = -1; if (a) M.open(a); sfx()?.btn(); }
+    else if (k === 'mode') { setOpt({ m: a }); mtab = -1; s.qsheet = ''; sfx()?.btn(); }
+    else if (k === 'mtab') { mtab = +a; sfx()?.btn(); }
     else if (k === 'topic') { setOpt({ topic: a }); s.qsheet = ''; sfx()?.btn(); }
     else if (k === 'lv') { setOpt({ lv: +a }); sfx()?.btn(); }
     else if (k === 'stage') { if (+a > M.nextStage()) return; s.qsheet = ''; sfx()?.btn(); hostStart({ stage: +a }); return; }
@@ -615,6 +732,11 @@
     else if (k === 'move') { selectNext(+a); sfx()?.btn(); }
     else if (k === 'goto') { if (!Q.solved.has(+a)) Q.sel = +a; s.qsheet = ''; sfx()?.btn(); }
     else if (k === 'help') { help(a); return; }
+    else if (k === 'card') { card(+a); return; }
+    else if (k === 'bundle') { bundle(); return; }
+    else if (k === 'ma' || k === 'mb') { matchTap(k[1], +a); return; }
+    else if (k === 'wheelgo') { if (!blocked()) wheelGo(); return; }
+    else if (k === 'mix') { Q.ring = Z.shuffle(Q.ring, Math.random); sfx()?.dealBurst(3); drawWheel(); return; }
     else if (k === 'undo') { untap(null); return; }
     else if (k === 'item') { useItem(+a); return; }
     else if (k === 'ask') { Q.ask = Q.ask === Q.sel ? -1 : Q.sel; if (Q.ask >= 0) A.toast('친구들에게 도와 달라고 했어요 🙋'); sfx()?.btn(); A.pushPresence(); }
@@ -641,9 +763,16 @@
       A.app.addEventListener('pointerdown', e => {
         if (e.button > 0 || !Q || S().screen !== 'quiz') return;
         const t = e.target.closest('[data-qt]'); if (t && !t.disabled) { e.preventDefault(); tapTile(+t.dataset.qt); return; }
+        const wb = e.target.closest('[data-wh]'); if (wb && !blocked()) { e.preventDefault(); Q.dragW = { n: Q.wh.length, tap: true }; wheelAdd(+wb.dataset.wh); return; }
         if (Q.grid && e.target.closest('.qz-grid') && !blocked()) { e.preventDefault(); const c = dragCell(e); if (c != null) { Q.drag = { from: c, to: c }; drawFind(); } }
       });
+      addEventListener('pointermove', e => { // 바퀴: 손가락이 지나는 글자를 잇는다
+        if (!Q || !Q.dragW) return; const d = root.querySelector('.qz-disc'); if (!d) return; const b = d.getBoundingClientRect(), N = Q.letters.length;
+        for (let p = 0; p < N; p++) { const a = p / N * Math.PI * 2 - Math.PI / 2, x = b.left + b.width * (.5 + .37 * Math.cos(a)), y = b.top + b.height * (.5 + .37 * Math.sin(a)); if (Math.hypot(e.clientX - x, e.clientY - y) < b.width * .105) { const i = Q.ring[p]; if (Q.wh[Q.wh.length - 1] !== i) { if (Q.dragW.tap && Q.dragW.n) Q.wh = Q.wh.slice(-1); Q.dragW.tap = false; Q.dragW.n = 0; wheelAdd(i); } return; } }
+      });
       addEventListener('pointermove', e => { if (!Q || !Q.drag) return; const c = dragCell(e); if (c == null) return; const l = dragLine(Q.drag.from, c), to = l[l.length - 1]; if (to !== Q.drag.to) { Q.drag.to = to; sfx()?.tick(); drawFind(); } });
+      addEventListener('pointerup', () => { if (Q && Q.dragW) { const d = Q.dragW; Q.dragW = null; if (d.tap) drawWheel(); else if (blocked()) { Q.wh = []; draw(); } else wheelGo(); } });
+      addEventListener('pointercancel', () => { if (Q && Q.dragW) { Q.dragW = null; Q.wh = []; draw(); } });
       addEventListener('pointerup', () => { if (Q && Q.drag) dropLine(); });
       addEventListener('pointercancel', () => { if (Q && Q.drag) { Q.drag = null; draw(); } });
       A.app.addEventListener('submit', e => {
@@ -661,5 +790,5 @@
     closeSheet() { if (!S().qsheet) return false; S().qsheet = ''; return true; }, _q: () => Q
   };
   const ICON = '<svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><rect x="1" y="9" width="8" height="8" rx="2" fill="#ffd23f"/><rect x="10" y="9" width="8" height="8" rx="2" fill="#ff7a1a"/><rect x="19" y="9" width="8" height="8" rx="2" fill="#ffd23f"/><rect x="10" y="0" width="8" height="8" rx="2" fill="#2f6fed"/><rect x="10" y="18" width="8" height="8" rx="2" fill="#40c057"/><path d="M14 11.2v3.6M12.2 13h3.6" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/></svg>';
-  window.MG.games = Object.assign({ quiz: { name: '낱말 퀴즈', max: 4, min: 1, icon: ICON, desc: '뜻풀이 십자말부터 끝말잇기까지 10가지' } }, window.MG.games);
+  window.MG.games = Object.assign({ quiz: { name: '낱말 퍼즐·퀴즈', max: 4, min: 1, icon: ICON, desc: '블록 퍼즐, 낱말 바퀴, 십자말까지 18가지' } }, window.MG.games);
 })();

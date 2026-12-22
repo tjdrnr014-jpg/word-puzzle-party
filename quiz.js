@@ -5,9 +5,10 @@
   const G = req ? require('./words.js').TOPIC_GROUPS : TOPIC_GROUPS;
   const C = req ? require('./clues.js') : { CLUES, HARD_WORDS };
   const X = req ? require('./quiz-extra.js') : { EXTRA, EMOJI, EMOJI_PUZ };
+  const SP = req ? require('./quiz-spell.js').SPELL : SPELL;
 
   const ICON = { 음식: '🍜', 동물: '🐶', 스포츠: '⚽', 생활상식: '🏠', '자연·날씨': '🌈', '직업·장소': '🏪', '나라·도시': '🌍', 우리나라: '🇰🇷', '역사·전통': '🏯', '동화·이야기': '📖', '사람·마음': '💗', '옷·꾸미기': '👗', '학교·과학': '🔬', '음악·놀이': '🎵', '탈것·교통': '🚗', 사자성어: '📜', 속담: '🐯', 신조어: '😎', 난센스: '🤪' };
-  const VER = 1; // 낱말·규칙이 바뀌면 올린다
+  const VER = 2; // 낱말·규칙이 바뀌면 올린다
   const TOPICS = Object.keys(G), SPECIALS = Object.keys(X.EXTRA), ALL_TOPICS = TOPICS.concat(SPECIALS);
   const LEVELS = [null,
     { name: '새싹', words: 6, size: 7, decoy: 2, cho: 0, max: 4 },
@@ -196,6 +197,58 @@
     });
   }
 
+  // ---------- 글자 블록 퍼즐: 뜻풀이 없이 몇 글자만 보여 주고, 빈칸 글자를 모두 블록으로 내놓는다 ----------
+  const cellOrder = p => Object.keys(p.cells).sort((a, b) => p.cells[a].r - p.cells[b].r || p.cells[a].c - p.cells[b].c);
+  function given(p, seed, lv) { // 처음부터 보이는 칸들. 낱말마다 빈칸이 하나는 남는다
+    const r = rng(seed ^ 0x77b1), open = new Set(), ks = shuffle(cellOrder(p), r), want = Math.round(ks.length * [0, .34, .27, .21, .15][lv]);
+    for (const k of ks) { if (open.size >= want) break; if (p.cells[k].words.every(i => p.words[i].cells.some(c => c !== k && !open.has(c)))) open.add(k); }
+    return [...open];
+  }
+  const blocks = (p, open, seed) => { const o = new Set(open); return shuffle(cellOrder(p).filter(k => !o.has(k)).map(k => ({ ch: p.cells[k].ch, ok: true, cell: k })), rng(seed ^ 0x3c5d)); };
+
+  // ---------- 낱말 바퀴: 바퀴의 글자를 이어 만들 수 있는 낱말을 모두 찾는다 ----------
+  const EASY = [...new Set([].concat(...TOPICS.map(t => BY_TOPIC[t])))].filter(w => w.length >= 2 && w.length <= 4 && clued(w) && !isHard(w));
+  const canMake = (w, L) => { const l = L.slice(); for (const ch of w) { const i = l.indexOf(ch); if (i < 0) return false; l.splice(i, 1); } return true; };
+  function wheel(seed, lv) {
+    const N = [0, 5, 6, 7, 8][lv], want = [0, 4, 5, 6, 8][lv], r = rng(seed ^ 0x19e7); let best = [], letters = [];
+    for (let a = 0; a < 160 && (a < 25 || best.length < want); a++) {
+      let L = [...EASY[Math.floor(r() * EASY.length)]];
+      while (L.length < N) { // 글자를 가장 많이 나눠 쓰는 낱말을 붙여 간다
+        let add = null, top = 0;
+        for (let k = 0; k < 40; k++) { const w = EASY[Math.floor(r() * EASY.length)], l = L.slice(), more = []; for (const ch of w) { const i = l.indexOf(ch); if (i < 0) more.push(ch); else l.splice(i, 1); } if (more.length && more.length < w.length && L.length + more.length <= N && w.length - more.length > top) { top = w.length - more.length; add = more; } }
+        if (!add) break; L = L.concat(add);
+      }
+      if (L.length !== N) continue; const f = EASY.filter(w => canMake(w, L)); if (f.length > best.length) { best = f; letters = L; }
+    }
+    best = shuffle(best, r).sort((a, b) => b.length - a.length).slice(0, 9);
+    letters = shuffle(letters.filter((ch, i) => letters.indexOf(ch) !== i || best.some(w => w.includes(ch))), r);
+    return { letters, words: best.sort((a, b) => a.length - b.length || (a < b ? -1 : 1)).map(w => ({ w })) };
+  }
+
+  // ---------- 끼리끼리: 섞인 낱말에서 같은 갈래 네 개씩 묶기. 서로 헷갈리지 않는 갈래만 쓴다 ----------
+  const KIN = [['음식', '면 요리'], ['음식', '국·찌개'], ['음식', '떡·한과'], ['음식', '과일'], ['음식', '채소·버섯'], ['음식', '음료·차'], ['동물', '새'], ['동물', '벌레·곤충'], ['동물', '바다 동물'], ['동물', '공룡·상상의 동물'], ['스포츠', '공으로 하는 운동'], ['생활상식', '전자제품'], ['생활상식', '욕실·청소'], ['생활상식', '문구·도구'], ['자연·날씨', '날씨'], ['자연·날씨', '나무'], ['자연·날씨', '꽃'], ['자연·날씨', '하늘·우주'], ['직업·장소', '방송·예술'], ['직업·장소', '가게'], ['나라·도시', '유럽'], ['나라·도시', '아시아'], ['나라·도시', '세계의 도시'], ['우리나라', '도시'], ['역사·전통', '위인'], ['역사·전통', '전통 놀이'], ['역사·전통', '기념일'], ['동화·이야기', '전래동화'], ['사람·마음', '몸'], ['사람·마음', '가족'], ['사람·마음', '기분·마음'], ['옷·꾸미기', '모자·신발'], ['옷·꾸미기', '윗옷·겉옷'], ['옷·꾸미기', '액세서리'], ['학교·과학', '수학·도형'], ['음악·놀이', '악기'], ['음악·놀이', '춤·공연'], ['탈것·교통', '자동차'], ['탈것·교통', '배'], ['탈것·교통', '비행기']];
+  const KIN_NAME = { 배: '배와 뱃길', 몸: '우리 몸', 새: '새 이름', 꽃: '예쁜 꽃', 나무: '나무와 열매', 날씨: '날씨 이야기', 도시: '우리나라 도시', 유럽: '유럽 나라', 아시아: '아시아 나라', 전래동화: '전래동화 속', 가게: '여러 가지 가게', '방송·예술': '방송·예술 하는 사람', 비행기: '비행기와 공항', 자동차: '자동차', 가족: '우리 가족' };
+  const NEAR = [['면 요리', '국·찌개'], ['과일', '나무'], ['꽃', '나무'], ['채소·버섯', '꽃'], ['세계의 도시', '도시'], ['윗옷·겉옷', '모자·신발'], ['모자·신발', '액세서리'], ['유럽', '세계의 도시'], ['아시아', '세계의 도시'], ['악기', '춤·공연'], ['방송·예술', '춤·공연'], ['날씨', '하늘·우주'], ['바다 동물', '새'], ['전래동화', '위인'], ['과일', '채소·버섯'], ['과일', '음료·차'], ['방송·예술', '악기'], ['떡·한과', '기념일'], ['몸', '채소·버섯'], ['전래동화', '공룡·상상의 동물'], ['춤·공연', '전통 놀이'], ['비행기', '하늘·우주'], ['아시아', '유럽'], ['문구·도구', '수학·도형'], ['욕실·청소', '전자제품'], ['떡·한과', '전통 놀이']];
+  // 갈래와 느슨하게 이어져 헷갈리는 낱말은 끼리끼리에서 뺀다
+  const LOOSE = new Set('루돌프 작심삼일 뜬구름 화가 넥타이 달팽이 닻 운하 타이타닉 도토리 새싹 비밀번호 추억 사랑니 악보 마흔 모자 신발 자동차 하늘'.split(' '));
+  function groups(seed, lv) {
+    const n = lv < 3 ? 4 : 5, r = rng(seed ^ 0x2f0d), out = [], names = [], used = new Set();
+    for (const [t, g] of shuffle(KIN, r)) {
+      if (out.length >= n) break; if (lv === 1 && out.some(o => o.t === t) || names.some(m => NEAR.some(p => p.includes(m) && p.includes(g)))) continue;
+      const l = shuffle([...new Set(G[t][g].trim().split(/\s+/))].filter(w => w.length <= 5 && clued(w) && (lv > 2 || !isHard(w)) && WHERE[w][1] === g && !used.has(w) && !LOOSE.has(w) && !w.endsWith(g[0] === '과' ? '나무' : '없음')), r).slice(0, 4);
+      if (l.length < 4) continue; l.forEach(w => used.add(w)); names.push(g); out.push({ t, w: KIN_NAME[g] || g, items: l });
+    }
+    return { words: out, cards: shuffle([].concat(...out.map((o, i) => o.items.map(w => ({ w, g: i })))), r) };
+  }
+
+  // ---------- 맞춤법 · 뜻 짝맞추기 ----------
+  const spells = (seed, n) => { const r = rng(seed ^ 0x6e21); return shuffle(SP, r).slice(0, n).map(([w, bad, q, why]) => ({ w, q, why, cat: '맞춤법', opt: r() < .5 ? [w, bad] : [bad, w] })); };
+  function matches(seed, topic, lv) { // 짧은 뜻을 골라 다섯 쌍씩. 같은 갈래가 겹치지 않게 한다
+    const r = rng(seed ^ 0x4b17), l = shuffle(pools(SPECIAL[topic] ? '' : topic, Math.min(lv, 3), null).main.filter(w => C.CLUES[w].length <= 24), r), n = lv < 3 ? 4 : 5, out = [];
+    while (l.length >= n && out.length < 25) { const set = [], cats = new Set(); for (let i = 0; i < l.length && set.length < n; i++) { const c = WHERE[l[i]][1]; if (!cats.has(c) || i > 40) { cats.add(c); set.push(l.splice(i--, 1)[0]); } } out.push({ words: set, a: shuffle(set, r), b: shuffle(set, r) }); }
+    return out;
+  }
+
   // ---------- 낱말 찾기 ----------
   function findGrid(seed, topic, lv) {
     const N = [0, 6, 7, 8, 9][lv], want = [0, 5, 7, 9, 11][lv];
@@ -246,7 +299,7 @@
     const next = ch => heads(ch).reduce((a, h) => a + (by[h] ? by[h].length : 0), 0);
     const common = {}; Object.keys(WHERE).forEach(w => { if (w.length >= 2 && w.length <= 5 && words.has(w)) (common[w[0]] = common[w[0]] || []).push(w); });
     return {
-      size: words.size,
+      size: words.size, has: w => words.has(w),
       check(w, prev, used) { // 문제가 있으면 까닭, 없으면 ''
         if (!/^[가-힣]{2,5}$/.test(w)) return '두 글자에서 다섯 글자 낱말로 써 주세요';
         if (prev && !heads(prev[prev.length - 1]).includes(w[0])) return `'${heads(prev[prev.length - 1]).join("' 또는 '")}'(으)로 시작해야 해요`;
@@ -271,9 +324,9 @@
   const STOPS = '서울🏯 인천⚓ 수원🏰 춘천🍗 강릉🌅 속초🦑 평창⛷️ 안동🎭 경주🛕 대구🍎 울산🐳 부산🌉 통영🦪 여수🌃 순천🌾 담양🎋 광주🎨 전주🍚 대전🔬 제주🍊 도쿄🗼 베이징🐼 홍콩🌃 방콕🐘 싱가포르🦁 델리🕌 두바이🏙️ 이스탄불🎈 카이로🐫 나이로비🦒 로마🏛️ 베네치아🛶 파리🥐 런던💂 베를린🥨 바르셀로나⛪ 암스테르담🌷 모스크바🪆 시드니🐨 하와이🌺 로스앤젤레스🎬 라스베이거스🎰 뉴욕🗽 토론토🍁 멕시코시티🌮 리우데자네이루🎉 마추픽추🦙 남극🐧 달나라🌙 은하수🌌'
     .split(' ').map(x => { const m = /^([가-힣]+)(.+)$/u.exec(x); return { name: m[1], icon: m[2] }; });
   function stage(n) { // 0부터
-    return { lv: n < 10 ? 1 : n < 24 ? 2 : n < 38 ? 3 : 4, topic: n % 5 === 4 ? '' : n % 11 === 10 ? '사자성어' : TOPICS[(n * 7 + 3) % TOPICS.length], seed: 90001 + n * 7919 };
+    return { m: ['block', 'cross', 'wheel', 'block', 'find', 'group', 'cross', 'block', 'wheel', 'boss'][n % 10], lv: n < 10 ? 1 : n < 24 ? 2 : n < 38 ? 3 : 4, topic: n % 5 === 4 ? '' : n % 22 === 21 ? '사자성어' : TOPICS[(n * 7 + 3) % TOPICS.length], seed: 90001 + n * 7919 };
   }
 
-  const api = { VER, G, ICON, TOPICS, SPECIALS, ALL_TOPICS, LEVELS, BY_TOPIC, WORD_COUNT, CLUE_COUNT, SIX, STOPS, stage, rng, shuffle, hash, chosung, jamo, clue, clued, isHard, meaning, topicOf, groupOf: w => WHERE[w] ? WHERE[w][1] : '', cross, pack, unpack, tray, questions, findGrid, todayWord, judge, heads, chainDict };
+  const api = { given, blocks, wheel, groups, spells, matches, SPELL_COUNT: SP.length, VER, G, ICON, TOPICS, SPECIALS, ALL_TOPICS, LEVELS, BY_TOPIC, WORD_COUNT, CLUE_COUNT, SIX, STOPS, stage, rng, shuffle, hash, chosung, jamo, clue, clued, isHard, meaning, topicOf, groupOf: w => WHERE[w] ? WHERE[w][1] : '', cross, pack, unpack, tray, questions, findGrid, todayWord, judge, heads, chainDict };
   if (req) module.exports = api; else root.QZ = api;
 })(typeof window !== 'undefined' ? window : globalThis);
