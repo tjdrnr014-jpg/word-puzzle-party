@@ -9,7 +9,7 @@
   const int = v => Math.max(0, Math.floor(+v) || 0);
 
   const BLANK = { att: { last: 0, run: 0, days: [] }, stars: {}, mis: { d: 0, c: {}, got: [] }, tp: {}, best: {}, n: {}, wk: { w: 0, s: 0 }, fr: {}, title: '', wheel: 0,
-    hats: ['none'], hat: 'none', bgs: ['topic'], bg: 'topic', tk: { cho: 2, wipe: 2, letter: 2, word: 1 }, font: 0, night: 0, kb: 0, bgm: 0, word: { d: 0, run: 0, ok: 0 } };
+    hats: ['none'], hat: 'none', bgs: ['topic'], bg: 'topic', tk: { cho: 2, wipe: 2, letter: 2, word: 1 }, font: 0, night: 0, kb: 0, bgm: 0, word: { d: 0, run: 0, ok: 0 }, seen: {}, streak: 0, keep: null, calm: 0 };
   const save = () => A.store.set('qm', D);
   const HATS = [['none', '', '없음', 0], ['cap', '🧢', '야구 모자', 20000], ['bow', '🎀', '리본', 20000], ['straw', '👒', '밀짚모자', 40000], ['grad', '🎓', '학사모', 60000], ['tophat', '🎩', '신사 모자', 100000], ['helmet', '⛑️', '안전모', 60000], ['crown', '👑', '왕관', 300000]];
   const BGS = [['topic', '주제 따라', 0], ['sky', '맑은 하늘', 20000], ['forest', '숲속', 20000], ['sea', '바닷속', 40000], ['sunset', '노을', 40000], ['cherry', '벚꽃', 60000], ['space', '우주', 100000], ['gold', '황금 궁전', 300000]];
@@ -19,7 +19,8 @@
   const MISSIONS = [
     ['words', 20, '낱말 20개 맞히기'], ['games', 3, '아무 놀이나 3판 하기'], ['combo', 5, '연속으로 5개 맞히기'], ['speed', 15, '스피드 퀴즈 15문제 맞히기'],
     ['cho', 5, '초성 퀴즈 5문제 맞히기'], ['emoji', 5, '이모지 퀴즈 5문제 맞히기'], ['find', 7, '낱말 찾기에서 7개 찾기'], ['nohint', 1, '힌트 없이 십자말 한 판 풀기'],
-    ['daily', 1, '오늘의 퍼즐 풀기'], ['today', 1, '오늘의 낱말 맞히기'], ['chain', 8, '끝말잇기로 낱말 8개 잇기'], ['stage', 2, '여행 지도 2단계 풀기'], ['hard', 3, '어려운 낱말 3개 맞히기'], ['land', 1, '땅따먹기 한 판 하기']
+    ['daily', 1, '오늘의 퍼즐 풀기'], ['today', 1, '오늘의 낱말 맞히기'], ['chain', 8, '끝말잇기로 낱말 8개 잇기'], ['stage', 2, '여행 지도 2단계 풀기'], ['hard', 3, '어려운 낱말 3개 맞히기'], ['land', 1, '땅따먹기 한 판 하기'],
+    ['block', 1, '글자 블록 퍼즐 한 판 채우기'], ['blk', 10, '글자 블록으로 낱말 10개 채우기'], ['wheel', 1, '낱말 바퀴 한 판 끝내기'], ['bonus', 3, '낱말 바퀴에서 보너스 낱말 3개'], ['group', 1, '끼리끼리 한 판 끝내기'], ['spell', 10, '맞춤법 10문제 맞히기'], ['match', 15, '뜻 짝맞추기 15쌍 잇기'], ['bosswin', 1, '낱말 괴물 물리치기'], ['gold', 2, '황금 낱말 2번 맞히기']
   ];
   const REWARD = 20000;
   function missions() {
@@ -44,7 +45,8 @@
     ['🔗', '끝없는 말', '끝말잇기 한 판 20번 잇기', () => [D.best.chain, 20]], ['🎉', '파티 주인공', '낱말 파티 우승 3번', () => [D.n.partywin, 3]], ['🏁', '빠른 풀이', '먼저 풀기 10번 이기기', () => [D.n.racewin, 10]],
     ['🧠', '혼자서도 척척', '힌트 없이 십자말 20판', () => [D.n.nohint, 20]], ['💎', '어려운 말 사냥꾼', '어려운 낱말 100개', () => [D.n.hard, 100]], ['🗺️', '여행자', '여행 지도 10단계', () => [st().length, 10]],
     ['✈️', '세계 일주', '여행 지도 50단계', () => [st().length, 50]], ['⭐', '별 모으기', '별 60개', () => [sum(st()), 60]], ['📅', '개근상', '7일 이어서 출석', () => [D.n.runmax, 7]],
-    ['🏆', '한 달 개근', '30일 이어서 출석', () => [D.n.runmax, 30]], ['🟩', '오늘도 맞혔다', '오늘의 낱말 10번 맞히기', () => [D.n.today, 10]]
+    ['🏆', '한 달 개근', '30일 이어서 출석', () => [D.n.runmax, 30]], ['🟩', '오늘도 맞혔다', '오늘의 낱말 10번 맞히기', () => [D.n.today, 10]],
+    ['🧱', '블록 장인', '글자 블록 20판', () => [D.n.block, 20]], ['🎯', '바퀴 달인', '낱말 바퀴 20판', () => [D.n.wheel, 20]], ['🧺', '정리왕', '끼리끼리 20판', () => [D.n.group, 20]], ['✍️', '맞춤법 박사', '맞춤법 100문제', () => [D.n.spell, 100]], ['🗡️', '괴물 사냥꾼', '괴물 10마리', () => [D.n.bosswin, 10]]
   ];
   let had = null;
   function checkBadges() {
@@ -120,10 +122,13 @@
   const X = '<button class="qz-x" data-q="sheet:" aria-label="닫기">✕</button>';
   const sheet = (title, body, cls = '') => `<div class="modal qz-modal" role="dialog" aria-label="${title}"><div class="res qz-sheet ${cls}"><header><h2>${title}</h2>${X}</header>${body}</div></div>`;
   const bar = (v, g) => `<i class="qz-bar"><u style="width:${Math.min(100, v / g * 100)}%"></u></i>`;
-  const V = { tab: 'mis', page: 0, dex: '', word: '', map: -1 }; // 창 안에서 보고 있는 자리
+  const V = { post: -1, tab: 'mis', page: 0, dex: '', word: '', map: -1 }; // 창 안에서 보고 있는 자리
   const pager = (p, n) => n > 1 ? `<div class="qz-pager"><button data-q="page:${p - 1}" ${p ? '' : 'disabled'} aria-label="앞쪽">◀</button><span>${p + 1} / ${n}</span><button data-q="page:${p + 1}" ${p < n - 1 ? '' : 'disabled'} aria-label="뒤쪽">▶</button></div>` : '';
   const nextStage = () => { let n = 0; while (D.stars[n]) n++; return n; };
-  const stageName = n => { const s = Z.STOPS[n % Z.STOPS.length], lap = Math.floor(n / Z.STOPS.length); return { icon: s.icon, name: s.name + (lap ? ` ${lap + 1}바퀴` : '') }; };
+  const stageName = n => { const s = Z.STOPS[n % Z.STOPS.length], lap = Math.floor(n / Z.STOPS.length); return { icon: s.icon, name: s.name + (lap ? ` ${lap + 1}바퀴` : ''), hue: hueOf(n) }; };
+  const hueOf = n => Math.abs(Z.hash(Z.STOPS[n % Z.STOPS.length].name)) % 360;
+  const card = (i, big) => { const s = Z.STOPS[i]; return `<span class="tp-post${big ? ' big' : ''}" style="--h:${hueOf(i)}"><b>${s.icon}</b><u>${s.name}</u></span>`; };
+  const KIND = { block: '글자 블록 퍼즐', cross: '뜻풀이 십자말', wheel: '낱말 바퀴', find: '낱말 찾기', group: '끼리끼리', boss: '괴물 물리치기' };
 
   function mapSheet(host) {
     const cur = nextStage(); if (V.map < 0) V.map = Math.floor(cur / 10);
@@ -131,11 +136,12 @@
     const pts = Array.from({ length: 10 }, (_, i) => at(i));
     const nodes = pts.map(([x, y], i) => {
       const n = V.map * 10 + i, s = stageName(n), star = D.stars[n] || 0;
-      return `<button class="qz-stop${n === cur ? ' cur' : ''}${n > cur ? ' far' : ''}" style="left:${x}%;top:${y}%" data-q="stage:${n}" ${n > cur || !host ? 'disabled' : ''}><b>${n > cur ? '🔒' : s.icon}</b><span>${n + 1}. ${s.name}</span><em>${'★'.repeat(star)}${star ? '☆'.repeat(3 - star) : ''}</em></button>`;
+      return `<button class="qz-stop${n === cur ? ' cur' : ''}${n > cur ? ' far' : ''}" style="left:${x}%;top:${y}%" data-q="stage:${n}" ${n > cur || !host ? 'disabled' : ''}><b>${n > cur ? (Z.stage(n).m === 'boss' ? '👾' : '🔒') : s.icon}</b><span>${n + 1}. ${s.name}</span><em>${'★'.repeat(star)}${star ? '☆'.repeat(3 - star) : ''}</em></button>`;
     }).join('');
     const q = Z.stage(cur);
-    return sheet('낱말 여행 지도', `<div class="qz-map"><svg viewBox="0 0 100 100" preserveAspectRatio="none"><polyline points="${pts.map(p => p.join(',')).join(' ')}" fill="none" stroke="#fff" stroke-width="5" stroke-dasharray="7 6" vector-effect="non-scaling-stroke" stroke-linecap="round"/></svg>${nodes}</div>
+    return sheet('낱말 여행 지도', `<div class="qz-map tp-map" style="--mh:${hueOf(V.map * 10)}"><svg viewBox="0 0 100 100" preserveAspectRatio="none"><polyline points="${pts.map(p => p.join(',')).join(' ')}" fill="none" stroke="#fff" stroke-width="5" stroke-dasharray="7 6" vector-effect="non-scaling-stroke" stroke-linecap="round"/></svg>${nodes}</div>
       <div class="qz-pager"><button data-q="mappage:-1" ${V.map ? '' : 'disabled'} aria-label="앞쪽 지도">◀</button><span>⭐ ${sum(st())}개 · ${cur}단계까지 옴</span><button data-q="mappage:1" ${V.map < Math.floor(cur / 10) + 1 ? '' : 'disabled'} aria-label="다음 지도">▶</button></div>
+      <p class="sub">이번 여행은 <b>${KIND[q.m]}</b>${D.streak ? ` · 연속 성공 ${D.streak}번` : ''}<br>세 단계를 이어서 깨면 힌트표가 든 상자를 받아요.</p>
       ${host ? `<button class="btn" data-q="stage:${cur}">${cur + 1}단계 ${stageName(cur).name} 떠나기 <small>${Z.LEVELS[q.lv].name}</small></button>` : '<p class="sub">방장이 되면 여행을 떠날 수 있어요.</p>'}`, 'map');
   }
 
@@ -150,7 +156,7 @@
   }
 
   function recSheet() {
-    const tabs = [['mis', '미션'], ['dex', '도감'], ['bdg', '배지'], ['skill', '실력'], ['rank', '순위']];
+    const tabs = [['mis', '미션'], ['dex', '도감'], ['post', '엽서'], ['bdg', '배지'], ['skill', '실력'], ['rank', '순위']];
     let b = '';
     if (V.tab === 'mis') {
       const ms = missions();
@@ -165,12 +171,16 @@
         b = `<button class="hint" data-q="dex:">← ${Z.ICON[V.dex]} ${V.dex}</button><div class="qz-words">${l.slice(V.page * 27, V.page * 27 + 27).map(w => `<button class="${Z.isHard(w) ? 'gold' : ''}${V.word === w ? ' on' : ''}" data-q="mean:${w}">${w}</button>`).join('') || '<p class="sub">아직 모은 낱말이 없어요. 한 판 풀면 채워져요!</p>'}</div>
           <p class="qz-mean">${V.word ? `<b>${V.word}</b> ${esc(Z.meaning(V.word))}` : '낱말을 누르면 뜻이 나와요.'}</p>${pager(V.page, n)}`;
       }
+    } else if (V.tab === 'post') {
+      const L = Z.STOPS.length, has = i => Object.keys(D.stars).some(n => n % L === i), got = Z.STOPS.filter((_, i) => has(i)).length, pg = Math.ceil(L / 40); V.page = Math.min(V.page, pg - 1);
+      b = `<p class="sub">여행한 곳마다 엽서를 한 장씩 받아요. <b>${got}</b> / ${L}</p><div class="tp-posts">${Z.STOPS.slice(V.page * 40, V.page * 40 + 40).map((s, k) => { const i = V.page * 40 + k; return has(i) ? `<button data-q="post:${i}" aria-label="${s.name} 엽서">${card(i)}</button>` : `<i>${i + 1}</i>`; }).join('')}</div>${pager(V.page, pg)}${V.post >= 0 ? `<button class="tp-zoom" data-q="post:-1" aria-label="엽서 닫기">${card(V.post, 1)}</button>` : ''}`;
     } else if (V.tab === 'bdg') {
-      b = `<div class="qz-bdg">${BADGES.map(([i, n, d, f]) => { const [c, g] = f(), ok = int(c) >= g; return `<button class="${ok ? 'ok' : ''}${D.title === n ? ' on' : ''}" ${ok ? `data-q="title:${n}"` : 'disabled'}><b>${i}</b><span>${n}</span><small>${ok ? d : `${d} (${int(c)}/${g})`}</small></button>`; }).join('')}</div><p class="sub">받은 배지를 누르면 이름 옆에 붙는 칭호가 돼요.</p>`;
+      const pg = Math.ceil(BADGES.length / 12); V.page = Math.min(V.page, pg - 1);
+      b = `<div class="qz-bdg">${BADGES.slice(V.page * 12, V.page * 12 + 12).map(([i, n, d, f]) => { const [c, g] = f(), ok = int(c) >= g; return `<button class="${ok ? 'ok' : ''}${D.title === n ? ' on' : ''}" ${ok ? `data-q="title:${n}"` : 'disabled'}><b>${i}</b><span>${n}</span><small>${ok ? d : `${d} (${int(c)}/${g})`}</small></button>`; }).join('')}</div>${pager(V.page, pg)}<p class="sub">받은 배지를 누르면 이름 옆에 붙는 칭호가 돼요.</p>`;
     } else if (V.tab === 'skill') {
       const rows = Z.ALL_TOPICS.filter(t => D.tp[t]).map(t => [t, D.tp[t][0], D.tp[t][0] + D.tp[t][1]]).sort((x, y) => y[1] / y[2] - x[1] / x[2]);
       b = `<div class="qz-skill">${Z.ALL_TOPICS.map(t => { const r = D.tp[t] || [0, 0], n = r[0] + r[1], p = n ? Math.round(r[0] / n * 100) : 0; return `<div><span>${Z.ICON[t]} ${t}</span>${bar(p, 100)}<b>${n ? p + '%' : '-'}</b></div>`; }).join('')}</div>
-        <p class="sub">${rows.length > 1 ? `<b>${rows[0][0]}</b>에 가장 강하고, <b>${rows[rows.length - 1][0]}</b>을(를) 더 풀어 보면 좋아요.` : '문제를 풀수록 어느 분야가 강한지 보여요.'}</p>
+        <p class="sub">${rows.length > 1 ? `<b>${rows[0][0]}</b>에 가장 강하고, <b>${rows[rows.length - 1][0]}</b> 문제를 더 풀어 보면 좋아요.` : '문제를 풀수록 어느 분야가 강한지 보여요.'}</p>
         <p class="sub">최고 기록: 스피드 ${int(D.best.speed)}점 · 이모지 ${int(D.best.emoji)}점 · 끝말잇기 ${int(D.best.chain)}번</p>`;
     } else {
       const w = thisWeek(), me = { n: A.S().nick || '나', s: D.wk.w === w ? D.wk.s : 0, t: D.title, me: 1 };
@@ -198,13 +208,14 @@
 
   function setSheet() {
     const pick = (k, l) => `<div class="qz-seg">${l.map((n, i) => `<button class="${D[k] === i ? 'on' : ''}" data-q="set:${k}:${i}">${n}</button>`).join('')}</div>`;
-    return sheet('낱말 퀴즈 설정', `<div class="qz-set"><label>글자 크기</label>${pick('font', ['보통', '크게', '아주 크게'])}<label>화면</label>${pick('night', ['낮', '밤'])}<label>답 쓰는 방법</label>${pick('kb', ['글자 블록', '키보드로 쓰기'])}<label>놀이 중 배경음악</label>${pick('bgm', ['끄기', '켜기'])}</div>
+    return sheet('낱말 게임 설정', `<div class="qz-set"><label>글자 크기</label>${pick('font', ['보통', '크게', '아주 크게'])}<label>화면</label>${pick('night', ['낮', '밤'])}<label>답 쓰는 방법</label>${pick('kb', ['글자 블록', '키보드로 쓰기'])}<label>느긋하게 <small>(혼자 할 때 시간 1.5배)</small></label>${pick('calm', ['끄기', '켜기'])}<label>놀이 중 배경음악</label>${pick('bgm', ['끄기', '켜기'])}</div>
       <p class="sub">신고한 문제 ${REPORTS.length}개. 신고한 낱말은 내가 만드는 판에 다시 나오지 않아요.</p>${REPORTS.length ? '<button class="btn ghost" data-q="copyrep">신고한 문제 복사하기</button>' : ''}`);
   }
 
   // 창 안의 버튼. 처리했으면 true
   function act(k, a, b) {
-    if (k === 'tab') { V.tab = a; V.page = 0; V.dex = V.word = ''; }
+    if (k === 'post') V.post = +a;
+    else if (k === 'tab') { V.tab = a; V.page = 0; V.post = -1; V.dex = V.word = ''; }
     else if (k === 'page') V.page = Math.max(0, +a);
     else if (k === 'dex') { V.dex = a; V.page = 0; V.word = ''; }
     else if (k === 'mean') V.word = a;
@@ -246,7 +257,8 @@
       DEX = new Set(String(A.store.get('qdex', '')).split(' ').filter(Boolean)); RECENT = A.store.get('qrecent', []); REPORTS = A.store.get('qrep', []);
       missions(); checkBadges();
     },
-    get d() { return D; }, HELP, HATS, today, won, save, count, word, score, pay, best, attend, act, learn, face, sheet, stageName, nextStage, bgm,
+    get d() { return D; }, HELP, HATS, today, won, save, count, word, score, pay, best, attend, act, learn, face, sheet, card, stageName,
+    ding: n => window.TripMeta ? window.TripMeta.ding(n) : A.sfx()?.correct(), tock: () => window.TripMeta ? window.TripMeta.tock() : A.sfx()?.tick(), nextStage, bgm,
     sheets: { map: mapSheet, daily: dailySheet, rec: recSheet, wheel: wheelSheet, deco: decoSheet, set: setSheet },
     open(k) { V.page = 0; V.dex = V.word = ''; if (k === 'map') V.map = -1; },
     avoid: () => new Set(RECENT.concat(REPORTS.map(r => r.w))),
