@@ -10,6 +10,8 @@ const CORE = [
   './minigames.js',
   './cards.js',
   './hwatu-fx.js',
+  './tile-art.js',
+  './tile.js',
   './hwatu-motion.js',
   './mole-svg.js',
   './game.js'
