@@ -309,9 +309,18 @@
     ['G', 'Dh', 'P', 'P'], ['Y', 'Dh', 'P', 'P'], ['G', 'Dh', 'P', 'P'], ['Y', 'Dc', 'P', 'P'], ['Y', 'Dc', 'P', 'P'], ['Y', 'Db', 'P', 'P'],
     ['Y', 'Dc', 'P', 'P'], ['G', 'Y', 'P', 'P'], ['Y', 'Db', 'P', 'P'], ['Y', 'Db', 'P', 'P'], ['G', 'PP', 'P', 'P'], ['G', 'Y', 'D', 'PP']];
   const GODORI = [4, 12, 29], RAIN = 44;
-  const isJ = c => c >= 48;
-  const month = c => isJ(c) ? 0 : (c >> 2) + 1;
-  const typ = c => isJ(c) ? 'PP' : T[c >> 2][c & 3];
+  // 9월 열끗(국화 술잔)은 먹을 때 열끗으로 둘지 쌍피로 둘지 고른다. 쌍피로 고르면 먹은 패에서 번호가 KUKPI로 바뀐다
+  const KUK = 32, KUKPI = 50;
+  const isJ = c => c === 48 || c === 49;
+  const month = c => isJ(c) ? 0 : c === KUKPI ? 9 : (c >> 2) + 1;
+  const typ = c => isJ(c) || c === KUKPI ? 'PP' : T[c >> 2][c & 3];
+  const typName = c => ({ G: '광', Y: '열끗', D: '띠', Dh: '홍단 띠', Dc: '초단 띠', Db: '청단 띠', PP: '쌍피', P: '피' })[typ(c)];
+  // 고스톱 수 번호: 0~49 패 내기 · 100 고 · 101 스톱 · 200+패*50+바닥패 = 먹을 짝을 골라 패 내기
+  //   3000+바닥패 = 뒤집은 패로 먹을 짝 고르기 · 4000 열끗 / 4001 쌍피 · 5000+월 흔들기
+  const MV_PICK = 200, MV_FLIP = 3000, MV_KUK = 4000, MV_SHAKE = 5000;
+  const unpick = m => m >= MV_PICK && m < MV_FLIP ? [Math.floor((m - MV_PICK) / 50), (m - MV_PICK) % 50] : null;
+  // 바닥에 짝이 두 장이고 종류가 다르면 골라야 한다
+  const needPick = opts => opts.length === 2 && typ(opts[0]) !== typ(opts[1]);
   const piVal = c => typ(c) === 'PP' ? 2 : typ(c) === 'P' ? 1 : 0;
   const cval = c => { const t = typ(c); return t === 'G' ? 5 : GODORI.includes(c) ? 4.5 : t === 'Y' ? 4 : t[0] === 'D' ? 3 : t === 'PP' ? 2.5 : 1; };
   function gsScore(cap) {
@@ -335,10 +344,11 @@
     return out;
   }
   const bestOf = cs => cs.slice().sort((a, b) => cval(b) - cval(a))[0];
-  function hasShakeMonth(hand) {
+  // 흔들 수 있는 달들: 손에 같은 달 3장, 아직 흔들지 않은 달 (달마다 따로 흔들 수 있다)
+  function shakeMonths(st, p) {
     const cnt = {};
-    for (const c of hand) if (!isJ(c)) { const m = month(c); cnt[m] = (cnt[m] || 0) + 1; if (cnt[m] >= 3) return m; }
-    return 0;
+    for (const c of st.hands[p]) if (!isJ(c)) { const m = month(c); cnt[m] = (cnt[m] || 0) + 1; }
+    return Object.keys(cnt).map(Number).filter(m => cnt[m] >= 3 && !st.shaken[p].includes(m));
   }
   function hasChongtong(hand) {
     const cnt = {};
@@ -380,7 +390,7 @@
       const st = {
         pl, gw, act, hands, floor, pile, pi: 0, cap: pl.map(() => []),
         turn: act[0], wait: false, go: pl.map(() => 0), goScore: pl.map(() => 0),
-        shake: pl.map(() => 0), shakeDone: pl.map(() => false),
+        shake: pl.map(() => 0), shaken: pl.map(() => []), ask: null,
         isMatgo, piBakMax: isMatgo ? 7 : 5,
         over: false, winners: [], delta: pl.map(() => 0), log: '', lastEv: null,
         point, goal, gwHand, gwSold, gwPay: 0, n: 0, res: null,
@@ -408,9 +418,18 @@
     legal(st, m) {
       if (st.over) return false;
       if (st.wait) return m === 100 || m === 101;
-      if (m === 102) return !st.shakeDone[st.turn] && hasShakeMonth(st.hands[st.turn]) > 0;
+      if (st.ask) return st.ask.kind === 'kuk' ? m === MV_KUK || m === MV_KUK + 1 : st.ask.opts.includes(m - MV_FLIP);
+      if (m > MV_SHAKE) return shakeMonths(st, st.turn).includes(m - MV_SHAKE);
+      const pk = unpick(m);
+      if (pk) return st.hands[st.turn].includes(pk[0]) && gostop.choices(st, pk[0]).includes(pk[1]);
       return st.hands[st.turn].includes(m);
     },
+    isCard: m => m < 50 || !!unpick(m),
+    pickMove: (c, f) => MV_PICK + c * 50 + f,
+    // 이 패를 내면 골라야 하는 바닥패 두 장 (고를 필요가 없으면 빈 목록)
+    choices(st, c) { const o = isJ(c) ? [] : st.floor.filter(f => month(f) === month(c)); return needPick(o) ? o : []; },
+    // 이 패를 내기 전에 흔들 수 있으면 흔들기 수, 아니면 0
+    shakeMove(st, c) { return !isJ(c) && shakeMonths(st, st.turn).includes(month(c)) ? MV_SHAKE + month(c) : 0; },
     cpu(st) {
       const p = st.turn;
       if (st.wait) {
@@ -420,7 +439,9 @@
         if (st.hands[p].length >= 3 && oppMax < st.goal - 1 && sc < st.goal + 4 && Math.random() < 0.55) return 100;
         return 101;
       }
-      if (!st.shakeDone[p] && hasShakeMonth(st.hands[p]) > 0 && Math.random() < 0.85) return 102;
+      if (st.ask) return st.ask.kind === 'kuk' ? (gsScore(st.cap[p]).yN >= 5 ? MV_KUK : MV_KUK + 1) : MV_FLIP + bestOf(st.ask.opts);
+      const sm = shakeMonths(st, p);
+      if (sm.length && Math.random() < 0.85) return MV_SHAKE + sm[0];
       let bm = st.hands[p][0], bs = -1e9;
       for (const c of st.hands[p]) {
         let s;
@@ -435,6 +456,7 @@
     msg(st, spec, me, nameOf) {
       if (st.over) return null;
       if (st.wait) return st.turn === me ? `${gsScore(st.cap[me]).total}점 달성! 고? 스톱?` : `${nameOf(spec.pl[st.turn])} 고/스톱 고르는 중…`;
+      if (st.ask) return st.turn !== me ? `${nameOf(spec.pl[st.turn])} 패 고르는 중…` : st.ask.kind === 'kuk' ? '9월 열끗을 어디에 둘까요?' : '먹을 패를 고르세요!';
       const lg = st.log ? st.log + ' · ' : '';
       return lg + (st.turn === me ? '내 차례예요. 낼 패를 누르세요!' : `${nameOf(spec.pl[st.turn])} 차례`);
     },
@@ -461,14 +483,27 @@
       st.lastEv = { who: p, kind: 'go', extra: st.go[p] };
       advance(st, p); return;
     }
-    if (m === 102) {
-      const sm = hasShakeMonth(st.hands[p]);
-      st.shakeDone[p] = true;
+    if (st.ask) {
+      const a = st.ask; st.ask = null; st.lastEv = null; st.log = '';
+      if (a.kind === 'kuk') {
+        if (m === MV_KUK + 1) st.cap[p][st.cap[p].indexOf(KUK)] = KUKPI;
+        st.log = m === MV_KUK ? '9월 열끗으로!' : '9월 쌍피로!';
+        endTurn(st, p); return;
+      }
+      const b = m - MV_FLIP; // 뒤집은 패로 먹을 짝을 골랐다
+      a.t.got.forEach(c => take(st, c)); take(st, a.card); take(st, b); a.t.got.push(a.card, b);
+      if (a.t.pend) take(st, a.t.pend[0]);
+      settle(st, p, a.t); return;
+    }
+    if (m > MV_SHAKE) {
+      const sm = m - MV_SHAKE;
+      st.shaken[p].push(sm);
       st.shake[p]++;
       st.log = `${sm}월 흔들기! (승리 시 ×2배)`;
       st.lastEv = { who: p, kind: 'shake' };
       return;
     }
+    const pk = unpick(m); if (pk) m = pk[0];
     st.hands[p].splice(st.hands[p].indexOf(m), 1);
     const got = [], ev = [];
     let evKind = null;
@@ -496,7 +531,7 @@
       pm = month(m); mt = st.floor.filter(c => month(c) === pm);
       if (mt.length === 0) { st.floor.push(m); ps = 0; }
       else if (mt.length === 1) { ps = 1; pend = [m, mt[0]]; }
-      else if (mt.length === 2) { ps = 2; pend = [m, bestOf(mt)]; }
+      else if (mt.length === 2) { ps = 2; pend = [m, pk ? pk[1] : bestOf(mt)]; }
       else { mt.forEach(c => take(st, c)); got.push(m, ...mt); steal++; ev.push('네 장 먹기'); evKind = 'steal4'; ps = 3; }
     }
     // 더미에서 한 장 뒤집기 (조커는 가져가고 한 장 더)
@@ -514,9 +549,18 @@
         const fmt = st.floor.filter(c => month(c) === fm && !(pend && c === pend[1]));
         if (fmt.length === 0) st.floor.push(f);
         else if (fmt.length === 3) { fmt.forEach(c => take(st, c)); got.push(f, ...fmt); steal++; ev.push('네 장 먹기'); evKind = 'steal4'; }
+        else if (needPick(fmt)) { // 고를 때까지 낸 패와 뒤집은 패를 바닥에 보여 준다
+          st.floor.push(f, ...got); if (pend) st.floor.push(m);
+          st.ask = { kind: 'flip', card: f, opts: fmt, t: { got, ev, evKind, steal, pend } };
+          st.log = ''; st.lastEv = null; return;
+        }
         else { const b = bestOf(fmt); take(st, b); got.push(f, b); }
       }
     }
+    settle(st, p, { got, ev, evKind, steal, pend });
+  }
+  // 먹은 패를 가져가고 쓸·피 뺏기를 정산한다
+  function settle(st, p, { got, ev, evKind, steal, pend }) {
     if (pend) { take(st, pend[1]); got.push(...pend); }
     const had = combosOf(st.cap[p]);
     st.cap[p].push(...got);
@@ -535,6 +579,11 @@
     }
     st.log = ev.join(' · ');
     st.lastEv = evKind ? { who: p, kind: evKind } : null;
+    if (got.includes(KUK)) { st.ask = { kind: 'kuk' }; return; }
+    endTurn(st, p);
+  }
+  // 점수를 보고 고/스톱을 묻거나 다음 사람에게 넘긴다
+  function endTurn(st, p) {
     const s = gsScore(st.cap[p]).total;
     if (s >= st.goal && s > st.goScore[p]) {
       if (!st.hands[p].length) { finish(st, p); return; }
@@ -617,8 +666,8 @@
   // 화투 이미지: img/hwatu.webp (8열×6행, 한 줄에 두 달)
   function hwArt(c, cls = '') {
     if (isJ(c)) return `<span class="hc jk ${cls}" data-hw="${c}" data-m="0"><b class="mo">★</b><i class="pp">2</i><small>조커</small></span>`;
-    const t = typ(c), m = month(c), col = ((m - 1) % 2) * 4 + (c & 3), row = (m - 1) >> 1;
-    return `<span class="hc img t${t} ${cls}" data-hw="${c}" data-m="${m}" style="background-position:${col * 100 / 7}% ${row * 100 / 5}%" role="img" aria-label="${m}월"></span>`;
+    const kp = c === KUKPI, t = typ(c), m = month(c), col = ((m - 1) % 2) * 4 + (kp ? 0 : c & 3), row = (m - 1) >> 1;
+    return `<span class="hc img t${t} ${cls}" data-hw="${kp ? KUK : c}" data-m="${m}" style="background-position:${col * 100 / 7}% ${row * 100 / 5}%" role="img" aria-label="${m}월 ${typName(c)}">${kp ? '<i class="pp">2</i>' : ''}</span>`;
   }
   function capHTML(cap, size) {
     const grp = [cap.filter(c => typ(c) === 'G'), cap.filter(c => typ(c) === 'Y'), cap.filter(c => typ(c)[0] === 'D'), cap.filter(c => piVal(c) > 0)];
@@ -655,7 +704,7 @@
     const groups = months.map(m => `<span class="fgrp" style="${spot(m)}">${byM[m].map(c => hwArt(c, 'md')).join('')}</span>`);
     const hand = mine ? st.hands[me] : [];
     const fm = new Set(st.floor.map(month));
-    const myTurnNow = mine && !st.over && !st.wait && st.turn === me; // 내 차례일 때만 바닥과 짝이 맞는 패(+조커)를 강조
+    const myTurnNow = mine && !st.over && !st.wait && !st.ask && st.turn === me; // 내 차례일 때만 바닥과 짝이 맞는 패(+조커)를 강조
     let goUI = '';
     if (mine && st.wait && st.turn === me && !st.over) {
       const curSc = gsScore(st.cap[me]).total;
@@ -667,8 +716,20 @@
         <div class="acts"><button class="act go" data-mv="100">고!<small>${nextG}고</small></button><button class="act stop" data-mv="101">스톱!<small>${stopSc}점</small></button></div>
       </div>`;
     }
-    const canShake = mine && !st.over && !st.wait && st.turn === me && !st.shakeDone[me] && hasShakeMonth(hand) > 0;
-    const shakeBar = canShake ? `<button class="act shake-btn" data-mv="102">${hasShakeMonth(hand)}월 흔들기 (×2배)</button>` : '';
+    // 흔들기: 흔들 수 있는 달이 있으면 늘 보여 주고, 누르기는 내 차례에만
+    const sms = mine && !st.over && !st.wait && !st.ask ? shakeMonths(st, me) : [];
+    const shakeBar = sms.length ? `<div class="shakes">${sms.map(k => `<button class="act shake-btn" data-mv="${MV_SHAKE + k}" ${st.turn === me ? '' : 'disabled'}>${k}월 흔들기 (×2배)</button>`).join('')}</div>` : '';
+    // 고르기 창
+    const optBtn = (mv, c, label, sub = '') => `<button class="popt" data-mv="${mv}">${hwArt(c, 'pk').replace(/data-hw="\d+"/, '')}<b>${label}</b>${sub ? `<small>${sub}</small>` : ''}</button>`;
+    let pickUI = '';
+    const ch = ctx.choose;
+    if (mine && !st.over && st.turn === me) {
+      if (st.ask && st.ask.kind === 'kuk') pickUI = `<p>9월 열끗을 어디에 둘까요?</p><div class="popts">${optBtn(MV_KUK, KUK, '열끗', '10짜리로')}${optBtn(MV_KUK + 1, KUKPI, '쌍피', '피 2장으로')}</div>`;
+      else if (st.ask) pickUI = `<p>뒤집은 패로 무엇을 먹을까요?</p><div class="popts">${st.ask.opts.map(c => optBtn(MV_FLIP + c, c, typName(c))).join('')}</div>`;
+      else if (ch && !st.wait && ch.kind === 'floor') pickUI = `<p>어느 패를 먹을까요?</p><div class="popts">${ch.opts.map(c => optBtn(gostop.pickMove(ch.card, c), c, typName(c))).join('')}</div><button class="pcancel" data-mv="-1">다른 패 내기</button>`;
+      else if (ch && !st.wait && ch.kind === 'shake') pickUI = `<p>${month(ch.card)}월 3장! 흔들까요?</p><p class="gg2">이기면 ×2배</p><div class="acts"><button class="act go" data-mv="-2">흔들기!<small>×2배</small></button><button class="act stop" data-mv="-3">그냥 내기</button></div><button class="pcancel" data-mv="-1">취소</button>`;
+      if (pickUI) pickUI = `<div class="gogo gpick">${pickUI}</div>`;
+    }
     const gwText = st.gw >= 0 ? ` · 광팔이 ${ctx.nameOf(pl[st.gw])} +${won(st.gwPay * st.act.length)}원` : '';
     const gwPanel = st.gw >= 0 && me === st.gw ? `<div class="gwhand"><b>광팔이 완료! 판 패 ${st.gwSold.length}장 → +${won(st.gwPay * st.act.length)}원</b><div class="gwcards">${st.gwSold.length ? st.gwSold.map(c => hwArt(c, 'md')).join('') : '<span style="color:#cfe;font:13px Jua">광·쌍피가 없었어요</span>'}</div><span class="mny">내 돈 ${money(st.gw)}원${debt(st.gw)}</span></div>` : '';
     // 손패 자리는 줄 수를 고정한다 (맞고 2줄 · 고스톱 1줄). 맞고에서 5장 이하가 되면 한 줄로 크게
@@ -677,7 +738,7 @@
       <div class="gbar">${st.isMatgo ? '2인 맞고' : '3인 고스톱'} ${st.goal}점 · 점당 ${won(st.point)}원${gwText}</div>
       <div class="gopps c${opps.length}">${opps.map(i => panel(i, false)).join('')}</div>
       <div class="gfloor">${groups.join('')}<div class="deck${ctx.deckPulse ? ' deal-pulse' : ''}"><span>${st.pile.length - st.pi}</span></div>
-        <p class="glog">${esc(ctx.msg || '')}</p>${shakeBar}${goUI}</div>
+        <p class="glog">${esc(ctx.msg || '')}</p>${pickUI ? '' : shakeBar}${goUI}${pickUI}</div>
       ${mine ? `<div class="gbottom">${panel(me, true)}<div class="ghand2 ${handCls}${myTurnNow ? ' my' : ''}">${hand.map(c => `<button class="hcb${myTurnNow && (fm.has(month(c)) || isJ(c)) ? ' match' : ''}" data-mv="${c}">${hwArt(c)}</button>`).join('')}</div></div>` : gwPanel}
     </div>`;
   }

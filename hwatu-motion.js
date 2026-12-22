@@ -236,9 +236,9 @@
 
     if (!cue) return;
     if (cue.card && !newMove) hitSound();
-    if (newMove && nCap && io.sfx) later(phaseB + T_CAP, () => io.sfx.cardLand());
+    if (nCap && io.sfx) later(phaseB + T_CAP, () => io.sfx.cardLand());
     shout(cue, io, newMove ? phaseB - ms(120) : 0);
-    // 고/스톱 창은 패가 다 움직인 뒤에 뜬다
+    // 고/스톱 창과 고르기 창은 패가 다 움직인 뒤에 뜬다
     const gogo = document.querySelector('.gogo');
     if (gogo && newMove) gogo.animate([{ visibility: 'hidden', opacity: 0 }, { visibility: 'hidden', opacity: 0, offset: .85 }, { visibility: 'visible', opacity: 1 }], { duration: phaseB + T_CAP + ms(cue.ev || (cue.combo || []).length ? 700 : 100) });
   }
