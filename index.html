@@ -418,46 +418,97 @@ i.st1{background:radial-gradient(circle at 35% 30%,#fff,#d4d4d4);box-shadow:0 0 
 .slotc.hid::after{background:#000;}
 .pacts{position:absolute;left:8px;right:8px;bottom:6px;z-index:3}
 .pacts.wait span{flex:1;text-align:center;color:#c5d3ff;font:16px/52px "Jua"}
-/* 고스톱 판 */
-.tbl-gostop{background:#0c3320}
-.gtable{flex:1;min-height:0;display:flex;flex-direction:column;gap:4px;padding:2px 6px 6px}
-.gbar{color:#d8f5e0;font:13px "Jua";text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.gopps{display:grid;gap:4px;flex:0 0 21%;min-height:0}
-.gopps.c1{grid-template-columns:1fr}.gopps.c2{grid-template-columns:1fr 1fr}.gopps.c3{grid-template-columns:1fr 1fr 1fr}
-.gpanel{background:#10261a;border:2px solid #1f4d33;border-radius:8px;padding:2px 5px;display:flex;flex-direction:column;min-height:0;overflow:hidden}
-.gpanel.turn{border-color:var(--gold)}
-.gph{display:flex;align-items:center;gap:4px;font:12px "Jua";color:#cfe;white-space:nowrap;min-height:18px}
-.gph .nm{color:#fff;font-weight:400;overflow:hidden;text-overflow:ellipsis;border-bottom:2px solid var(--pc)}
-.gph .pt{color:var(--gold);font-weight:400}
-.gph .sun{font-style:normal;background:#c92a2a;color:#fff;border-radius:4px;padding:0 3px}
-.gph .go{font-style:normal;background:var(--gold);color:#000;border-radius:4px;padding:0 3px}
-.backs{margin-left:auto;display:flex;padding-left:4px}
-.backs i{width:7px;height:13px;background:#c92a2a;border:1px solid #ffb3b3;margin-left:-2px;border-radius:1px}
-.gcap{display:flex;flex-wrap:wrap;gap:3px 6px;align-content:flex-start;overflow:hidden;flex:1;padding-top:2px}
-.cgrp{display:flex;align-items:flex-end}
-.cgrp .hc.xs+.hc.xs{margin-left:-10px}
-.cgrp em{font:11px "Jua";color:#fff;background:rgba(0,0,0,.6);border-radius:6px;padding:0 3px;margin-left:1px;font-style:normal}
-.gfloor{flex:1;min-height:110px;background:radial-gradient(#2f8f4e,#1f6636);border:2px solid #3aa55e;border-radius:10px;display:flex;align-items:center;justify-content:center;gap:8px;position:relative;padding:6px 6px 18px}
-.fside{flex:1;display:flex;flex-wrap:wrap;gap:6px;justify-content:center;align-content:center}
-.fgrp{display:flex}
-.fgrp .hc+.hc{margin-left:-19px}
-.deck{width:44px;height:62px;border-radius:6px;background:repeating-linear-gradient(45deg,#c92a2a 0 5px,#a61e1e 5px 10px);border:2px solid #ffc9c9;display:grid;place-items:end center;color:#fff;font:17px "Jua";box-shadow:3px 3px 0 #7a1414;flex:none}
-.glog{position:absolute;left:0;right:0;bottom:1px;margin:0;text-align:center;color:#fff;font:13px "Jua";text-shadow:0 1px 2px #000;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 6px}
-.gogo{position:absolute;inset:0;background:rgba(0,0,0,.65);border-radius:8px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;color:#fff;font:20px "Jua";padding:0 20px;z-index:3}
-.gogo p{margin:0}.gogo .acts{width:100%}
-.gbottom{flex:none;display:grid;grid-template-columns:44% 56%;gap:4px}
-.gbottom .gpanel{min-height:100px}
-.ghand2{display:grid;gap:3px;align-content:end;justify-items:center}
-.ghand2.n4{grid-template-columns:repeat(4,1fr)}.ghand2.n5{grid-template-columns:repeat(5,1fr)}
+/* 고스톱 판: 초록 천 + 나무 점수판 */
+.tbl-gostop{--cw:clamp(17px,2.9vh,26px);background:#4d9440 radial-gradient(ellipse at 50% 45%,#66b04f,#3f8237 85%)}
+.gtable{flex:1;min-height:0;display:flex;flex-direction:column;width:100%;max-width:640px;margin:0 auto}
+.gbar{flex:none;color:#e9ffdf;font:12px/20px "Jua";text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 6px;background:rgba(20,60,15,.35)}
+.gopps{display:grid;flex:none}
+.gopps.c2{grid-template-columns:repeat(2,minmax(0,1fr));--cw:clamp(14px,2.1vh,17px)}.gopps.c3{grid-template-columns:repeat(3,minmax(0,1fr));--cw:11px}
+.gpanel{display:flex;flex-direction:column;min-width:0;position:relative}
+.gph{position:relative;display:flex;align-items:center;gap:5px;font:15px "Jua";color:#fff;white-space:nowrap;min-height:32px;padding:0 8px;text-shadow:0 1px 2px rgba(50,15,0,.8);background:repeating-linear-gradient(2deg,transparent 0 5px,rgba(70,25,5,.16) 5px 6px,transparent 6px 11px,rgba(255,220,170,.08) 11px 12px),linear-gradient(#c17a48,#a05a30 55%,#8a4822);border-top:2px solid #dda06c;border-bottom:2px solid #5f2d12;box-shadow:0 3px 6px rgba(0,0,0,.3)}
+.gopps:not(.c1) .gph{flex-wrap:wrap;gap:0 4px;padding:2px 5px 5px;font-size:13px}
+.gopps:not(.c1) .mny{flex:1 0 100%;text-align:left;font-size:12px}
+.gopps:not(.c1) .gpanel+.gpanel .gph{border-left:2px solid #5f2d12}
+.gph .nm{font-weight:400;overflow:hidden;text-overflow:ellipsis;border-bottom:2px solid var(--pc);min-width:0;flex:0 1 auto}
+.gph .pt{font-weight:400;color:#ffe27a;font-size:1.15em}.gph .pt small{font-size:.8em}
+.gph .sun,.gph .go{font-style:normal;background:#d6232a;color:#fff;border-radius:4px;padding:0 4px;text-shadow:none;line-height:1.35;flex:none}
+.gph .go{background:var(--gold);color:#3a1408}.gph .go.sh{background:#ff922b;color:#fff}
+.gph .mny{margin-left:auto;flex:none}
+.gpanel.turn .gph{border-top-color:var(--gold);border-bottom-color:var(--gold);box-shadow:0 0 12px 1px rgba(255,214,64,.85)}
+.gpanel.turn{z-index:2}
+.gph .tgauge{left:0;right:0;bottom:-2px;border-radius:0;background:var(--gold)}
+.gph .think{top:auto;bottom:calc(100% + 3px);left:auto;right:4px;transform:none}
+.backs{display:inline-flex;align-items:center;gap:3px;font-size:13px;flex:none}
+.backs i{width:10px;height:16px;background:#d6232a;border:1px solid #ffd0d0;border-radius:2px}
+.gcap{display:flex;gap:4px 10px;justify-content:space-between;align-items:flex-start;overflow:hidden;padding:4px 8px 3px;height:calc(var(--cw)*3.36 + 7px)}
+.gopps:not(.c1) .gcap{gap:3px;padding:3px 3px 2px;height:calc(var(--cw)*4.16 + 5px)}
+.cgrp{--w:var(--cw,24px);position:relative;display:grid;grid-template-columns:repeat(var(--n,5),calc(var(--w)*.5));grid-auto-rows:calc(var(--w)*.8);padding:0 calc(var(--w)*.5) calc(var(--w)*.96) 0;flex:none}
+.cgrp .hc.hc.hc{--w:inherit}
+.cgrp em{position:absolute;right:-4px;bottom:-1px;font:11px/14px "Jua";color:#fff;background:rgba(0,0,0,.72);border-radius:7px;padding:0 4px;font-style:normal}
+.gfloor{flex:1;min-height:110px;position:relative;container-type:size;background:repeating-conic-gradient(from 7deg at 50% 47%,rgba(255,255,255,.07) 0 .5deg,transparent .5deg 23deg,rgba(255,255,255,.05) 23deg 23.4deg,transparent 23.4deg 41deg)}
+.fgrp{position:absolute;display:flex;transform:translate(-50%,-50%)}
+.fgrp .hc,.gfloor .deck{--w:40px;--w:min(54px,13cqw,16.4cqh)}
+.fgrp .hc{box-shadow:0 3px 5px rgba(0,0,0,.4)}
+.fgrp .hc+.hc{margin-left:calc(var(--w)*-.66)}
+.gfloor .deck{position:absolute;left:50%;top:47%;width:var(--w);height:calc(var(--w)*1.76);transform:translate(-50%,-50%);border-radius:5px;background:linear-gradient(135deg,#e8323a,#c81d26);border:2px solid #f36a6a;display:grid;place-items:center;color:rgba(255,255,255,.9);font:17px "Jua";box-shadow:2px 2px 0 #9c1219,4px 4px 0 #b3161e,6px 6px 0 #8a0f15,10px 12px 12px rgba(0,0,0,.4)}
+.glog{position:absolute;left:0;right:0;bottom:1px;margin:0;text-align:center;color:#fff;font:13px "Jua";text-shadow:0 1px 2px #143c0f,0 0 4px #143c0f;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 6px}
+.shake-btn{position:absolute;left:50%;bottom:22px;transform:translateX(-50%);z-index:2;height:40px;font-size:16px;flex:none;padding:0 16px;background:#ff922b;color:#fff;box-shadow:0 4px 0 #b8520a,0 6px 12px rgba(0,0,0,.4)}
+.gogo{position:absolute;inset:0;background:radial-gradient(rgba(15,40,10,.85),rgba(15,40,10,.6));display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;color:#fff;font:20px "Jua";padding:0 16px;z-index:3;text-align:center}
+.gogo p{margin:0}.gogo .gg2{font-size:14px;color:#ffe08a}
+.gogo .acts{width:100%;max-width:380px;display:flex;gap:12px;margin-top:4px}
+.gogo .act{height:68px;font-size:30px;line-height:1;color:#fff;text-shadow:0 2px 2px rgba(0,0,0,.35)}
+.gogo .act small{display:block;font:14px "Jua";margin-top:3px}
+.gogo .act.go{background:linear-gradient(#ff6a55,#d9262b);box-shadow:0 5px 0 #8a1216}
+.gogo .act.stop{background:linear-gradient(#4b9bf0,#1f62c4);box-shadow:0 5px 0 #123c80}
+.gbottom{flex:none}
+/* 손패: 줄 수에 맞춘 고정 높이라 패가 줄어도 판이 흔들리지 않는다 */
+.ghand2{--hw:min(54px,6.4vh,calc((100vw - 40px)/5));display:flex;flex-wrap:wrap;gap:4px 5px;justify-content:center;align-content:center;margin:0 auto;padding:8px 4px 6px;height:calc(var(--hw)*3.52 + 18px);background:rgba(20,60,15,.28)}
+.ghand2.two{padding-left:max(4px,calc((100% - var(--hw)*5 - 30px)/2));padding-right:max(4px,calc((100% - var(--hw)*5 - 30px)/2))}
+.ghand2.one{--hw:min(60px,7.4vh,calc((100vw - 38px)/7));height:calc(var(--hw)*1.76 + 20px)}
+.ghand2 .hc{--w:var(--hw);box-shadow:0 2px 4px rgba(0,0,0,.4);filter:brightness(.72)}
+.ghand2.big .hc{--w:min(calc(var(--hw)*1.32),calc((100vw - 40px)/5))}
+.ghand2.my .hc{filter:brightness(.88)}.ghand2.my .hcb.match .hc{filter:none}
 .hcb{padding:0;display:block}
-.ghand2.n4 .hc{--w:42px}.ghand2.n5 .hc{--w:35px}
-.hcb.match .hc{box-shadow:0 0 0 2px var(--gold),0 0 10px var(--gold)}
 .hcb:active{transform:translateY(2px)}
-.gmoney{display:flex;gap:4px 10px;justify-content:center;flex-wrap:wrap;font:12px "Jua";color:#fff}
-.gmoney span{border-bottom:2px solid var(--pc)}
+.gwhand{flex:none;display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px;color:#fff;font:15px "Jua";background:rgba(20,60,15,.35)}
+.gwcards{display:flex;gap:4px;flex-wrap:wrap;justify-content:center}
+.gwcards .hc.md{--w:36px}
+/* 고스톱 승리: 나무 간판 + 금화 */
+.modal.gwin{background:radial-gradient(ellipse at 50% 35%,rgba(110,184,80,.97),rgba(52,112,42,.98));overflow:hidden}
+.gwin .hstack{position:absolute;left:0;right:0;bottom:0;width:100%;height:clamp(90px,17vh,170px)}
+.gwin .res{position:relative;background:none;box-shadow:none;padding:0 4px;color:#fff;display:flex;flex-direction:column}
+.wsign{position:relative;align-self:center;margin:4px 0 8px;padding:10px 38px;border-radius:10px;border:2px solid #7a4218;background:repeating-linear-gradient(2deg,transparent 0 7px,rgba(100,45,10,.17) 7px 8px,transparent 8px 15px),linear-gradient(#e6ae72,#c98647);box-shadow:inset 0 2px 0 #f8d3a2,0 6px 0 #6b3512,0 10px 16px rgba(0,0,0,.4);animation:wsign .6s cubic-bezier(.2,1.6,.4,1) backwards}
+.wsign::before,.wsign::after{content:"";position:absolute;top:0;bottom:0;width:9px;background:radial-gradient(circle,#fff 0 1.5px,#8c8c8c 2px 4px,transparent 4.5px) 0 4px/9px 9px no-repeat,radial-gradient(circle,#fff 0 1.5px,#8c8c8c 2px 4px,transparent 4.5px) 0 calc(100% - 4px)/9px 9px no-repeat}
+.wsign::before{left:6px}.wsign::after{right:6px}
+.wsign b{font:clamp(32px,10vw,46px)/1.1 "Jua";font-weight:400;color:#5b2a0c;text-shadow:0 2px 0 #f6cf9d;white-space:nowrap}
+@keyframes wsign{from{transform:translateY(-120px) rotate(-8deg);opacity:0}}
+.gwin p.wlab{margin:2px 0 0;text-align:center;font:15px/1.2 "Jua";color:#e6ff8a}
+.gwin .wamt{margin:0;text-align:center;font:clamp(32px,9.5vw,44px)/1.15 "Jua";text-shadow:0 3px 0 rgba(20,60,15,.6)}
+.gwin .wtot{margin:0 0 4px;text-align:center;font:24px/1.2 "Jua";text-shadow:0 2px 0 rgba(20,60,15,.6)}
+.gwin .res h2{display:none}
+.gwin .res .sub{color:#eaffdc;margin:2px 0}
+.gwin .res-stage,.gwin .res-cast,.gwin .rlist2{background:rgba(20,60,15,.38)}
+.gwin .res-stage{margin:4px 0;padding:8px 6px}
+.gwin .res-stage .rwho{color:#fff}.gwin .res-stage .rname{color:var(--gold)}.gwin .res-stage .rsub{color:#eaffdc}
+.gwin .res-cast{margin:4px 0;padding:4px 6px}
+.gwin .rlist2{border-radius:12px;padding:6px;gap:4px}.gwin .rrow{color:var(--ink);padding:5px 12px}
+.gwin .res .sub+.sub+.sub{display:none}.gwin .res .sub:empty{margin:0}
+.gwin .res-cast,.gwin .res-cast *{color:#fff}
+/* 고스톱 패배·무승부: 한 화면에 들어오게 촘촘히 */
+.glose .res{padding:12px 16px}
+.glose .ban{zoom:.7}
+.glose .res h2,.glose .res .sub+.sub+.sub{display:none}
+.glose .res .sub{margin:0 0 6px}.glose .res .sub:empty{margin:0}
+.glose .res-stage{margin:4px 0;padding:6px;gap:6px}.glose .res-stage .rstage{gap:6px}
+.glose .res-cast{margin:4px 0;padding:4px 6px;flex-wrap:nowrap;gap:8px}
+.glose .res-cast .av-card .av-stage{width:60px!important;height:60px!important}
+.glose .amt{font-size:32px;margin:0 0 4px}
+.glose .rlist2{gap:4px}.glose .rrow{padding:4px 12px}
+@media (max-height:760px){.gwin .res-cast,.glose .res-cast,.glose .res-stage .rhand.lose{display:none}}
+@media (prefers-reduced-motion:reduce){.wsign{animation:none}}
 /* 화투 그림 */
 .hc{--w:36px;position:relative;width:var(--w);height:calc(var(--w)*1.76);border-radius:calc(var(--w)*.12);background:#fffaf0;border:2px solid #c92a2a;display:flex;align-items:center;justify-content:center;overflow:hidden;flex:none;box-shadow:1px 1px 0 rgba(0,0,0,.3);line-height:1}
-.hc.xs{--w:15px;border-width:1px}.hc.md{--w:30px}
+.hc.xs{border-width:1px}.hc.md{--w:30px}
 .hc.img{background:url(img/hwatu.webp) 0 0/800% 600% no-repeat;border:0;border-radius:calc(var(--w)*.09)}
 .hc .mo{font-size:calc(var(--w)*.56);font-weight:400}
 .hc .mo.p{font-size:calc(var(--w)*.5)}
@@ -648,10 +699,8 @@ button:active:not(:disabled){transform:scale(.96)}
 .mecards .pc.deal-in{animation:cardReveal .36s cubic-bezier(.2,1.35,.4,1) both}
 .deck{position:relative;box-shadow:2px 2px 0 #8f1a1a,4px 4px 0 #c92a2a,6px 6px 0 #7a1414,8px 8px 0 #b02525,10px 10px 14px rgba(0,0,0,.45)!important}
 .deck.deal-pulse{animation:deckPulse .28s ease}
+.gfloor .deck.deal-pulse{animation:none}
 @keyframes deckPulse{50%{transform:scale(1.12) translateY(-4px)}}
-.gwhand{background:#10261a;border:2px solid var(--gold);border-radius:10px;padding:6px 8px;display:flex;flex-direction:column;gap:4px;align-items:center}
-.gwhand b{color:var(--gold);font:13px "Jua"}
-.gwhand .gwcards{display:flex;flex-wrap:wrap;gap:4px;justify-content:center}
 .shake-btn{background:#ff922b!important;color:#fff!important;box-shadow:0 4px 0 #d9480f!important}
 
 /* ===== 전체화면 안전 여백 & PWA 버튼 ===== */
@@ -799,8 +848,9 @@ button:active:not(:disabled){transform:scale(.96)}
 .rcards{display:flex;gap:4px;justify-content:center}
 .rcards .pc.big{width:clamp(40px,13vw,66px);box-shadow:0 4px 10px rgba(0,0,0,.4)}
 .rcards.gs{flex-wrap:wrap;max-height:46vh;overflow:hidden;align-content:flex-start}
-.rcards.gs .cgrp .hc.md{--w:34px}
-.rcards.gs .cgrp{margin-right:6px}
+.rcards.gs .cgrp{--cw:38px}
+.rcards.gs .cgrp em{color:#fff}
+.rcards.gs{flex-direction:row;gap:6px 12px}
 .rname{margin:0;font:22px "Jua";color:var(--gold);text-shadow:0 2px 0 rgba(0,0,0,.4)}
 .rsub{font:13px "Jua";color:#dfe5ff}
 .rhand.lose .rwho{color:#dfe5ff}
@@ -817,7 +867,9 @@ button:active:not(:disabled){transform:scale(.96)}
 .res-stage .rcards .pc.big{width:clamp(34px,10vw,48px);box-shadow:0 2px 6px rgba(0,0,0,.2)}
 .res-stage .rhand .rav .av-stage{width:52px;height:52px}
 .res-stage .rcards.gs{max-height:none}
-.res-stage .rcards.gs .cgrp .hc.md{--w:26px}
+.res-stage .rcards.gs{gap:4px 10px;flex-wrap:nowrap}
+.res-stage .rcards.gs .cgrp{--cw:clamp(15px,4.9vw,24px)}
+.res-stage .rcards.gs>.hc{--w:26px}
 @media (prefers-reduced-motion:reduce){.rhand{will-change:auto}}
 
 /* 실시간 캐릭터 두더지 잡기 */
@@ -931,6 +983,7 @@ i.tgauge{width:auto!important;height:4px!important;border-radius:2px!important;m
 <script src="puzzle.js"></script>
 <script src="minigames.js"></script>
 <script src="cards.js"></script>
+<script src="hwatu-fx.js"></script>
 <script src="hwatu-motion.js"></script>
 <script src="mole-svg.js"></script>
 <script src="audio.js"></script>

@@ -5,12 +5,15 @@
  *  - 더미 뒤집기: 더미 위에서 카드가 회전하며 바닥으로
  *  - 짝 맞춤: 낸 패/뒤집은 패가 같은 월 바닥패 위로 이동해 겹침
  *  - 먹은 패: 합쳐진 패가 내 점수 영역으로 부드럽게 이동
+ *  - 패는 크게 떠올랐다가 내리꽂히고, 닿는 순간 HwFX.hit(타격)과 효과음, 이어서 외침(쪽!·3고!)이 나온다
+ *  - 새 판: 더미에서 바닥과 손으로 패를 나누어 준다
  */
 (function () {
   'use strict';
   const reduce = () => window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
-  let pending = null, lastKey = '';
-  const running = new Map(); // id -> { anim, ghost, el }
+  const ms = t => (window.MG && MG.fx ? MG.fx.ms(t) : t);
+  let pending = null, lastKey = '', dealt = '';
+  const running = new Map(); // id -> { anim, ghosts, el }
 
   const css = document.createElement('style');
   css.textContent = `
@@ -19,7 +22,7 @@
 .hwg .fr,.hwg .bk{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;border-radius:6px}
 .hwg .fr{box-shadow:0 8px 16px rgba(0,0,0,.38)}
 .hwg .fr .hc{width:100%;height:100%;box-shadow:none}
-.hwg .bk{transform:rotateY(180deg);background:repeating-linear-gradient(45deg,#c92a2a 0 4px,#a61e1e 4px 8px);border:2px solid #ffc9c9;box-shadow:0 8px 16px rgba(0,0,0,.38)}
+.hwg .bk{transform:rotateY(180deg);background:linear-gradient(135deg,#e8323a,#c81d26);border:2px solid #f36a6a;box-shadow:0 8px 16px rgba(0,0,0,.38)}
 `;
   document.head.appendChild(css);
 
@@ -54,71 +57,108 @@
     pending = { gid, cards, deck: deck ? rectOf(deck) : null, backs };
   }
 
-  // 한 장의 고스트: pts = [{t(ms), r:{x,y,w,h}, rot(도)}]  (t 순서대로)
-  function fly(id, el, face, pts) {
+  // 한 장의 고스트: pts = [{t(ms), r:{x,y,w,h}, rot(도), s(확대), e(easing)}]  (t 순서대로)
+  // o.z: 겹치는 순서, o.trail: 잔상이 보이는 구간 [시작, 끝](ms)
+  const EASE = 'cubic-bezier(.25,.85,.3,1)';
+  function fly(id, el, face, pts, o) {
+    o = o || {};
     const prev = running.get(id);
-    if (prev) { try { prev.anim.cancel(); } catch (e) {} prev.ghost.remove(); if (prev.el) prev.el.style.visibility = ''; }
+    if (prev) prev.stop();
     const end = pts[pts.length - 1].r, total = pts[pts.length - 1].t || 1;
-    const g = document.createElement('div');
-    g.className = 'hwg';
-    g.style.width = end.w + 'px'; g.style.height = end.h + 'px';
-    const fl = document.createElement('div'); fl.className = 'fl';
-    const fr = document.createElement('div'); fr.className = 'fr';
-    const clone = face.cloneNode(true);
-    clone.removeAttribute('data-hw'); clone.style.setProperty('--w', end.w + 'px');
-    fr.appendChild(clone);
-    const bk = document.createElement('div'); bk.className = 'bk';
-    fl.append(fr, bk); g.appendChild(fl); document.body.appendChild(g);
-    el.style.visibility = 'hidden';
-
-    const T = (r, lift) => {
-      const s = r.w / end.w;
-      return `translate(${r.x}px,${r.y - (lift || 0)}px) scale(${s * (lift ? 1.12 : 1)})`;
+    const make = opacity => {
+      const g = document.createElement('div');
+      g.className = 'hwg';
+      g.style.width = end.w + 'px'; g.style.height = end.h + 'px'; g.style.zIndex = o.z || 90;
+      const fl = document.createElement('div'); fl.className = 'fl';
+      const fr = document.createElement('div'); fr.className = 'fr';
+      const clone = face.cloneNode(true);
+      clone.removeAttribute('data-hw'); clone.style.setProperty('--w', end.w + 'px');
+      fr.appendChild(clone);
+      fl.appendChild(fr);
+      if (!opacity) { const bk = document.createElement('div'); bk.className = 'bk'; fl.appendChild(bk); }
+      g.appendChild(fl); document.body.appendChild(g);
+      return g;
     };
-    const posKF = [], rotKF = [];
-    pts.forEach((p, i) => {
-      const off = Math.min(1, p.t / total);
-      const moving = i > 0 && i < pts.length - 1 && (pts[i - 1].r !== p.r);
-      posKF.push({ offset: off, transform: T(p.r, 0), easing: 'cubic-bezier(.25,.85,.3,1)' });
-      rotKF.push({ offset: off, transform: `perspective(800px) rotateY(${p.rot || 0}deg)`, easing: 'cubic-bezier(.3,.7,.3,1)' });
-    });
-    // 이동 구간 가운데에서 살짝 떠오르게(공중에 들렸다 놓이는 느낌) — 높이 변화는 위치 키프레임에 삽입
-    const withLift = [];
-    for (let i = 0; i < posKF.length; i++) {
-      withLift.push(posKF[i]);
-      if (i < pts.length - 1) {
-        const a = pts[i], b = pts[i + 1];
-        const d = Math.hypot(a.r.x - b.r.x, a.r.y - b.r.y);
-        if (d > 12) {
-          const mid = (a.t + b.t) / 2 / total;
-          withLift.push({ offset: mid, transform: T({ x: (a.r.x + b.r.x) / 2, y: (a.r.y + b.r.y) / 2, w: (a.r.w + b.r.w) / 2, h: 0 }, 14), easing: 'cubic-bezier(.25,.85,.3,1)' });
-        }
-      }
+    // 가운데를 기준으로 확대되도록 위치를 맞춘다
+    const T = p => {
+      const k = p.r.w / end.w * (p.s || 1);
+      return `translate(${p.r.x + p.r.w / 2 - end.w * k / 2}px,${p.r.y + p.r.h / 2 - end.h * k / 2}px) scale(${k})`;
+    };
+    const pos = pts.map(p => ({ offset: Math.min(1, p.t / total), transform: T(p), easing: p.e || EASE }));
+    const rot = pts.map(p => ({ offset: Math.min(1, p.t / total), transform: `perspective(800px) rotateY(${p.rot || 0}deg)`, easing: 'ease-in-out' }));
+    const ghosts = [];
+    if (o.trail) for (let k = 2; k >= 1; k--) { // 잔상
+      const g = make(true), a = o.trail[0] / total, b = Math.min(.999, o.trail[1] / total), v = k === 1 ? .4 : .22;
+      g.animate(pos, { duration: total, delay: k * 34, fill: 'both' });
+      g.animate([{ opacity: 0 }, { opacity: 0, offset: a }, { opacity: v, offset: Math.min(b, a + .01) }, { opacity: v, offset: b }, { opacity: 0, offset: Math.min(1, b + .001) }, { opacity: 0 }], { duration: total, delay: k * 34, fill: 'both' });
+      ghosts.push(g);
     }
-    g.animate(withLift, { duration: total, fill: 'both' });
-    const anim = fl.animate(rotKF, { duration: total, fill: 'both' });
-    running.set(id, { anim, ghost: g, el });
-    const done = () => {
-      if (running.get(id) && running.get(id).ghost === g) running.delete(id);
-      g.remove(); el.style.visibility = '';
-    };
-    anim.onfinish = done; anim.oncancel = done;
-    setTimeout(done, total + 400); // 안전장치
+    const g = make(); ghosts.push(g);
+    el.style.visibility = 'hidden';
+    g.animate(pos, { duration: total, fill: 'both' });
+    const anim = g.firstChild.animate(rot, { duration: total, fill: 'both' });
+    const run = { el, stop() {
+      if (running.get(id) === run) running.delete(id);
+      ghosts.forEach(x => x.remove()); run.el.style.visibility = '';
+    } };
+    running.set(id, run);
+    anim.onfinish = run.stop;
+    setTimeout(run.stop, total + 400); // 안전장치
   }
 
-  function play(st) {
-    const snapData = pending; pending = null;
-    if (!snapData) return;
-    const now = collect();
-    if (!now) return;
-    const mv = st && st.lastMv, key = mv ? snapData.gid + ':' + mv.n : '';
-    const newMove = !!mv && key !== lastKey;
-    if (newMove) lastKey = key;
-    const deck = document.querySelector('.gtable .deck'), deckR = deck ? rectOf(deck) : snapData.deck;
+  const later = (t, f) => setTimeout(() => { if (document.querySelector('.gtable')) f(); }, t);
 
-    const T_PLAY = 460, T_FLIP_AT = newMove && mv.m != null ? 520 : 0, T_FLIP = 480;
-    const phaseB = newMove ? (mv.f != null ? T_FLIP_AT + T_FLIP + 80 : T_PLAY + 80) : 0;
-    const T_CAP = 580;
+  // cue = { card: 패를 낸 수인지, ev: 사건, combo: 새로 완성한 족보 }, io = { sfx, say(kind, extra), speak(text) }
+  function shout(cue, io, at) {
+    if (!cue) return;
+    const go = (t, kind, extra, talk) => later(t, () => { window.HwFX && HwFX.event(kind, extra); talk(); });
+    let t = at;
+    const evCall = () => { if (cue.ev && cue.ev.kind) { go(t, cue.ev.kind, cue.ev.extra, () => io.say(cue.ev.kind, cue.ev.extra)); t += ms(850); } };
+    const last = cue.ev && cue.ev.kind === 'stop'; // 스톱은 족보를 외친 뒤에
+    if (!last) evCall();
+    (cue.combo || []).forEach(n => { go(t, 'combo', n, () => io.speak(n + '!')); t += ms(950); });
+    if (last) evCall();
+  }
+
+  // 새 판: 더미에서 바닥 → 손 순서로 나누어 준다
+  function deal(now, deckR, io) {
+    let k = 0;
+    ['floor', 'hand'].forEach(z => now.forEach((c, id) => {
+      if (c.zone !== z) return;
+      const t0 = ms(k++ * 42), t1 = t0 + ms(300);
+      fly(id, c.el, c.el, [{ t: 0, r: deckR, rot: 180 }, { t: t0 + 1, r: deckR, rot: 180 }, { t: t1, r: c.rect, rot: 0 }], { z: 90 });
+    }));
+    if (io.sfx) for (let i = 0; i < k; i += 2) later(ms(i * 42), () => io.sfx.cardDeal());
+    return ms(k * 42 + 300);
+  }
+
+  function play(st, cue, io) {
+    io = io || { say() {}, speak() {} };
+    const snapData = pending; pending = null;
+    const gid = io.gid || '';
+    const now = collect();
+    const hitSound = () => io.sfx && io.sfx.hwatuSnap();
+    if (!now) return;
+    // 화면이 다시 그려져도 날아가던 패는 이어서 난다(새로 그려진 진짜 패는 도착할 때까지 숨김)
+    running.forEach((r, id) => { const c = now.get(id); if (c && c.el !== r.el) { r.el = c.el; c.el.style.visibility = 'hidden'; } });
+    const deck = document.querySelector('.gtable .deck');
+    if (st.n === 0 && dealt !== gid) {
+      dealt = gid;
+      running.forEach(r => r.stop());
+      const T = deck && !reduce() && !document.hidden ? deal(now, rectOf(deck), io) : 0;
+      if (st.lastEv) shout({ ev: st.lastEv }, io, T + 100);
+      return;
+    }
+    dealt = gid;
+    if (!snapData) { if (cue) { if (cue.card) hitSound(); shout(cue, io, 0); } return; }
+    const mv = st && st.lastMv, key = mv ? snapData.gid + ':' + mv.n : '';
+    const newMove = !!mv && key !== lastKey && !!cue && cue.card;
+    if (mv) lastKey = key;
+    const deckR = deck ? rectOf(deck) : snapData.deck;
+
+    const T_PLAY = ms(520), T_FLIP_AT = newMove ? ms(640) : 0, T_FLIP = ms(520);
+    const phaseB = newMove ? (mv.f != null ? T_FLIP_AT + T_FLIP + ms(220) : T_PLAY + ms(160)) : 0;
+    const T_CAP = ms(420);
     const isCap = z => z && z.indexOf('cap') === 0;
 
     // 먹힌 패: 이번에 점수 영역(cap)으로 들어온 패 중, 이전 화면의 바닥/손/신규
@@ -127,14 +167,24 @@
       const o = snapData.cards.get(id);
       if (isCap(c.zone) && (!o || o.zone !== c.zone)) captured.add(id);
     });
-    // 같은 월 바닥패(이전 화면 기준) — 낸 패/뒤집은 패가 겹쳐질 자리
+    // 같은 월 바닥패(이전 화면 기준) — 낸 패/뒤집은 패가 겹쳐질 자리(밑의 패가 보이게 살짝 비껴서)
     const meetOf = id => {
       const c = now.get(id); if (!c) return null;
       let best = null;
-      snapData.cards.forEach((o, oid) => { if (!best && oid !== id && o.zone === 'floor' && o.month === c.month && captured.has(oid)) best = o.rect; });
-      return best;
+      snapData.cards.forEach((o, oid) => { if (!best && oid !== id && o.zone === 'floor' && o.month === c.month) best = o.rect; });
+      return best && { x: best.x + best.w * .24, y: best.y + best.h * .1, w: best.w, h: best.h };
     };
-    const hasOld = id => snapData.cards.has(id);
+    // 바닥에 짝이 없는데 먹은 패(쪽)는 더미 옆에 친다
+    const floorEl = document.querySelector('.gtable .gfloor');
+    const openSpot = () => { const f = rectOf(floorEl), w = deckR ? deckR.w * .9 : 40; return { x: f.x + f.w * .7 - w / 2, y: f.y + f.h * .47 - w * .88, w, h: w * 1.76 }; };
+    const center = r => [r.x + r.w / 2, r.y + r.h / 2];
+    // 크게 들어 올렸다가 내리꽂는 점들
+    const slam = (t0, t1, to, rot0) => {
+      const up = { x: to.x, y: to.y - to.h * .25, w: to.w, h: to.h }, d = t1 - t0;
+      return [{ t: t0 + d * .52, r: up, s: 1.85, rot: rot0 ? 60 : 0 }, { t: t0 + d * .7, r: up, s: 1.95, rot: 0, e: 'cubic-bezier(.6,0,.95,.45)' }, { t: t1, r: to, rot: 0 }];
+    };
+    const strike = (t, r, big) => later(t, () => { hitSound(); if (window.HwFX) HwFX.hit(...center(r), r.w, big); });
+    let nCap = 0;
 
     now.forEach((c, id) => {
       const o = snapData.cards.get(id);
@@ -142,43 +192,55 @@
       const isPlayed = newMove && id === mv.m, isFlipped = newMove && id === mv.f;
       const moved = o && (Math.abs(o.rect.x - c.rect.x) > 3 || Math.abs(o.rect.y - c.rect.y) > 3 || Math.abs(o.rect.w - c.rect.w) > 2);
       if (o && !moved && !cap) return;
-      const face = c.el.querySelector('.hc') || c.el.closest('.hc') || c.el;
-      const faceEl = c.el.classList.contains('hc') ? c.el : face;
-      const meet = (isPlayed || isFlipped) && cap ? meetOf(id) : null;
-      let pts;
+      const face = c.el;
+      const capAt = phaseB + (cap ? ms(Math.min(6, nCap++) * 35) : 0);
+      const toCap = from => [{ t: capAt, r: from }, { t: capAt + T_CAP, r: c.rect }];
+      let pts, opt = {};
 
-      if (isFlipped && !hasOld(id)) {            // 더미에서 뒤집힌 패
-        const s = deckR || c.rect;
-        pts = [{ t: 0, r: s, rot: 180 }, { t: T_FLIP_AT, r: s, rot: 180 }];
-        const landing = meet || c.rect;
-        pts.push({ t: T_FLIP_AT + T_FLIP, r: landing, rot: 0 });
-        if (cap && meet) { pts.push({ t: phaseB, r: meet, rot: 0 }); pts.push({ t: phaseB + T_CAP, r: c.rect, rot: 0 }); }
-        else if (cap) { pts.push({ t: phaseB, r: landing, rot: 0 }); pts.push({ t: phaseB + T_CAP, r: c.rect, rot: 0 }); }
-      } else if (isPlayed && !hasOld(id)) {      // 상대가 낸 패: 상대 패널 → 바닥(뒷면→앞면)
-        const s = snapData.backs[mv.p] || deckR || c.rect;
-        const sr = { x: s.x + s.w / 2 - c.rect.w / 2, y: s.y + s.h / 2 - c.rect.h / 2, w: c.rect.w, h: c.rect.h };
-        const landing = meet || c.rect;
-        pts = [{ t: 0, r: sr, rot: 180 }, { t: T_PLAY, r: landing, rot: 0 }];
-        if (cap) { pts.push({ t: phaseB, r: landing, rot: 0 }); pts.push({ t: phaseB + T_CAP, r: c.rect, rot: 0 }); }
-      } else if (isPlayed && o) {                // 내가 낸 패: 손패 → 바닥/겹칠 자리
-        const landing = meet || c.rect;
-        pts = [{ t: 0, r: o.rect, rot: 0 }, { t: T_PLAY, r: landing, rot: 0 }];
-        if (cap) { pts.push({ t: phaseB, r: landing, rot: 0 }); pts.push({ t: phaseB + T_CAP, r: c.rect, rot: 0 }); }
+      if (isPlayed || isFlipped) {
+        const meet = meetOf(id);
+        // 쪽: 뒤집은 패는 방금 낸 패 위에 떨어진다
+        const jjok = !meet && cap && isFlipped && now.get(mv.m) && now.get(mv.m).month === c.month ? openSpot() : null;
+        const land = meet || (jjok ? { ...jjok, x: jjok.x + jjok.w * .24, y: jjok.y + jjok.h * .1 } : cap ? openSpot() : c.rect);
+        const t0 = isFlipped ? T_FLIP_AT : 0, t1 = isFlipped ? T_FLIP_AT + T_FLIP : T_PLAY;
+        let s, r0 = 0;
+        if (isFlipped) { s = deckR || c.rect; r0 = 180; }
+        else if (o) s = o.rect;
+        else { // 상대가 낸 패: 상대 패널에서 뒷면으로 출발
+          const b = snapData.backs[mv.p] || deckR || c.rect;
+          s = { x: b.x + b.w / 2 - land.w / 2, y: b.y + b.h / 2 - land.h / 2, w: land.w, h: land.h }; r0 = 180;
+        }
+        pts = [{ t: 0, r: s, rot: r0 }];
+        if (t0) pts.push({ t: t0, r: s, rot: r0 });
+        pts.push(...slam(t0, t1, land, r0));
+        if (cap) pts.push(...toCap(land));
+        else if (land !== c.rect) pts.push({ t: phaseB, r: land }, { t: phaseB + ms(200), r: c.rect });
+        opt = { z: isFlipped ? 93 : 92, trail: [t0 + (t1 - t0) * .3, t1] };
+        strike(t1, land, !!(meet || jjok));
       } else if (o && cap) {                     // 바닥에 있던 짝패 / 뺏긴 피: 가만히 있다가 점수 영역으로
-        pts = [{ t: 0, r: o.rect, rot: 0 }, { t: phaseB, r: o.rect, rot: 0 }, { t: phaseB + T_CAP, r: c.rect, rot: 0 }];
+        pts = [{ t: 0, r: o.rect }, ...toCap(o.rect)];
+        opt = { z: 91 };
       } else if (o && o.zone === 'hand' && c.zone === 'hand') {   // 손패 재정렬
-        pts = [{ t: 0, r: o.rect, rot: 0 }, { t: 260, r: c.rect, rot: 0 }];
+        pts = [{ t: 0, r: o.rect }, { t: ms(260), r: c.rect }];
       } else if (o) {                            // 남은 패 자리 정리(먹힌 패가 빠진 뒤에)
-        pts = [{ t: 0, r: o.rect, rot: 0 }, { t: phaseB, r: o.rect, rot: 0 }, { t: phaseB + 380, r: c.rect, rot: 0 }];
-      } else if (newMove) {                      // 그 밖의 새 패(조커 등): 더미에서
-        const s = deckR || c.rect;
+        pts = [{ t: 0, r: o.rect }, { t: phaseB, r: o.rect }, { t: phaseB + ms(300), r: c.rect }];
+      } else if (cue && cue.card) {              // 그 밖의 새 패(조커, 보충 패): 더미에서. 상대가 낸 조커는 상대 손에서
+        const b = !newMove && cap ? snapData.backs[c.zone.slice(3)] : null, s = b ? { x: b.x, y: b.y, w: c.rect.w, h: c.rect.h } : deckR || c.rect;
         pts = [{ t: 0, r: s, rot: 180 }, { t: T_FLIP_AT, r: s, rot: 180 }, { t: T_FLIP_AT + T_FLIP, r: c.rect, rot: 0 }];
-        if (cap) { pts.push({ t: phaseB, r: c.rect, rot: 0 }); }
+        opt = { z: 91 };
       } else return;
       // 시간이 같은 연속 점 방지
       for (let i = 1; i < pts.length; i++) if (pts[i].t <= pts[i - 1].t) pts[i].t = pts[i - 1].t + 1;
-      fly(id, c.el, faceEl, pts);
+      fly(id, c.el, face, pts, opt);
     });
+
+    if (!cue) return;
+    if (cue.card && !newMove) hitSound();
+    if (newMove && nCap && io.sfx) later(phaseB + T_CAP, () => io.sfx.cardLand());
+    shout(cue, io, newMove ? phaseB - ms(120) : 0);
+    // 고/스톱 창은 패가 다 움직인 뒤에 뜬다
+    const gogo = document.querySelector('.gogo');
+    if (gogo && newMove) gogo.animate([{ visibility: 'hidden', opacity: 0 }, { visibility: 'hidden', opacity: 0, offset: .85 }, { visibility: 'visible', opacity: 1 }], { duration: phaseB + T_CAP + ms(cue.ev || (cue.combo || []).length ? 700 : 100) });
   }
 
   window.HwMotion = { snap, play };
