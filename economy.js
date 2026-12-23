@@ -10,11 +10,7 @@
   const BADGE_RETURN_COST = 5000000;// 딱지 반납 비용: 500만원
   const RESET_PASSWORD = '1225';    // 전체 초기화 비밀번호
 
-  // 낱말 보너스: 틀리지 않고 낱말을 연속으로 맞히면 보너스, 오늘의 퍼즐은 처음 클리어할 때 보상
-  const STREAK_MIN = 3;           // 3연속부터 보너스
-  const STREAK_STEP = 5000;       // 연속이 하나 늘 때마다 +5,000원
-  const STREAK_MAX_STEPS = 5;     // 보너스 최대 25,000원
-  const streakBonus = n => n < STREAK_MIN ? 0 : Math.min(n - STREAK_MIN + 1, STREAK_MAX_STEPS) * STREAK_STEP;
+  // 오늘의 퍼즐을 처음 깼을 때 받는 보상
   const dailyReward = days => 30000 + Math.min(Math.max(1, days) - 1, 6) * 10000; // 연속 출석일수에 따라 30,000~90,000원
 
   const CPU_NAMES = ['민수', '서연', '지훈', '하은', '도윤', '수아', '준호', '예린', '태양', '소희', '현우', '지민', '건우', '채원', '시우'];
@@ -27,15 +23,15 @@
     return sg + a.toLocaleString('ko-KR');
   };
 
-  // 판돈 설정 규칙 (카드·고스톱: 100~1000 / 오목·오셀로·빙고: 1000~100000 / 낱말: 1000~10000)
+  // 판돈 설정 규칙 (카드·고스톱: 100~1000 / 오목·오셀로·빙고: 1000~100000 / 나머지: 1000~10000)
   function stakeRule(kind) {
     if (kind === 'poker' || kind === 'holdem' || kind === 'gostop') return { def: 100, min: 100, max: 1000, step: 100, label: kind === 'gostop' ? '점당 금액' : '기본 판돈' };
     // 오목·오셀로·빙고: 1,000원 ~ 100,000원 (1만원까지는 1천원씩, 그 위로는 1만원씩)
-    if (['omok', 'othello', 'bingo', 'omok2', 'oth2', 'bingo2'].includes(kind)) {
+    if (['omok2', 'oth2', 'bingo2'].includes(kind)) {
       return { def: 1000, min: 1000, max: 100000, step: 1000, label: '판돈',
         next: (cur, dir) => dir > 0 ? (cur < 10000 ? cur + 1000 : cur + 10000) : (cur <= 10000 ? cur - 1000 : cur - 10000) };
     }
-    return { def: 1000, min: 1000, max: 10000, step: 1000, label: '판돈' }; // 낱말 먼저 풀기
+    return { def: 1000, min: 1000, max: 10000, step: 1000, label: '판돈' };
   }
 
   // 500만원 단위 의상 · 아이템 카탈로그
@@ -408,7 +404,7 @@
   window.ECON = {
     START_MONEY, MAX_DEBT, BANK_RATE, PEER_RATE, BADGE_MIN_CASH, BADGE_RETURN_COST,
     ITEMS, CAT_LABELS, itemById, stakeRule, fmtWon, shortWon,
-    STREAK_MIN, streakBonus, dailyReward,
+    dailyReward,
     takeInterest: () => { const v = Math.round(lastInterest); lastInterest = 0; return v; }, // 이자 알림 한 번만
     me: () => D.me,
     cpus: () => D.cpus,
