@@ -33,11 +33,11 @@
 .nx .top-prof{background:rgba(24,32,63,.86);border:0;border-radius:99px;height:38px;color:#ffe27a;box-shadow:none}
 .nx-games{flex:none;padding:9px 8px 8px!important}
 .nx-games h2,.nx .rooms h2{font-size:17px!important;margin:0 0 6px 5px!important}
-.nx-games>div{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+.nx-games>div{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
 .nx-games button{display:flex;flex-direction:column;align-items:center;gap:3px;border-radius:14px;padding:5px 0}
 .nx-games button:active{background:#e4e8f8;transform:scale(.95)}
 .nx-games .gico{width:46px;height:46px;border-radius:14px;font-size:26px;box-shadow:0 3px 0 rgba(24,32,63,.16)}
-.nx-games small{font:12.5px "Jua";white-space:nowrap;letter-spacing:-.4px}
+.nx-games small{font:11.5px "Jua";white-space:nowrap;letter-spacing:-.6px}
 .nx .card.rooms{flex:1 1 110px;min-height:104px;padding:9px 10px!important}
 .nx .sub{word-break:keep-all}
 .picking .nx-tools{display:none}
