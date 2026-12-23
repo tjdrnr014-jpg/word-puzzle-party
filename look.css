@@ -70,7 +70,7 @@
 .nx-bar{display:flex;align-items:center;min-height:40px;flex:none}
 .nx #hostGo{flex:none}
 
-.nx.create .games{gap:9px;flex:1;min-height:0;max-height:520px;grid-template-rows:repeat(4,minmax(0,1fr))}
+.nx.create .games{gap:9px;flex:1;min-height:0;max-height:660px;grid-template-rows:repeat(5,minmax(0,1fr))}
 .nx.create .gcard{grid-template-columns:52px minmax(0,1fr);border-radius:20px;box-shadow:0 5px 0 rgba(12,36,110,.35);padding:10px}
 .nx.create .gcard .gico{width:52px;height:52px;font-size:30px;border-radius:16px}
 .nx.create .gcard b{font-size:18px}
