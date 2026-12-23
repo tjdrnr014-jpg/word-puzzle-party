@@ -1535,6 +1535,9 @@ setInterval(() => {
   S: () => S, O: () => O, clearGames: () => { dropGames(); O.mg = null; S.pickGame = false; }
 }));
 
+// 새 버전으로 바꿔도 되는 때인지 index.html 이 물어본다
+window.NP_BUSY = () => !S || !!O || S.screen !== 'home' || document.activeElement?.tagName === 'INPUT';
+
 function boot(data) {
   S = Object.assign(freshState(), data && data.screen ? data : {});
   S.screen = 'home'; S.err = ''; S.joinCode = ''; S.rooms = null; S.roomsErr = '';
