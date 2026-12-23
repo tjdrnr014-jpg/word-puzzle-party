@@ -267,7 +267,7 @@ i.st1{background:radial-gradient(circle at 35% 30%,#fff,#d4d4d4);box-shadow:0 0 
 .bc.last{outline:4px solid var(--gold);outline-offset:-2px}
 .called{margin:0;font-size:13px;color:var(--muted);text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
-.g-poker{background:#18203f;color:#fff}.g-holdem{background:#1d45b0;color:#fff}.g-gostop{background:#c92a2a;color:#fff}
+.g-gostop{background:#c92a2a;color:#fff}
 .games{gap:8px}
 .gcard{padding:9px 8px;gap:2px}
 .gcard .gico{width:42px;height:42px;font-size:24px}
@@ -285,26 +285,6 @@ i.st1{background:radial-gradient(circle at 35% 30%,#fff,#d4d4d4);box-shadow:0 0 
 .rrow span{flex:1}.rrow small{color:var(--muted);font:13px "Gowun Dodum"}
 .rrow b.up{color:#1c7ed6}.rrow b.down{color:#e03131}
 .amt{text-align:center;font:40px/1.1 "Jua";margin:0 0 8px;letter-spacing:1px}.amt.plus{color:#1c7ed6;text-shadow:0 3px 0 #d0ebff}.amt.minus{color:#e03131;text-shadow:0 3px 0 #ffe3e3}
-/* 포커 */
-.poker{display:flex;flex-direction:column;gap:6px}
-.pot{margin:0;text-align:center;font:16px "Jua";color:var(--muted)}.pot b{color:var(--ink);font-size:20px}
-.opps{display:flex;flex-direction:column;gap:4px}
-.opp{display:flex;align-items:center;gap:6px;background:#fff;border-radius:10px;padding:4px 8px;border-left:5px solid var(--pc)}
-.opp .on{font:15px "Jua";color:var(--pc);width:4.2em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.opp .cards{display:flex;gap:2px;flex:1}
-.opp em{font:13px "Jua";font-style:normal;color:var(--muted)}
-.opp.fold{opacity:.5}
-.pc{width:26px;height:36px;border-radius:5px;background:#fff;border:1px solid #c3cae4;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1;font-family:"Jua";color:#18203f}
-.pc b{font-size:14px;font-weight:400}.pc i{font-style:normal;font-size:13px}
-.pc.s1,.pc.s2{color:#d6336c}
-.pc.back{background:repeating-linear-gradient(45deg,#2f6fed 0 4px,#4d86f5 4px 8px);border-color:#1d3aa8}
-.pc.big{width:auto;height:auto;aspect-ratio:5/7;border-radius:8px;border-width:2px}
-.pc.big b{font-size:clamp(18px,5.5vw,28px)}.pc.big i{font-size:clamp(16px,5vw,24px)}
-.myhand{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;padding-bottom:14px}
-.slotc{position:relative;display:block}
-.slotc .pc{width:100%}
-.slotc.hid::after{content:"숨김";position:absolute;left:50%;bottom:-15px;transform:translateX(-50%);font:10px "Jua";background:var(--ink);color:#fff;border-radius:6px;padding:0 4px}
-.hn{margin:2px 0 0;text-align:center;font:16px "Jua";color:var(--muted)}.hn b{color:var(--accent)}
 /* 고스톱 */
 .gs{display:flex;flex-direction:column;gap:6px}
 .gwline{margin:0;font-size:13px;text-align:center;color:var(--muted)}
@@ -340,45 +320,6 @@ i.st1{background:radial-gradient(circle at 35% 30%,#fff,#d4d4d4);box-shadow:0 0 
 .chatmini{flex:1;min-width:0;text-align:left;background:rgba(255,255,255,.14);color:#fff;border-radius:10px;padding:0 10px;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;height:34px}
 .chatmini b{font:13px "Jua";font-weight:400}
 .tbl{flex:1;min-height:0;display:flex;flex-direction:column;position:relative}
-.tbl-poker,.tbl-holdem{background:#20232c repeating-linear-gradient(90deg,transparent 0 46px,rgba(255,255,255,.03) 46px 48px)}
-/* 포커 테이블 */
-.ptable{position:relative;flex:1;min-height:0;overflow:hidden}
-.oval{position:absolute;left:7%;right:7%;top:8%;bottom:26%;border-radius:46%/30%;background:radial-gradient(ellipse at 50% 50%,#3a7bf0,#1d45b0 72%);box-shadow:0 0 0 10px #15171f,0 0 0 13px #3b4055,inset 0 0 40px rgba(0,0,0,.35)}
-.seat{position:absolute;display:flex;flex-direction:column;align-items:center;gap:1px;width:116px;transform:translateX(-50%);color:#fff;text-align:center;z-index:2}
-.seat.top{left:50%;top:1%}.seat.left{left:16%;top:17%}.seat.right{left:84%;top:17%}
-.av{width:44px;height:44px;border-radius:50%;background:var(--pc);display:grid;place-items:center;font:22px "Jua";color:#fff;border:3px solid rgba(255,255,255,.25)}
-.av.big{width:56px;height:56px;font-size:28px}
-.seat.turn .av,.mezone.turn .av{box-shadow:0 0 0 3px var(--gold),0 0 16px var(--gold)}
-.seat.won .av,.mezone.won .av{box-shadow:0 0 0 3px #40c057}
-.seat.fold,.mezone.fold .meinfo{opacity:.5}
-.bub{background:#2fb344;color:#fff;font:14px "Jua";border-radius:10px;padding:0 10px;box-shadow:0 2px 0 #1e7a2e;white-space:nowrap}
-.bub.no{background:#868e96;box-shadow:0 2px 0 #555}
-.seat .nm,.meinfo .nm{font:14px "Jua";font-weight:400;max-width:104px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.chp{font:13px "Jua";color:#ffe08a}
-.avrow{display:flex;align-items:center;gap:3px;position:relative}
-.dl{font:11px/18px "Jua";font-style:normal;background:#fff;color:#000;border-radius:50%;width:18px;height:18px;text-align:center}
-.meinfo .dl{position:absolute;right:-4px;top:18px}
-.sc{display:flex;gap:1px}
-.hnm{font:12px "Jua";font-style:normal;color:var(--gold)}
-.pc.sm{width:18px;height:25px;border-radius:3px}.pc.sm b{font-size:10px}.pc.sm i{font-size:9px}
-.pc.md{width:clamp(34px,11vw,48px);height:auto;aspect-ratio:5/7;border-radius:6px}.pc.md b{font-size:clamp(15px,5vw,22px)}.pc.md i{font-size:clamp(13px,4.4vw,19px)}
-.pc.slot{background:rgba(255,255,255,.1);border:1px dashed rgba(255,255,255,.35)}
-.pcenter{position:absolute;left:50%;top:40%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:4px;color:#fff;width:86%;z-index:1}
-.potl{font:14px "Jua";color:var(--gold)}
-.potv{font:22px "Jua";font-weight:400;background:rgba(0,0,0,.25);border-radius:14px;padding:0 24px}
-.board{display:flex;gap:4px}
-.pcenter small{color:#c5d3ff;font-size:12px}
-.mezone{position:absolute;left:0;right:0;bottom:64px;display:flex;align-items:flex-end;justify-content:center;gap:10px;padding:0 10px;z-index:2}
-.meinfo{display:flex;flex-direction:column;align-items:center;color:#fff;position:relative;flex:none}
-.mec{display:flex;flex-direction:column;align-items:center;flex:0 1 auto;min-width:0}
-.mecards{display:flex;gap:3px}
-.mecards .slotc{flex:0 1 62px;width:62px}
-.tbl-poker .mecards .slotc{width:38px}
-.mecards .pc.big{width:100%}
-.mec .hn{color:var(--gold);margin:0}
-.slotc.hid::after{background:#000;}
-.pacts{position:absolute;left:8px;right:8px;bottom:6px;z-index:3}
-.pacts.wait span{flex:1;text-align:center;color:#c5d3ff;font:16px/52px "Jua"}
 /* 고스톱 판: 초록 천 + 나무 점수판 */
 .tbl-gostop{--cw:clamp(17px,2.9vh,26px);background:#4d9440 radial-gradient(ellipse at 50% 45%,#66b04f,#3f8237 85%)}
 .gtable{flex:1;min-height:0;display:flex;flex-direction:column;width:100%;max-width:640px;margin:0 auto}
@@ -594,24 +535,9 @@ button:active:not(:disabled){transform:scale(.96)}
 .exit-btns .btn.danger{background:#ffe3e3;color:#c92a2a;box-shadow:0 4px 0 #f1aeb5}
 
 /* ===== 카드 게임: 5버튼(체크/콜/하프/풀/다이) · 카드 뭉치 · 딜링 모션 ===== */
-.acts.pacts.five{gap:5px}
-.acts.pacts.five .act{height:50px;padding:0 3px;font-size:clamp(13px,3.7vw,17px);line-height:1.1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;border-radius:12px}
-.acts.pacts.five .act small{font:11px/1 "Jua";opacity:.85}
-.acts.pacts.five .act.call{background:#d0ebff;color:#1864ab;box-shadow:0 4px 0 #74c0fc}
-.acts.pacts.five .act.full{background:#ff922b;color:#fff;box-shadow:0 4px 0 #d9480f}
 .deckzone{display:flex;align-items:center;justify-content:center;gap:10px;margin:2px 0}
-.carddeck{position:relative;width:36px;height:50px;flex:none}
-.carddeck i{position:absolute;inset:0;border-radius:5px;background:repeating-linear-gradient(45deg,#2f6fed 0 4px,#4d86f5 4px 8px);border:1.5px solid #fff;box-shadow:0 2px 4px rgba(0,0,0,.35)}
-.carddeck i:nth-child(1){transform:translate(-4px,-4px)}
-.carddeck i:nth-child(2){transform:translate(-2px,-2px)}
-.carddeck i:nth-child(3){transform:translate(0,0)}
-.carddeck i:nth-child(4){transform:translate(2px,2px);border-color:#ffd23f}
-.carddeck span{position:absolute;inset:0;transform:translate(2px,2px);display:grid;place-items:center;color:#fff;font:12px "Jua";text-shadow:0 1px 2px #000}
 .fly-card{position:fixed;z-index:78;pointer-events:none;width:30px;height:42px;border-radius:5px;background:repeating-linear-gradient(45deg,#2f6fed 0 4px,#4d86f5 4px 8px);border:2px solid #fff;box-shadow:0 6px 14px rgba(0,0,0,.4)}
 .fly-card.hw-back{background:repeating-linear-gradient(45deg,#c92a2a 0 4px,#a61e1e 4px 8px);border-color:#ffc9c9}
-.board .pc.deal-in{animation:cardReveal .42s cubic-bezier(.2,1.35,.4,1) both}
-@keyframes cardReveal{0%{opacity:0;transform:rotateY(90deg) scale(.65)}55%{opacity:1;transform:rotateY(-12deg) scale(1.08)}100%{opacity:1;transform:rotateY(0deg) scale(1)}}
-.mecards .pc.deal-in{animation:cardReveal .36s cubic-bezier(.2,1.35,.4,1) both}
 .deck{position:relative;box-shadow:2px 2px 0 #8f1a1a,4px 4px 0 #c92a2a,6px 6px 0 #7a1414,8px 8px 0 #b02525,10px 10px 14px rgba(0,0,0,.45)!important}
 .deck.deal-pulse{animation:deckPulse .28s ease}
 .gfloor .deck.deal-pulse{animation:none}
@@ -625,11 +551,6 @@ button:active:not(:disabled){transform:scale(.96)}
 .pwa-btn.hi{background:var(--gold);color:var(--ink);border-color:transparent}
 
 /* ===== 6인 포커/홀덤 좌석 배치 ===== */
-.seat.tl{left:22%;top:2%}.seat.tr{left:78%;top:2%}.seat.bl{left:14%;top:26%}.seat.br{left:86%;top:26%}
-.seat.compact{width:84px}
-.seat.compact .av{width:34px;height:34px;font-size:17px}
-.seat.compact .nm{font-size:12px;max-width:80px}
-.seat.compact .chp{font-size:11px}
 
 /* ===== 경제 / 빚(적색) / 파산 딱지 / 프로필 & 옷장 ===== */
 .me-wallet{display:flex;align-items:center;gap:6px;background:rgba(255,255,255,.16);color:#fff;border-radius:12px;padding:4px 10px;font:14px "Jua";flex:none;text-align:left;border:2px solid rgba(255,255,255,.2)}
@@ -638,7 +559,6 @@ button:active:not(:disabled){transform:scale(.96)}
 .br-badge,.br-mini{font-style:normal;background:#e03131;color:#fff;border-radius:6px;padding:0 4px;font:10px/1.3 "Jua";margin-left:3px;vertical-align:middle}
 .top-prof{background:rgba(255,255,255,.16);color:#fff;border-radius:10px;padding:4px 8px;font:13px "Jua";white-space:nowrap;flex:none;border:1px solid rgba(255,255,255,.22)}
 .top-prof .debt-mini{color:#ffc9c9!important;font-size:11px;margin-left:3px}
-.meinfo{background:none;border:0;cursor:pointer;padding:0}
 .namebtn{display:inline-flex;align-items:center;gap:4px;color:inherit;font:inherit;text-decoration:underline;text-decoration-style:dotted;text-underline-offset:3px}
 .cpu-row{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px;padding-top:8px;border-top:1px dashed #d5dbf0;font:15px "Jua"}
 .cpu-ctrl{display:flex;align-items:center;gap:6px}
@@ -749,7 +669,6 @@ button:active:not(:disabled){transform:scale(.96)}
 .rbody{display:flex;flex-direction:column;align-items:center;gap:3px;min-width:0;max-width:calc(100vw - 96px)}
 .rwho{font:17px "Jua";font-weight:400;color:#fff;border-bottom:3px solid var(--pc)}
 .rcards{display:flex;gap:4px;justify-content:center}
-.rcards .pc.big{width:clamp(40px,13vw,66px);box-shadow:0 4px 10px rgba(0,0,0,.4)}
 .rcards.gs{flex-wrap:wrap;max-height:46vh;overflow:hidden;align-content:flex-start}
 .rcards.gs .cgrp{--cw:38px}
 .rcards.gs .cgrp em{color:#fff}
@@ -767,7 +686,6 @@ button:active:not(:disabled){transform:scale(.96)}
 .res-stage .rsub{color:var(--muted)}
 .res-stage .rhand.lose .rwho{color:var(--pc)}
 .res-stage .rhand.lose .rname{color:#c92a2a}
-.res-stage .rcards .pc.big{width:clamp(34px,10vw,48px);box-shadow:0 2px 6px rgba(0,0,0,.2)}
 .res-stage .rhand .rav .av-stage{width:52px;height:52px}
 .res-stage .rcards.gs{max-height:none}
 .res-stage .rcards.gs{gap:4px 10px;flex-wrap:nowrap}
@@ -848,8 +766,6 @@ button:active:not(:disabled){transform:scale(.96)}
 .gpanel.turn{position:relative}
 .tgauge{position:absolute;left:6px;right:6px;bottom:1px;height:4px;border-radius:2px;background:var(--pc,var(--gold));transform-origin:0 50%;animation:turnGauge var(--tsec,30s) linear var(--tdelay,0s) forwards;pointer-events:none;z-index:3;opacity:.9}
 i.tgauge{width:auto!important;height:4px!important;border-radius:2px!important;margin:0!important;display:block!important}
-.mezone>.tgauge{left:30%;right:30%;bottom:-6px}
-.seat>.tgauge{bottom:-5px;left:18%;right:18%}
 .think{position:absolute;top:-16px;left:50%;transform:translateX(-50%);background:rgba(24,32,63,.88);color:#fff;font:11px "Jua";font-style:normal;border-radius:8px;padding:1px 7px;white-space:nowrap;animation:thinkBlink 1.4s ease-in-out infinite;pointer-events:none;z-index:4}
 .gpanel>.think{top:2px;left:auto;right:4px;transform:none}
 @keyframes turnGauge{from{transform:scaleX(1)}to{transform:scaleX(0)}}
@@ -888,6 +804,7 @@ i.tgauge{width:auto!important;height:4px!important;border-radius:2px!important;m
 <link rel="stylesheet" href="quiz.css">
 <link rel="stylesheet" href="trip.css">
 <link rel="stylesheet" href="club.css">
+<link rel="stylesheet" href="poker.css">
 <link rel="stylesheet" href="look.css">
 </head>
 <body>
@@ -920,6 +837,9 @@ i.tgauge{width:auto!important;height:4px!important;border-radius:2px!important;m
 <script src="bingo-core.js"></script>
 <script src="club-meta.js"></script>
 <script src="club-bingo.js"></script>
+<script src="poker-core.js"></script>
+<script src="poker-solo.js"></script>
+<script src="club-poker.js"></script>
 <script src="club-ui.js"></script>
 <script src="audio.js"></script>
 <script src="economy.js"></script>

@@ -17,7 +17,7 @@ let roomNS, roomState = 'wait'; // 온라인 기능: wait | ok | none
 let O = null; // 온라인 방 상태 (저장하지 않음)
 
 // 지운 옛 게임으로 만들어진 방이 남아 있으면 새 게임으로 바꿔 연다
-const OLD_KIND = { word: 'quiz', tile: 'trip', omok: 'omok2', othello: 'oth2', bingo: 'bingo2' };
+const OLD_KIND = { word: 'quiz', tile: 'trip', omok: 'omok2', othello: 'oth2', bingo: 'bingo2', poker: 'poker2', holdem: 'holdem2' };
 const kindOf = k => MG.games[k] ? k : OLD_KIND[k] || 'quiz';
 
 const econ = () => window.ECON;
@@ -645,72 +645,12 @@ function startMini(spec) {
   const st0 = G.replay(spec, []);
   O.mg = {
     spec, mine: [], moves: [], st: st0, shown: false,
-    prevLen: 0, prevRound: st0.round || 0, prevBoard: spec.kind === 'holdem' ? 0 : 0,
-    newBoardFrom: null, newHandFrom: null, deckPulse: false, dealtGid: ''
+    prevLen: 0, deckPulse: false
   };
   S.screen = 'mg';
   mergeMoves(); pushPresence(); render();
 }
 
-
-// 카드 뭉치에서 각 플레이어 / 바닥으로 카드가 날아가 분배되는 모션
-function dealCardsFX(countPerSeat, isHwatu) {
-  const deck = document.querySelector('.carddeck, .deck');
-  const targets = [...document.querySelectorAll('.seat, .mezone')];
-  if (!deck || !targets.length) return;
-  const dr = deck.getBoundingClientRect();
-  let delay = 0;
-  for (let r = 0; r < countPerSeat; r++) {
-    targets.forEach(t => {
-      const tr = t.getBoundingClientRect();
-      setTimeout(() => {
-        const fc = document.createElement('div');
-        fc.className = 'fly-card' + (isHwatu ? ' hw-back' : '');
-        fc.style.left = (dr.left + dr.width / 2 - 15) + 'px';
-        fc.style.top = (dr.top + dr.height / 2 - 21) + 'px';
-        document.body.appendChild(fc);
-        sfx()?.cardDeal();
-        const dx = (tr.left + tr.width / 2) - (dr.left + dr.width / 2);
-        const dy = (tr.top + tr.height / 2) - (dr.top + dr.height / 2);
-        try {
-          fc.animate([
-            { transform: 'translate(0,0) rotate(0deg) scale(.85)', opacity: 1 },
-            { transform: `translate(${dx}px,${dy}px) rotate(${(Math.random() * 24 - 12).toFixed(0)}deg) scale(1)`, opacity: 0.9 }
-          ], { duration: 280, easing: 'cubic-bezier(.22,1,.36,1)' }).onfinish = () => { fc.remove(); sfx()?.cardLand(); };
-          setTimeout(() => fc.remove(), 340);
-        } catch { fc.remove(); }
-      }, delay);
-      delay += 85;
-    });
-  }
-}
-
-function dealBoardFX(fromIdx, count) {
-  const deck = document.querySelector('.carddeck');
-  const slots = [...document.querySelectorAll('.board .pc')].slice(fromIdx, fromIdx + count);
-  if (!deck || !slots.length) return;
-  const dr = deck.getBoundingClientRect();
-  slots.forEach((slot, k) => {
-    const tr = slot.getBoundingClientRect();
-    setTimeout(() => {
-      const fc = document.createElement('div');
-      fc.className = 'fly-card';
-      fc.style.left = (dr.left + dr.width / 2 - 15) + 'px';
-      fc.style.top = (dr.top + dr.height / 2 - 21) + 'px';
-      document.body.appendChild(fc);
-      sfx()?.cardDeal();
-      const dx = (tr.left + tr.width / 2) - (dr.left + dr.width / 2);
-      const dy = (tr.top + tr.height / 2) - (dr.top + dr.height / 2);
-      try {
-        fc.animate([
-          { transform: 'translate(0,0) scale(.8)', opacity: 1 },
-          { transform: `translate(${dx}px,${dy}px) scale(1.05)`, opacity: 0.95 }
-        ], { duration: 260, easing: 'cubic-bezier(.22,1,.36,1)' }).onfinish = () => { fc.remove(); sfx()?.cardLand(); };
-        setTimeout(() => fc.remove(), 320);
-      } catch { fc.remove(); }
-    }, k * 110);
-  });
-}
 
 function mergeMoves() {
   const m = O.mg, G = MG.games[m.spec.kind], all = [];
@@ -721,35 +661,10 @@ function mergeMoves() {
   const prevLen = m.prevLen || 0;
   m.moves = all.slice(0, n);
   m.st = G.replay(m.spec, m.moves);
-  m.newBoardFrom = null;
-  m.newHandFrom = null;
   // 새 수(이벤트) 감지 → 게임별 효과음 · 캐릭터 음성 · 카드/빙고 모션 트리거
   if (m.moves.length > prevLen && m.prevInit) {
     const kind = m.spec.kind;
-    if (kind === 'poker' || kind === 'holdem') {
-      const la = m.st.lastAction;
-      if (la) {
-        const slot = m.spec.pl[la.who];
-        if (la.act === '체크') sfx()?.tick();
-        else if (la.act === '다이') sfx()?.unplace();
-        else sfx()?.chip();
-        voice()?.bet(la.act, charOfSlot(slot));
-      }
-      if (m.st.round > (m.prevRound || 0)) {
-        if (kind === 'holdem') {
-          const prevShown = [0, 3, 4, 5][Math.min(3, m.prevRound || 0)];
-          const curShown = m.st.over && m.st.showdown ? 5 : [0, 3, 4, 5][Math.min(3, m.st.round)];
-          if (curShown > prevShown) {
-            m.newBoardFrom = prevShown;
-            setTimeout(() => dealBoardFX(prevShown, curShown - prevShown), 80);
-          }
-        } else {
-          const prevV = Math.min(7, 3 + (m.prevRound || 0));
-          m.newHandFrom = prevV;
-          setTimeout(() => dealCardsFX(1, false), 80);
-        }
-      }
-    } else if (kind === 'gostop') {
+    if (kind === 'gostop') {
       m.deckPulse = true;
       setTimeout(() => { if (O && O.mg === m) m.deckPulse = false; }, 320);
       // 치는 소리·외침은 패가 바닥에 닿는 순간에 맞춰 HwMotion.play 가 낸다
@@ -759,7 +674,6 @@ function mergeMoves() {
   }
   m.prevInit = true;
   m.prevLen = m.moves.length;
-  m.prevRound = m.st.round || 0;
   if (m.st.over) {
     if (!O.lastEnd || O.lastEnd.gid !== m.spec.gid) {
       const stake = (m.spec.opt && m.spec.opt.stake) || stakeOf(m.spec.kind);
@@ -1036,8 +950,6 @@ function optionCard() {
   if (O.kind === 'trip') return TripUI.optionCard(true);
   if (ClubUI.isClub(O.kind)) return ClubUI.optionCard(true);
   if (O.kind === 'mole') return `<section class="card rulecard"><h2>게임 규칙</h2><p class="sub" style="text-align:left;margin:0">60초 동안 구멍에서 튀어나오는 캐릭터를 눌러 잡으세요. 일반 +1점 · 보너스 +3점 · 방해 -2점(최저 0점). 먼저 잡은 사람에게 점수가 들어가요.</p></section>`;
-  if (O.kind === 'poker') return `<section class="card rulecard"><h2>규칙</h2><p class="sub" style="text-align:left;margin:0">최대 6인 · 체크 · 콜 · 하프 · 풀 · 다이!</p></section>`;
-  if (O.kind === 'holdem') return `<section class="card rulecard"><h2>규칙</h2><p class="sub" style="text-align:left;margin:0">최대 6인 · 내 2장 + 공용 5장 · 체크 · 콜 · 하프 · 풀 · 다이!</p></section>`;
   if (O.kind === 'gostop') return `<section class="card rulecard"><h2>규칙</h2><p class="sub" style="text-align:left;margin:0">점 100원. 2인 맞고(7점·피박7장↓), 3인 고스톱(3점·피박5장↓), 4인은 광팔이 포함. 고박·멍따·광박·흔들기·총통 정식 룰!</p></section>`;
   return '';
 }
@@ -1065,7 +977,7 @@ function renderLobby() {
     <div class="nx-tools">${walletBadgeHTML()}<button class="nx-pill" data-next="expr">😆 표정</button><button class="nx-pill" data-next="pose">🕺 자세</button><button class="nx-pill hi" id="openLook2">🎨 꾸미기</button></div>
     ${!O.ready ? '<p class="sub light">자리를 정하는 중…</p>' : O.slot < 0 ? '<p class="sub light">자리가 다 찼어요. 구경만 할 수 있어요.</p>' : ''}
     ${O.kind === 'mole' ? '<section class="card"><p class="sub">두더지 잡기는 업데이트 준비 중이에요. 방장이 [게임 바꾸기]로 다른 게임을 골라 주세요.</p></section>' : ''}
-    ${O.host && O.kind !== 'mole' && (O.kind === 'quiz' ? ps.length > 1 && QuizUI.staked() : O.kind === 'trip' ? ps.length > 1 && TripUI.staked() : ClubUI.isClub(O.kind) ? ps.length > 1 && ClubUI.staked() : true) ? (() => {
+    ${O.host && O.kind !== 'mole' && (O.kind === 'quiz' ? ps.length > 1 && QuizUI.staked() : O.kind === 'trip' ? ps.length > 1 && TripUI.staked() : ClubUI.isClub(O.kind) ? ClubUI.stakeCard(ps.length) : true) ? (() => {
         const sr = econ() ? econ().stakeRule(O.kind) : { def: 1000, min: 1000, max: 10000, step: 1000, label: '판돈' };
         return `<section class="card">${mode ? '' : `<div class="cpu-row"><span>컴퓨터 추가 (최대 ${max}인)</span><div class="cpu-ctrl"><button data-cpu-add="-1" ${curCpu <= (ps.length < 2 ? 1 : 0) ? 'disabled' : ''}>－</button><output>${curCpu}명</output><button data-cpu-add="1" ${curCpu >= maxCpu ? 'disabled' : ''}>＋</button></div></div>`}
           <div class="stake-row"><span>${sr.label}</span><div class="stake-ctrl"><button data-stake="-1">－</button><output>${stakeOf(O.kind).toLocaleString('ko-KR')}원</output><button data-stake="1">＋</button></div></div></section>`;
@@ -1101,16 +1013,11 @@ function renderMini() {
   if (hwFx) HwMotion.snap(m.spec.gid);
   app.innerHTML = `<div class="top slim"><button class="home" id="home" aria-label="대기실로"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linejoin="round"><path d="M3 11 12 3l9 8v10h-6v-6H9v6H3z"/></svg></button>
     <h1>${G.name}</h1><button class="chatmini" id="chatOpen2">${lc ? `<b style="color:${lc.slot >= 0 ? COLORS[lc.slot] : 'inherit'}">${esc(lc.me ? '나' : lc.name)}</b> ${esc(chatText(lc.text))}` : '채팅'}</button>${sndBtn()}</div>
-    <div class="tbl tbl-${m.spec.kind}" style="${tStyle}">${G.table(st, m.spec, mySide, { nameOf, colorOf, debtOf: debtOfSlot, brOf: brOfSlot, msg, newBoardFrom: m.newBoardFrom, newHandFrom: m.newHandFrom, deckPulse: m.deckPulse, choose: m.choose })}</div>`;
+    <div class="tbl tbl-${m.spec.kind}" style="${tStyle}">${G.table(st, m.spec, mySide, { nameOf, colorOf, debtOf: debtOfSlot, brOf: brOfSlot, msg, deckPulse: m.deckPulse, choose: m.choose })}</div>`;
   if (hwFx) {
     const cue = m.hwCue; m.hwCue = null;
     const ch = cue ? cue.char : st.lastEv ? charOfSlot(pl[st.lastEv.who]) : 0;
     HwMotion.play(st, cue, { gid: m.spec.gid, sfx: sfx(), say: (k, x) => voice()?.say(k, ch, x), speak: t => voice()?.speak(t, ch) });
-  }
-  // 새 판 시작 시 카드 뭉치에서 나누어 주는 모션 (한 번만 실행)
-  if (m.dealtGid !== m.spec.gid && (m.spec.kind === 'poker' || m.spec.kind === 'holdem') && !st.over && m.moves.length === 0) {
-    m.dealtGid = m.spec.gid;
-    setTimeout(() => dealCardsFX(m.spec.kind === 'holdem' ? 2 : 3, false), 140);
   }
   // 카드게임 결과 무대: 승자의 패가 원래 자리에서 중앙으로, (내가 졌다면) 내 패는 하단에서 서서히 커진다
   let stageHTML = '';

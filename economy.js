@@ -23,9 +23,11 @@
     return sg + a.toLocaleString('ko-KR');
   };
 
-  // 판돈 설정 규칙 (카드·고스톱: 100~1000 / 오목·오셀로·빙고: 1000~100000 / 나머지: 1000~10000)
+  // 판돈 설정 규칙 (고스톱: 100~1000 / 포커·홀덤: 100~10000 / 오목·오셀로·빙고: 1000~100000 / 나머지: 1000~10000)
   function stakeRule(kind) {
-    if (kind === 'poker' || kind === 'holdem' || kind === 'gostop') return { def: 100, min: 100, max: 1000, step: 100, label: kind === 'gostop' ? '점당 금액' : '기본 판돈' };
+    if (kind === 'gostop') return { def: 100, min: 100, max: 1000, step: 100, label: '점당 금액' };
+    // 포커·홀덤: 기본 판돈 100원 ~ 10,000원 (1천원까지는 100원씩, 그 위로는 1천원씩)
+    if (kind === 'poker2' || kind === 'holdem2') return { def: 1000, min: 100, max: 10000, step: 100, label: '기본 판돈', next: (cur, dir) => dir > 0 ? (cur < 1000 ? cur + 100 : cur + 1000) : (cur <= 1000 ? cur - 100 : cur - 1000) };
     // 오목·오셀로·빙고: 1,000원 ~ 100,000원 (1만원까지는 1천원씩, 그 위로는 1만원씩)
     if (['omok2', 'oth2', 'bingo2'].includes(kind)) {
       return { def: 1000, min: 1000, max: 100000, step: 1000, label: '판돈',
