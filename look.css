@@ -1,0 +1,145 @@
+/* 첫 화면 · 대기실 · 꾸미기 */
+.av-svg{display:block;width:100%;height:100%;pointer-events:none;overflow:hidden}
+.av-svg.stand{overflow:visible}
+.menu.nx{background:radial-gradient(120% 60% at 50% 0,#6cc4ff 0,#3f86f5 46%,#2a5fe0 100%)}
+.nx .menu-in{gap:9px}
+.nx .card{box-shadow:0 5px 0 rgba(12,36,110,.35)}
+.nx-top{display:flex;align-items:center;gap:7px;flex:none;position:relative;z-index:5}
+.nx-logo{flex:1;margin:0;color:#fff;font:clamp(19px,5.6vw,25px)/1.1 "Jua";text-shadow:0 2px 0 rgba(12,36,110,.45);white-space:nowrap;letter-spacing:-.5px}
+.nx-logo b{font-weight:400;color:var(--gold)}
+.nx-ib{width:42px;height:42px;border-radius:14px;background:#fff;font-size:20px;box-shadow:0 3px 0 rgba(12,36,110,.35);flex:none;display:grid;place-items:center}
+.nx-ib:active{transform:translateY(2px);box-shadow:none}
+.nx-menu{position:absolute;right:0;top:48px;background:#fff;border-radius:16px;box-shadow:0 10px 30px rgba(0,0,0,.3);padding:6px;display:flex;flex-direction:column;min-width:190px}
+.nx-menu button{height:46px;border-radius:12px;text-align:left;padding:0 14px;font:17px "Jua"}
+.nx-menu button:active{background:#e4e8f8}
+.nx-stage{position:relative;flex:1 1 230px;min-height:170px;max-height:330px;border-radius:24px;border:4px solid #fff;box-shadow:0 6px 0 rgba(12,36,110,.35);overflow:hidden;isolation:isolate}
+.nx-me{position:absolute;inset:8px 0 38px;display:flex;justify-content:center;width:100%;padding:0}
+.nx-me .av-svg{width:auto;height:100%;aspect-ratio:192/398;animation:nxBob 2.6s ease-in-out infinite;transform-origin:50% 100%}
+@keyframes nxBob{50%{transform:scaleY(1.018) translateY(-1px)}}
+.nx-me.pop .av-svg,.lk-av.pop .av-svg{animation:nxPop .42s cubic-bezier(.3,1.7,.5,1)}
+@keyframes nxPop{0%{transform:scale(.93,1.05)}45%{transform:scale(1.05,.96)}100%{transform:none}}
+.lk-home,.lk-car{position:absolute;font:normal clamp(30px,10vw,44px)/1 sans-serif;z-index:-1}
+.lk-home{left:-34%;bottom:26%}.lk-car{right:-36%;bottom:2%}
+.nx-me .lk-home{left:9%;bottom:34%}.nx-me .lk-car{right:7%;bottom:4%}
+.nx-name{position:absolute;left:50%;bottom:8px;transform:translateX(-50%);display:flex;align-items:center;gap:4px;background:rgba(24,32,63,.86);border-radius:99px;padding:3px 12px 3px 16px;color:#fff;z-index:2}
+.nx-name input{width:104px;border:0;background:none;color:#fff;text-align:center;font:18px "Jua";padding:4px 0;border-radius:8px}
+.nx-name input::placeholder{color:#c6cdf0}
+.nx-name i{font-style:normal;font-size:13px}
+.nx-side{position:absolute;right:8px;top:8px;display:flex;flex-direction:column;gap:7px;z-index:2}
+.nx-side.l{right:auto;left:8px;align-items:flex-start}
+.nx-pill{background:rgba(255,255,255,.93);border-radius:99px;height:38px;padding:0 13px;font:16px "Jua";box-shadow:0 3px 0 rgba(12,36,110,.25);white-space:nowrap}
+.nx-pill:active{transform:translateY(2px);box-shadow:none}
+.nx-pill.hi{background:var(--gold);box-shadow:0 3px 0 #c99a00}
+.nx .top-prof{background:rgba(24,32,63,.86);border:0;border-radius:99px;height:38px;color:#ffe27a;box-shadow:none}
+.nx-games{flex:none;padding:9px 8px 8px!important}
+.nx-games h2,.nx .rooms h2{font-size:17px!important;margin:0 0 6px 5px!important}
+.nx-games>div{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+.nx-games button{display:flex;flex-direction:column;align-items:center;gap:3px;border-radius:14px;padding:5px 0}
+.nx-games button:active{background:#e4e8f8;transform:scale(.95)}
+.nx-games .gico{width:46px;height:46px;border-radius:14px;font-size:26px;box-shadow:0 3px 0 rgba(24,32,63,.16)}
+.nx-games small{font:12.5px "Jua";white-space:nowrap;letter-spacing:-.4px}
+.nx .card.rooms{flex:1 1 110px;min-height:104px;padding:9px 10px!important}
+.nx .sub{word-break:keep-all}
+.picking .nx-tools{display:none}
+.nx .rooms .sub{margin:4px 0}
+.nx.home:has(.room.open) .nx-games{display:none}
+.nx-code{display:flex;align-items:center;gap:6px;flex:none;background:rgba(255,255,255,.95);border-radius:16px;padding:6px 7px 6px 12px;justify-content:flex-start!important}
+.nx-code small{font:14px "Jua";color:var(--muted);white-space:nowrap}
+.nx-code .codebox{display:flex;gap:3px;flex:1;justify-content:flex-start}
+.nx .nx-code .codebox span{width:auto!important;height:auto!important;font:25px/1 "Jua"!important;background:none;box-shadow:none;letter-spacing:1px}
+.nx-code .hint{height:38px!important;margin:0;padding:0 12px;font-size:15px}
+.nx-code #copyLink{width:auto;height:38px!important;margin:0!important;padding:0 14px;font-size:16px!important;border-radius:12px;box-shadow:0 3px 0 #c99a00;flex:none}
+.nx-scene{position:relative;flex:1 1 190px;min-height:138px;max-height:300px;border-radius:22px;border:4px solid #fff;box-shadow:0 5px 0 rgba(12,36,110,.35);overflow:hidden;display:flex;align-items:stretch;justify-content:center;padding:26px 4px 5px;gap:0;isolation:isolate}
+.nx-scene:before{content:"";position:absolute;left:-10%;right:-10%;bottom:-34px;height:74px;border-radius:50%;background:rgba(255,255,255,.42);z-index:-1}
+.nx-cnt{position:absolute;left:8px;top:6px;background:rgba(24,32,63,.8);color:#fff;border-radius:99px;padding:2px 11px;font:13.5px "Jua"}
+.nx-p{flex:1 1 0;max-width:128px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;position:relative;min-width:0;padding:0}
+.nx-p .av-svg{flex:1;min-height:0;height:0;width:100%;margin:0;animation:nxBob 2.6s ease-in-out infinite;transform-origin:50% 100%}
+.nx-p:nth-child(odd) .av-svg{animation-delay:-1.2s}
+.nx-p b{font:14.5px "Jua";font-weight:400;background:var(--pc);color:#fff;border-radius:99px;padding:1px 9px;max-width:98%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border:2px solid #fff;line-height:1.35}
+.nx-p.mine b{border-color:var(--gold);box-shadow:0 0 0 2px var(--gold)}
+.nx-p.cpu b{background:#5c6488}
+.nx-p.empty i{flex:1;min-height:0;display:grid;place-items:center;width:100%}
+.nx-p.empty i:before{content:"+";width:46px;height:46px;border-radius:50%;border:3px dashed rgba(24,32,63,.45);background:rgba(255,255,255,.55);display:grid;place-items:center;font:30px/1 "Jua";color:rgba(24,32,63,.6)}
+.nx-p.empty b{background:rgba(255,255,255,.85);color:var(--muted)}
+.nx-tools{display:flex;gap:7px;flex:none}
+.nx-tools>*{flex:1;height:38px;min-width:0}
+.nx-tools .top-prof{padding:0 6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nx.lobby .rtitle{min-height:44px;padding-right:0}
+.nx.lobby .card{padding:9px 12px}
+.nx.lobby .cpu-row:first-child,.nx.lobby .stake-row:first-child{margin-top:0;padding-top:0;border-top:0}
+.nx-bar{display:flex;align-items:center;min-height:40px;flex:none}
+.nx #hostGo{flex:none}
+
+.nx.create .games{gap:9px;flex:1;min-height:0;max-height:520px;grid-template-rows:repeat(4,minmax(0,1fr))}
+.nx.create .gcard{grid-template-columns:52px minmax(0,1fr);border-radius:20px;box-shadow:0 5px 0 rgba(12,36,110,.35);padding:10px}
+.nx.create .gcard .gico{width:52px;height:52px;font-size:30px;border-radius:16px}
+.nx.create .gcard b{font-size:18px}
+@media(max-height:760px){.nx .menu-in{gap:7px}.nx-games .gico{width:38px;height:38px;font-size:22px}.nx-games button{padding:3px 0}.nx-stage{min-height:150px}}
+@media(max-height:700px){.nx.create .gcard{grid-template-columns:42px minmax(0,1fr);padding:7px}.nx.create .gcard .gico{width:42px;height:42px;font-size:24px}.nx .fit,.menu.nx{padding:6px 12px 10px}.nx .menu-in{gap:6px}.nx-games h2{display:none}.nx .card.rooms{min-height:92px}.nx .homebtns .btn{height:48px;font-size:20px}.nx-scene{padding-top:24px;min-height:112px}.nx.lobby #hostGo{height:46px}.nx-ib{width:38px;height:38px}.nx.lobby .rtitle{min-height:36px}.nx-pill,.nx .top-prof{height:34px;font-size:14.5px}.nx-tools>*{height:34px}.nx.lobby .rtitle .gico{width:36px;height:36px}.nx.lobby .rtitle b{font-size:20px}.nx.lobby .rtitle small{font-size:13px;line-height:1.2}.nx-bar{min-height:34px}.nx-code{padding:4px 6px 4px 11px}}
+
+.lk{height:100%;display:flex;flex-direction:column;background:#eef2ff;max-width:560px;width:100%;margin:0 auto}
+.lk-top{display:flex;align-items:center;justify-content:space-between;background:#2f6fed;color:#fff;padding:4px 10px;flex:none}
+.lk-top>*{flex:1}.lk-top b{flex:none;font:20px "Jua";font-weight:400}.lk-top .back{text-align:left;font-size:16px}
+.lk-stage{position:relative;height:36%;min-height:190px;flex:none;overflow:hidden;isolation:isolate}
+.lk-av{position:absolute;left:50%;top:10px;bottom:40px;transform:translateX(-50%);aspect-ratio:192/398}
+.lk-name{position:absolute;left:50%;bottom:6px;transform:translateX(-50%);display:flex;align-items:center;background:rgba(24,32,63,.86);border-radius:99px;padding:2px 12px}
+.lk-name input{width:150px;border:0;background:none;color:#fff;text-align:center;font:17px "Jua";padding:4px 0}
+.lk-name input::placeholder{color:#ffe27a}
+.lk-name i{font-style:normal;font-size:13px}
+.lk-side{position:absolute;right:8px;top:8px;display:flex;flex-direction:column;gap:8px}
+.lk-side button{width:56px;height:54px;border-radius:16px;background:rgba(255,255,255,.92);font-size:22px;line-height:1.1;box-shadow:0 3px 0 rgba(24,32,63,.22);display:flex;flex-direction:column;align-items:center;justify-content:center}
+.lk-side i{font:normal 20px/1.25 sans-serif}.lk-side small{font:11.5px/1.2 "Jua"}.lk-side button:disabled{opacity:.45}.lk-side button:active{transform:translateY(2px);box-shadow:none}
+.lk-tabs{display:flex;background:#fff;flex:none;overflow-x:auto;scrollbar-width:none;border-bottom:2px solid #dbe2f7}
+.lk-tabs::-webkit-scrollbar{display:none}
+.lk-tabs button{flex:1 0 auto;min-width:47px;padding:6px 3px 5px;display:flex;flex-direction:column;align-items:center;font:12.5px "Jua";color:var(--muted);border-bottom:4px solid transparent;white-space:nowrap}
+.lk-tabs i{font:normal 21px/1.15 sans-serif;filter:grayscale(.55);opacity:.75}
+.lk-tabs .on{color:#1f57d6;border-color:#2f6fed;background:#eaf1ff}.lk-tabs .on i{filter:none;opacity:1}
+.lk-body{flex:1;min-height:0;overflow-y:auto;padding:8px 9px 10px;overscroll-behavior:contain}
+.lk-h{font:16px "Jua";margin:2px 3px 6px;display:flex;align-items:center;gap:6px}.lk-h span{color:var(--muted)}
+.lk-h button{margin-left:auto;background:#fff;border-radius:99px;font:14px "Jua";padding:4px 12px;border:2px solid #dbe2f7}
+.lk-subs{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 -9px 7px;padding:0 9px}
+.lk-subs::-webkit-scrollbar{display:none}
+.lk-subs button{flex:none;height:36px;padding:0 14px;border-radius:99px;background:#fff;font:15.5px "Jua";border:2px solid #dbe2f7}
+.lk-subs .on{background:#18203f;color:#fff;border-color:#18203f}
+.lk-cols{display:flex;gap:7px;overflow-x:auto;scrollbar-width:none;margin:0 -9px 6px;padding:4px 10px 6px}
+.lk-cols::-webkit-scrollbar{display:none}
+.lk-cols button{flex:none;width:36px;height:36px;border-radius:50%;background:var(--c);border:3px solid #fff;box-shadow:0 0 0 2px #cfd7ef}
+.lk-cols .on{box-shadow:0 0 0 3.5px #2f6fed;transform:scale(1.06)}
+.lk-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}
+.lk-grid.six{grid-template-columns:repeat(6,minmax(0,1fr));gap:5px;margin-bottom:9px}
+.lk-it{background:#fff;border-radius:16px;border:3px solid #fff;padding:3px 2px 3px;display:flex;flex-direction:column;align-items:center;gap:1px;box-shadow:0 2px 0 #cfd7ef;position:relative}
+.lk-it .av-svg{height:auto;aspect-ratio:1;width:100%}.six .lk-it{padding:2px 0}.six .av-svg,.tall .av-svg{aspect-ratio:.8!important}.tall .lk-it .av-svg{aspect-ratio:.66!important;width:88%}
+.lk-it small{font:12.5px "Jua";white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis;letter-spacing:-.3px}
+.lk-it:active{transform:scale(.95)}
+.lk-it.on{border-color:#2f6fed;background:#eaf1ff}
+.lk-it.on:after{content:"✓";position:absolute;right:-3px;top:-4px;width:20px;height:20px;border-radius:50%;background:#2f6fed;color:#fff;font:13px/20px sans-serif;text-align:center}
+.lk-it.lock{background:#e6e9f3}.lk-it.lock .av-svg,.lk-it.lock b{opacity:.45}.lk-it.lock small{color:#9a5b00}
+.lk-it b{font:normal 36px/1 sans-serif;height:64px;display:grid;place-items:center}
+.lk-bg{width:100%;aspect-ratio:1.25;border-radius:11px}
+.lk-rows{display:flex;flex-direction:column;gap:7px}
+.lk-row{display:flex;align-items:center;gap:8px;background:#fff;border-radius:14px;padding:6px 8px 6px 12px}
+.lk-row b{font:16px "Jua";font-weight:400;width:70px;flex:none}
+.lk-seg{display:flex;flex:1;gap:4px}.lk-seg button{flex:1;height:38px;border-radius:10px;background:#e9edfa;font:15px "Jua";white-space:nowrap}
+.lk-seg .on{background:#2f6fed;color:#fff}
+.lk-ask{text-align:center;padding:16px 8px}.lk-ask p{margin:0 0 14px;font-size:16px}.lk-ask div{display:flex;gap:8px}.lk-ask .btn{height:50px;font-size:18px}
+.lk-foot{flex:none;padding:8px 12px 12px;background:#fff;box-shadow:0 -3px 12px rgba(24,32,63,.1)}
+.lk-foot .btn{height:50px;font-size:21px}
+body.looking #chat{display:none}
+@media(max-height:700px){.lk-stage{height:32%;min-height:170px}.lk-foot{padding:6px 12px 10px}.lk-foot .btn{height:44px;font-size:19px}.lk-row{padding:4px 6px 4px 12px}.lk-seg button{height:34px}.lk-rows{gap:5px}.lk-tabs button{padding:4px 2px 3px}.lk-tabs i{font-size:18px}}
+@media(prefers-reduced-motion:reduce){.nx-me .av-svg,.nx-p .av-svg{animation:none}}
+
+/* 게임 안 얼굴·결과 */
+.qz-face .av-svg{border-radius:50%;background:#eaf1ff}
+.qz-win .qz-face .av-svg,.qz-me .qz-face .av-svg{border-radius:26%}
+.av-stage .av-svg{position:relative;z-index:2;filter:drop-shadow(0 4px 8px rgba(0,0,0,.2))}
+.av-card.age1 .av-svg{filter:saturate(.65) sepia(.22) contrast(.95)}.av-card.age2 .av-svg{filter:saturate(.4) sepia(.45) brightness(.88)}.av-card.age3 .av-svg{filter:grayscale(.75) sepia(.5) brightness(.8)}
+.av-card.dance .av-svg{animation:emoDance .68s ease-in-out infinite;transform-origin:50% 90%}
+@keyframes lkSob{0%,100%{transform:rotate(-2.5deg) scaleY(.97)}50%{transform:rotate(2.5deg) translateY(1px) scaleY(.94)}}
+.av-card.kneel .av-svg{animation:lkSob 1.5s ease-in-out infinite;transform-origin:50% 100%}
+.av-card.clapCry .av-svg{animation:clapCryMotion .75s ease-in-out infinite}.av-card.mockHappy .av-svg{animation:mockHappyMotion .52s ease-in-out infinite}
+.ban-emo{width:clamp(104px,31vw,146px);height:clamp(104px,31vw,146px)}
+.ban-emo .av-svg{filter:drop-shadow(0 6px 12px rgba(0,0,0,.22))}
+.ban.win .ban-emo.dance .av-svg{animation:emoDance .68s ease-in-out infinite;transform-origin:50% 90%}
+.ban.lose .ban-emo.kneel .av-svg{animation:lkSob 1.5s ease-in-out infinite;transform-origin:50% 100%}
+.fxemo .av-svg{aspect-ratio:1;height:auto;filter:drop-shadow(0 6px 14px rgba(0,0,0,.25))}
+.emogrid .av-svg{aspect-ratio:1;height:auto;max-width:60px}

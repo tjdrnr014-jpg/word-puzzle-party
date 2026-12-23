@@ -1,0 +1,164 @@
+// 캐릭터 꾸미기 화면. 그림은 avatar.js, 저장·전송은 game.js 의 도구(init 으로 받음)를 쓴다.
+(function () {
+  'use strict';
+  const AV = window.AV;
+  let A; // game.js 가 넘겨 주는 도구
+  const L = { cat: 'who', sub: {}, undo: [], seed: 1, first: false, back: 'home', key: '' };
+  let me = null, dressed = false;
+
+  // ---------- 내 모습 ----------
+  function load() {
+    const s = A.store.get('look', null);
+    me = s && AV.dec(s.a); dressed = !!(s && s.d);
+    return !!me;
+  }
+  const save = () => { A.store.set('look', { a: AV.enc(me), d: dressed ? 1 : 0 }); A.changed(); };
+  const mine = () => me || AV.preset(0);
+
+  // ---------- 고르는 것들 ----------
+  const NAMES = {
+    face: ['계란형', '둥근형', '각진형', '브이라인', '긴 얼굴', '볼살 통통', '하트형'], eye: ['또렷한 눈', '날렵한 눈', '가는 눈', '순한 눈', '고양이 눈', '동그란 눈', '왕눈이', '웃는 눈'],
+    brow: ['자연스럽게', '진하게', '가늘게', '아치형', '굵게', '산 모양'], nose: ['보통', '작은 코', '큰 코', '오똑한 코', '아기 코', '동글 코'], cheek: ['기본', '발그레', '주근깨', '점', '주름', '하트'], beard: ['없음', '까칠까칠', '콧수염', '턱수염', '덥수룩'],
+    hair: AV.HAIR, expr: AV.EXPR, pose: AV.POSE, top: AV.TOPS.map(t => t[0]), bot: AV.BOTS.map(t => t[0]), shoe: AV.SHOES, hat: AV.HATS, glass: AV.GLASS, ear: AV.EARS, neck: AV.NECKS, hand: AV.HANDS, back: AV.BACKS, pet: AV.PETS, bg: AV.BGS.map(b => b[0])
+  };
+  const CATS = [['who', '🙂', '캐릭터'], ['face', '👀', '얼굴'], ['hair', '💇', '머리'], ['mood', '😆', '표정'], ['body', '💪', '몸'], ['wear', '👕', '옷'], ['deco', '🎩', '소품'], ['room', '🌈', '배경·펫']];
+  // [칸, 이름, 색 칸, 미리보기 모양]
+  const SUBS = {
+    face: [['face', '얼굴형', 'skin', 'face'], ['eye', '눈', 'ecol', 'face'], ['brow', '눈썹', '', 'face'], ['nose', '코', '', 'face'], ['cheek', '볼', '', 'face'], ['lip', '입술색', '', 'face'], ['beard', '수염', '', 'face']],
+    hair: [['hair', '머리 모양', 'hcol', 'face']],
+    mood: [['expr', '표정', '', 'face'], ['pose', '자세', '', 'full']],
+    wear: [['top', '윗옷', 'tcol', 'top'], ['bot', '아래옷', 'bcol', 'body'], ['shoe', '신발', 'scol', 'body']],
+    deco: [['hat', '모자', 'hatc', 'hat'], ['glass', '안경', 'glc', 'face'], ['ear', '귀걸이', '', 'face'], ['neck', '목', '', 'top'], ['hand', '손', '', 'full'], ['back', '등', '', 'full']],
+    room: [['bg', '배경', '', 'bg'], ['pet', '펫', '', 'pet'], ['car', '자동차', '', 'econ'], ['house', '집', '', 'econ']]
+  };
+  const COLORS = { skin: AV.SKIN, hcol: AV.HCOL, ecol: AV.ECOL, tcol: AV.COL, bcol: AV.COL, scol: AV.COL, hatc: AV.COL, glc: AV.COL };
+  const COLN = { skin: '피부', hcol: '머리색', ecol: '눈동자', tcol: '색', bcol: '색', scol: '색', hatc: '색', glc: '색' };
+  const BODY = [['build', '체형', ['마름', '날씬', '보통', '통통', '듬직']], ['height', '키', ['작게', '보통', '크게']], ['arm', '팔 길이', ['짧게', '보통', '길게']], ['leg', '다리 길이', ['짧게', '보통', '길게']], ['head', '머리 크기', ['작게', '보통', '크게']]];
+  const LIPN = ['자연', '코랄', '핑크', '레드', '와인'];
+  const PHOTO_EXPR = [0, 5, 9, 6, 8, 4, 1, 3]; // 기본 캐릭터 얼굴로 나타낼 수 있는 표정
+
+  const maxMoney = () => A.econ() ? A.econ().me().maxMoney || 0 : 0;
+  const lockOf = (k, i) => { const n = AV.NEED[k] && AV.NEED[k][i]; return n && n > maxMoney() ? n : 0; };
+  const usable = (k, i) => !lockOf(k, i);
+  const recs = () => { let h = L.seed * 7919; const r = () => { h = (h * 1103515245 + 12345) % 2147483648; return h / 2147483648; }; for (let i = 0; i < 5; i++) r(); return Array.from({ length: 12 }, (_, i) => AV.random(r, i % 2, usable)); };
+
+  // 무대: 배경 + 전신 + 집·자동차
+  function stage(av, look, opt) {
+    const it = id => { const x = A.econ() && A.econ().itemById(id); return x ? x.icon : ''; }, eq = look && look.eq || {};
+    return `<i class="lk-home">${it(eq.house)}</i><i class="lk-car">${it(eq.car)}</i>${AV.svg(av, opt || { view: 'stand' })}`;
+  }
+
+  // ---------- 화면 ----------
+  function options() {
+    const cat = L.cat;
+    if (cat === 'who') {
+      const card = (av, on, attr, name) => `<button class="lk-it${on ? ' on' : ''}" ${attr}>${AV.svg(av, { view: 'bust' })}<small>${name}</small></button>`;
+      const blank = s => Object.assign({}, me, { base: 4, sex: s, hair: me.sex === s && me.base === 4 ? me.hair : s ? 10 : 1, lip: s ? 1 : 0, beard: 0 });
+      return `<div class="lk-h">새로 만들기 <span>·</span> 기본 캐릭터</div><div class="lk-grid six">${[0, 1].map(s => card(blank(s), me.base === 4 && me.sex === s, `data-lk="new:${s}"`, s ? '여자' : '남자')).join('')}${[0, 1, 2, 3].map(c => card(AV.preset(c), me.base === c, `data-lk="base:${c}" data-char="${c}"`, `${c + 1}번`)).join('')}</div>
+        <div class="lk-h">추천 캐릭터 <button data-lk="recs">🔄 다른 추천</button></div><div class="lk-grid six">${recs().map((a, i) => card(a, false, `data-lk="rec:${i}"`, '고르기')).join('')}</div>`;
+    }
+    if ((cat === 'face' || cat === 'hair') && me.base !== 4) return `<div class="lk-ask"><p>기본 캐릭터는 얼굴과 머리가 정해져 있어요.<br>직접 만들면 하나하나 고를 수 있어요!</p><div><button class="btn small" data-lk="new:0">남자로 만들기</button><button class="btn small" data-lk="new:1">여자로 만들기</button></div></div>`;
+    if (cat === 'body') return `<div class="lk-rows">${me.base === 4 ? seg('sex', '성별', ['남자', '여자']) : ''}${BODY.map(b => seg(...b)).join('')}</div>`;
+    const subs = SUBS[cat], [k, , ck, view] = subs.find(s => s[0] === L.sub[cat]) || subs[0];
+    const chips = subs.length > 1 ? `<div class="lk-subs">${subs.map(s => `<button class="${s[0] === k ? 'on' : ''}" data-lk="sub:${s[0]}">${s[1]}</button>`).join('')}</div>` : '';
+    const cols = ck ? `<div class="lk-cols" role="group" aria-label="${COLN[ck]}">${COLORS[ck].map((c, i) => `<button class="${me[ck] === i ? 'on' : ''}" style="--c:${c}" data-lk="set:${ck}:${i}" aria-label="${COLN[ck]} ${i + 1}"></button>`).join('')}</div>` : '';
+    let body;
+    if (view === 'econ') {
+      const E = A.econ(), m = E ? E.me() : null;
+      body = m ? E.ITEMS.filter(x => x.cat === k).map(x => { const lock = x.need > (m.maxMoney || 0); return `<button class="lk-it ico${m.eq[k] === x.id ? ' on' : ''}${lock ? ' lock' : ''}" data-lk="${lock ? `need:${x.need}` : `eq:${x.id}`}"><b>${x.icon || '🚫'}</b><small>${lock ? `🔒 ${E.shortWon(x.need)}` : x.name}</small></button>`; }).join('') : '';
+    } else {
+      const n = k === 'lip' ? AV.LIP.length : NAMES[k].length;
+      let ids = Array.from({ length: n }, (_, i) => i);
+      if (me.base !== 4 && k === 'expr') ids = PHOTO_EXPR;
+      if (me.base !== 4 && k === 'glass') ids = AV.PHOTO_GLASS;
+      if (k === 'hair') ids.sort((a, z) => (AV.WOMH.includes(z) === !!me.sex) - (AV.WOMH.includes(a) === !!me.sex) || a - z);
+      if (k === 'top' && me.sex) ids.sort((a, z) => [20, 21, 22, 25].includes(z) - [20, 21, 22, 25].includes(a) || a - z);
+      body = ids.map(i => {
+        const lock = lockOf(k, i), t = Object.assign({}, me, { [k]: i }), nm = k === 'lip' ? LIPN[i] : NAMES[k][i];
+        if (k === 'hand' || k === 'back') { t.pet = 0; }
+        if (k === 'hair') t.hat = 0;
+        const pic = view === 'bg' ? `<span class="lk-bg" style="background:${AV.BGS[i][1]}"></span>` : view === 'pet' && !i ? '<b>🚫</b>' : AV.svg(t, { view });
+        return `<button class="lk-it v-${view}${me[k] === i ? ' on' : ''}${lock ? ' lock' : ''}" data-lk="${lock ? `need:${lock}` : `set:${k}:${i}`}">${pic}<small>${lock ? `🔒 ${A.econ().shortWon(lock)}` : nm}</small></button>`;
+      }).join('');
+    }
+    return `${chips}${cols}<div class="lk-grid${view === 'full' ? ' tall' : ''}">${body}</div>`;
+  }
+  const seg = (k, name, l) => `<div class="lk-row"><b>${name}</b><div class="lk-seg">${l.map((n, i) => `<button class="${me[k] === i ? 'on' : ''}" data-lk="set:${k}:${i}">${n}</button>`).join('')}</div></div>`;
+
+  function render(force) {
+    if (!me) me = AV.preset(A.myChar());
+    const key = L.cat + (L.sub[L.cat] || ''), root = document.getElementById('lk'), old = root && root.querySelector('.lk-body'), top = old && L.key === key ? old.scrollTop : 0, sx = root ? root.querySelector('.lk-tabs').scrollLeft : 0;
+    if (root && !force) return; // 다른 사람이 들고 나도 고르던 화면은 그대로 둔다
+    const nm = document.getElementById('nick'), nick = nm ? nm.value : A.S().nick;
+    L.key = key;
+    A.app.innerHTML = `<div class="lk" id="lk">
+      <div class="lk-top"><button class="back" data-lk="done">← ${L.first ? '첫 화면' : '돌아가기'}</button><b>${L.first ? '내 캐릭터 만들기' : '캐릭터 꾸미기'}</b><span></span></div>
+      <div class="lk-stage" style="background:${AV.BGS[me.bg][1]}">
+        <div class="lk-av" id="lkAv">${stage(me, A.econ() && A.econ().myLook())}</div>
+        <label class="lk-name"><input id="nick" maxlength="8" placeholder="이름을 적어 주세요" value="${A.esc(nick)}" autocomplete="off"><i>✏️</i></label>
+        <div class="lk-side"><button data-lk="rand" aria-label="아무렇게나"><i>🎲</i><small>랜덤</small></button><button data-lk="undo" ${L.undo.length ? '' : 'disabled'} aria-label="되돌리기"><i>↩️</i><small>되돌리기</small></button></div>
+      </div>
+      <div class="lk-tabs">${CATS.map(c => `<button class="${c[0] === L.cat ? 'on' : ''}" data-lk="cat:${c[0]}"><i>${c[1]}</i>${c[2]}</button>`).join('')}</div>
+      <div class="lk-body">${options()}</div>
+      <div class="lk-foot"><button class="btn" id="lkDone" data-lk="done">${L.first ? '이 모습으로 시작하기' : '다 됐어요'}</button></div></div>`;
+    A.app.querySelector('.lk-body').scrollTop = top;
+    const tabs = A.app.querySelector('.lk-tabs'), on = tabs.querySelector('.on');
+    tabs.scrollLeft = sx;
+    if (on.offsetLeft < tabs.scrollLeft || on.offsetLeft + on.offsetWidth > tabs.scrollLeft + tabs.clientWidth) tabs.scrollLeft = on.offsetLeft - tabs.clientWidth / 2 + on.offsetWidth / 2;
+  }
+  const pop = () => { const e = document.getElementById('lkAv'); if (e) { e.classList.remove('pop'); void e.offsetWidth; e.classList.add('pop'); } };
+
+  function change(fn) {
+    L.undo.push(Object.assign({}, me)); if (L.undo.length > 40) L.undo.shift();
+    fn(); me = AV.make(me); save(); render(true); pop();
+  }
+  function takeBase(c) { // 이미 옷을 골랐으면 옷은 두고 얼굴만 바꾼다
+    const p = AV.preset(c);
+    if (dressed) { me.base = c; me.sex = p.sex; if (!AV.PHOTO_GLASS.includes(me.glass)) me.glass = 0; if (!PHOTO_EXPR.includes(me.expr)) me.expr = 0; return; }
+    const keep = {}; ['skin', 'face', 'hair', 'hcol', 'eye', 'ecol', 'brow', 'nose', 'lip', 'cheek', 'beard'].forEach(k => { keep[k] = me[k]; });
+    me = Object.assign(p, keep);
+  }
+  function takeNew(s) {
+    const was = me.base === 4 && me.sex === s; if (was) return;
+    me.base = 4; me.sex = s;
+    if (AV.WOMH.includes(me.hair) !== !!s) me.hair = s ? 10 : 1;
+    me.lip = s ? me.lip || 1 : 0; if (s) me.beard = 0; me.brow = s ? 0 : me.brow;
+  }
+  function act(v) {
+    const [w, k, i] = v.split(':');
+    A.saveNick();
+    if (w === 'done') { A.sfx()?.btn(); L.first = false; if (!A.store.get('look', null)) save(); A.close(L.back); return; }
+    if (w === 'cat') { A.sfx()?.btn(); L.cat = k; render(true); return; }
+    if (w === 'sub') { A.sfx()?.btn(); L.sub[L.cat] = k; render(true); return; }
+    if (w === 'recs') { A.sfx()?.btn(); L.seed++; render(true); return; }
+    if (w === 'need') { A.sfx()?.wrong(); A.toast(`🔒 재산이 ${A.econ().shortWon(+k)}원이 되면 쓸 수 있어요`, 'info'); return; }
+    A.sfx()?.tick();
+    if (w === 'eq') { if (A.econ().equip(k)) { A.changed(); render(true); pop(); } return; }
+    if (w === 'undo') { const p = L.undo.pop(); if (p) { me = p; save(); render(true); pop(); } return; }
+    if (w === 'new') change(() => takeNew(+k));
+    else if (w === 'base') change(() => takeBase(+k));
+    else if (w === 'rec') { const a = recs()[+k]; change(() => { me = a; dressed = true; }); }
+    else if (w === 'rand') change(() => { const b = me.base, r = AV.random(Math.random, me.base === 4 ? null : me.sex, usable); me = r; if (b < 4) { me.base = b; if (!AV.PHOTO_GLASS.includes(me.glass)) me.glass = 0; if (!PHOTO_EXPR.includes(me.expr)) me.expr = 0; } dressed = true; });
+    else if (w === 'set') {
+      if (lockOf(k, +i)) return;
+      change(() => { me[k] = +i; if (k === 'sex' && AV.WOMH.includes(me.hair) !== !!me.sex) me.hair = me.sex ? 10 : 1; if (['top', 'bot', 'shoe', 'hat', 'glass', 'hand', 'back', 'neck', 'ear', 'tcol', 'bcol', 'scol', 'hatc'].includes(k)) dressed = true; });
+    }
+  }
+  // 첫 화면·대기실에서 바로 표정/자세 넘기기
+  function next(k) {
+    const l = k === 'expr' && me.base !== 4 ? PHOTO_EXPR : Array.from({ length: AV.COUNT[k] }, (_, i) => i);
+    me[k] = l[(l.indexOf(me[k]) + 1) % l.length]; save();
+    return NAMES[k][me[k]];
+  }
+
+  window.LookUI = {
+    init(tools) {
+      A = tools;
+      A.app.addEventListener('click', e => { const b = e.target.closest('[data-lk]'); if (b && !b.disabled) { e.stopImmediatePropagation(); act(b.dataset.lk); } }, true);
+      return load();
+    },
+    render, stage, next, mine,
+    open(back, first) { L.back = back; L.first = !!first; L.undo = []; if (first) { L.cat = 'who'; if (!me) me = A.S().char == null ? AV.make({ base: 4 }) : AV.preset(A.myChar()); } const r = document.getElementById('lk'); if (r) r.remove(); },
+    code: () => AV.enc(mine()), has: () => !!me
+  };
+})();

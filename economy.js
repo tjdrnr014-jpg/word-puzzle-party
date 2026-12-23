@@ -369,20 +369,16 @@
     const c = Number.isInteger(charIdx) && charIdx >= 0 && charIdx < 4 ? charIdx : 0;
     const eq = (look && look.eq) || {};
     const br = (look && look.bankrupt) || 0;
-    const emoIdx = mood === 'dance' || mood === 'mockHappy' ? 5 : mood === 'kneel' || mood === 'clapCry' ? 2 : 0;
+    // 옷·소품은 avatar.js 가 그린다. 기분에 맞는 표정과 자세로 바꿔 보여 준다
+    const av = (look && look.av) || AV.preset(c);
+    const pic = AV.svg(av, Object.assign({ view: 'bust' }, { dance: { ex: 5, pose: 2 }, mockHappy: { ex: 12, pose: 1 }, kneel: { ex: 2, pose: 0 }, clapCry: { ex: 2, pose: 7 } }[mood]));
     const iconOf = id => { const it = itemById(id); return it && it.icon ? it.icon : ''; };
-    const outfitI = iconOf(eq.outfit);
-    const bagI = iconOf(eq.bag);
-    const accI = iconOf(eq.acc);
     const carI = iconOf(eq.car);
     const houseI = iconOf(eq.house);
     const ageCls = br >= 3 ? ' age3' : br === 2 ? ' age2' : br === 1 ? ' age1' : '';
     const badges = [
       houseI ? `<span class="it-b house" title="집">${houseI}</span>` : '',
-      carI ? `<span class="it-b car" title="자동차">${carI}</span>` : '',
-      accI ? `<span class="it-b acc" title="악세사리">${accI}</span>` : '',
-      bagI ? `<span class="it-b bag" title="가방">${bagI}</span>` : '',
-      outfitI && eq.outfit !== 'o0' ? `<span class="it-b out" title="옷">${outfitI}</span>` : ''
+      carI ? `<span class="it-b car" title="자동차">${carI}</span>` : ''
     ].filter(Boolean).join('');
     const brTag = br > 0 ? `<em class="br-badge">파산×${br}</em>` : '';
     const moodFx = mood === 'clapCry' ? '<span class="mood-fx clap">👏😭</span>'
@@ -393,7 +389,7 @@
         ${moodFx}
         ${br >= 1 ? '<span class="rag-fx" aria-hidden="true">🩹</span>' : ''}
         ${br >= 2 ? '<span class="old-fx" aria-hidden="true">👴</span>' : ''}
-        <img src="img/emo/${c}-${emoIdx}.webp" alt="" draggable="false">
+        ${pic}
         <div class="av-items">${badges}</div>
       </div>
       ${label ? `<b class="av-nm">${label}${brTag}</b>` : ''}
