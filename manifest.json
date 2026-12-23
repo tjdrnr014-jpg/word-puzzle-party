@@ -1,7 +1,7 @@
 {
   "name": "어서와 우리의 게임 이야",
   "short_name": "우리게임",
-  "description": "낱말 퍼즐, 오목, 오셀로, 빙고, 세븐 포커, 홀덤, 고스톱 파티!",
+  "description": "낱말 퍼즐, 오목, 오셀로, 빙고, 세븐 포커, 홀덤, 고스톱, 두더지 파티!",
   "start_url": "./index.html",
   "scope": "./",
   "display": "fullscreen",
