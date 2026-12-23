@@ -34,9 +34,9 @@ function freshState() {
   return {
     screen: 'home', rooms: null, roomsErr: '', joinCode: '', rname: '',
     nick: store.get('nick', ''), char: (c => Number.isInteger(c) && c >= 0 && c < 4 ? c : null)(store.get('char', null)), needChar: false, code: '', err: '',
-    exitModal: false, installModal: false, profModal: false, profTab: 'wallet', profMsg: '',
+    exitModal: false, installModal: false, profModal: false, profMsg: '',
     cpuAdd: 0, stakes: store.get('stakes', {}),
-    bankModal: false, bankPw: false, bankMsg: '', speedModal: false
+    homeMenu: false, bankModal: false, bankPw: false, bankMsg: '', speedModal: false
   };
 }
 
@@ -53,7 +53,16 @@ function charOfSlot(slot) {
   }
   return slot >= 0 ? slot % 4 : myChar();
 }
-function lookOfSlot(slot) {
+// 자리마다의 캐릭터 모습 (avatar.js). 옛 버전으로 들어온 사람은 기본 캐릭터로 보인다
+function avOf(slot) {
+  if (slot == null || slot === (O ? O.slot : -1)) return LookUI.mine();
+  if (isCpu(slot) && econ()) { const c = econ().getProfile(slot); return AV.cpu(c.name, econ().cpuIdx(slot), c.maxMoney || 0); }
+  const p = O && players().find(x => x.presence.s === slot);
+  return p && AV.dec(p.presence.av) || AV.preset(charOfSlot(slot));
+}
+const faceOf = (slot, ex) => AV.svg(avOf(slot), ex == null ? { view: 'face' } : { view: 'face', ex });
+const lookOfSlot = slot => Object.assign({}, moneyLookOfSlot(slot), { av: avOf(slot) });
+function moneyLookOfSlot(slot) {
   if (!econ()) return { eq: {}, bankrupt: 0, money: 1000000, bankDebt: 0, peerDebt: 0 };
   if (isCpu(slot)) return econ().cpuLook(slot);
   if (O && slot === O.slot) return econ().myLook();
@@ -98,6 +107,7 @@ function goBack() {
   }
   if (S.screen === 'lobby') { leaveRoom(); return; }
   if (S.screen === 'create') { S.err = ''; S.screen = 'home'; render(); return; }
+  if (S.screen === 'look') { saveNick(); closeLook(O ? 'lobby' : 'home'); return; }
   // 첫 화면에서는 페이지를 벗어나지 않고 그대로 둔다
 }
 function exitToLobby() {
@@ -176,7 +186,7 @@ const nameOf = slot => { if (isCpu(slot)) return econ() ? econ().cpuName(slot) :
 
 function pushPresence() {
   if (!O || !O.room) return;
-  const pres = { n: O.name, s: O.slot, st: O.st, h: O.host, ch: O.mine, ci: myChar(), lk: econ() ? econ().myLook() : null, k: O.kind, rn: O.rname, c: O.host ? { stake: stakeOf(O.kind), cpuAdd: S.cpuAdd, q: O.kind === 'quiz' ? QuizUI.hostOpt() : O.kind === 'trip' ? TripUI.hostOpt() : ClubUI.isClub(O.kind) ? ClubUI.hostOpt() : null } : null, mv: null };
+  const pres = { n: O.name, s: O.slot, st: O.st, h: O.host, ch: O.mine, ci: myChar(), av: LookUI.code(), lk: econ() ? econ().myLook() : null, k: O.kind, rn: O.rname, c: O.host ? { stake: stakeOf(O.kind), cpuAdd: S.cpuAdd, q: O.kind === 'quiz' ? QuizUI.hostOpt() : O.kind === 'trip' ? TripUI.hostOpt() : ClubUI.isClub(O.kind) ? ClubUI.hostOpt() : null } : null, mv: null };
   pres.qz = null; pres.qm = O.kind === 'quiz' ? QuizUI.meta() : null;
   pres.tq = null; pres.tm = O.kind === 'trip' ? TripUI.meta() : null;
   pres.cq = null; pres.cm = ClubUI.isClub(O.kind) ? ClubUI.meta() : null;
@@ -202,15 +212,26 @@ function pushPresence() {
 
 function needChar() { // 캐릭터를 아직 안 골랐으면 안내하고 true
   if (S.char != null) return false;
-  S.needChar = true; render();
+  openLook(true);
   return true;
+}
+// 꾸미기 화면 열기·닫기. 방 안에서 열었으면 대기실로 돌아온다
+function openLook(first) { S.homeMenu = false; LookUI.open(O ? 'lobby' : 'home', first); S.screen = 'look'; render(); }
+function closeLook(back) { S.screen = back === 'lobby' && O ? 'lobby' : 'home'; S.err = ''; lookChanged(); render(); }
+// 모습이 바뀔 때마다: 목소리·이모티콘에 쓰는 기본 캐릭터 번호도 맞추고 방에 알린다
+function lookChanged() {
+  const m = LookUI.mine(), c = m.base < 4 ? m.base : m.sex ? 1 : 0;
+  if (S.char !== c) { S.char = c; store.set('char', c); econ()?.setMyChar(c); voice()?.say('greet', c); }
+  S.needChar = false;
+  if (O) pushPresence();
+  if (S.screen === 'home' || S.screen === 'lobby') render();
 }
 const CODE_CH = 'abcdefghjkmnpqrstuvwxyz23456789';
 async function enterRoom(code, create, kind, rname) {
   const nick = (document.getElementById('nick')?.value || S.nick || '').trim().slice(0, 8);
   S.nick = nick; store.set('nick', nick);
   if (!roomNS) return;
-  if (S.char == null) { S.err = '캐릭터를 먼저 골라 주세요.'; S.needChar = true; render(); return; }
+  if (S.char == null) { openLook(true); return; }
   code = code.toLowerCase().replace(/[^a-z0-9]/g, '');
   if (code.length < 4) { S.err = '방 코드 4자리를 넣어 주세요.'; render(); return; }
   if (!create && S.joinCode && S.joinCode !== '*' && code !== S.joinCode) { S.err = '방 코드가 맞지 않아요.'; render(); return; }
@@ -835,9 +856,10 @@ const fmt = ms => { const s = Math.max(0, Math.floor(ms / 1000)); return Math.fl
 
 function render() {
   const ae = document.activeElement, keep = ae && ae.id && ae.tagName === 'INPUT' ? [ae.id, ae.value, ae.selectionStart] : null;
-  if (S.screen !== 'home' && S.screen !== 'create' && !O) S.screen = 'home';
+  if (S.screen !== 'home' && S.screen !== 'create' && S.screen !== 'look' && !O) S.screen = 'home';
   if (S.screen === 'home') renderHome();
   else if (S.screen === 'create') renderCreate();
+  else if (S.screen === 'look') LookUI.render();
   else if (S.screen === 'lobby') renderLobby();
   else if (S.screen === 'mg') { if (O && O.mg) renderMini(); else { S.screen = 'lobby'; renderLobby(); } }
   else if (S.screen === 'mole') { if (O && O.mole) renderMole(); else { S.screen = 'lobby'; renderLobby(); } }
@@ -852,6 +874,7 @@ function render() {
   renderBankModal();
   renderSpeedModal();
   syncBackGuard();
+  document.body.classList.toggle('looking', S.screen === 'look');
   document.body.classList.toggle('playing', S.screen === 'mg' || S.screen === 'quiz' || S.screen === 'trip' || S.screen === 'club');
 }
 
@@ -873,7 +896,7 @@ function walletBadgeHTML() {
   if (!econ()) return '';
   const me = econ().me();
   const debt = econ().totalDebt(me);
-  return `<button class="top-prof" id="openProfile" type="button" title="지갑/대출/옷장">${esc(S.nick || me.name)}${me.bankrupt ? `<em class="br-mini">파산${me.bankrupt}</em>` : ''} · ${econ().shortWon(me.money)}${debt > 0 ? `<small class="debt-mini">빚${econ().shortWon(debt)}</small>` : ''}</button>`;
+  return `<button class="top-prof" id="openProfile" type="button" aria-label="내 지갑">💰 ${econ().shortWon(me.money)}${me.bankrupt ? `<em class="br-mini">파산${me.bankrupt}</em>` : ''}${debt > 0 ? `<small class="debt-mini">빚${econ().shortWon(debt)}</small>` : ''}</button>`;
 }
 
 function renderProfileModal() {
@@ -883,10 +906,7 @@ function renderProfileModal() {
   const cb = E.canBorrow(me); // 빚이 남아 있으면 다시 빌릴 수 없다
   const peers = O ? players().filter(p => p.presence.s !== O.slot).map(p => nameOf(p.presence.s)) : [];
   const debtEntries = Object.entries(me.peerDebts || {});
-  const tab = S.profTab || 'wallet';
-  let body = '';
-  if (tab === 'wallet') {
-    body = `<div class="wallet-box">
+  const body = `<div class="wallet-box">
       <div class="wallet-row"><span>보유 자금</span><b style="color:var(--p0)">${E.fmtWon(me.money)}</b></div>
       <div class="wallet-row debt"><span>은행 빚 (하루 선이자 10%)</span><b>${E.fmtWon(me.bankDebt)}</b></div>
       <div class="wallet-row debt"><span>유저 빚 (선이자 5%)</span><b>${E.fmtWon(E.peerDebtSum(me))}</b></div>
@@ -913,24 +933,9 @@ function renderProfileModal() {
     </div>
     ${cb.ok ? '' : `<p class="loan-msg" style="color:#e03131">${esc(cb.msg)}</p>`}
     ${S.profMsg ? `<p class="loan-msg">${esc(S.profMsg)}</p>` : ''}`;
-  } else {
-    body = ['outfit', 'bag', 'acc', 'car', 'house'].map(cat => {
-      const list = E.ITEMS.filter(x => x.cat === cat);
-      return `<div class="ward-cat"><h4>${E.CAT_LABELS[cat]} (최고 자금 ${E.shortWon(me.maxMoney)}원)</h4><div class="ward-list">
-        ${list.map(it => {
-          const locked = it.need > (me.maxMoney || 0);
-          const on = me.eq[cat] === it.id;
-          return `<button class="ward-it${on ? ' on' : ''}${locked ? ' lock' : ''}" data-equip="${it.id}" ${locked ? 'disabled' : ''}><b>${it.icon || '—'}</b><span>${esc(it.name)}</span><small>${it.need ? (locked ? E.shortWon(it.need) + ' 해금' : '보유') : '기본'}</small></button>`;
-        }).join('')}
-      </div></div>`;
-    }).join('');
-  }
-  app.insertAdjacentHTML('beforeend', `<div class="modal prof-modal" role="dialog" aria-label="내 지갑과 옷장"><div class="res">
-    <div style="display:flex;justify-content:center">${E.renderAvatar(myChar(), E.myLook(), 'idle', S.nick || me.name, E.fmtWon(me.money) + (debt ? ` · 빚 ${E.shortWon(debt)}` : ''))}</div>
-    <div class="prof-tabs">
-      <button class="${tab === 'wallet' ? 'on' : ''}" data-ptab="wallet">💰 지갑 · 대출</button>
-      <button class="${tab === 'ward' ? 'on' : ''}" data-ptab="ward">👗 옷 · 아이템</button>
-    </div>
+  app.insertAdjacentHTML('beforeend', `<div class="modal prof-modal" role="dialog" aria-label="내 지갑"><div class="res">
+    <div style="display:flex;justify-content:center">${E.renderAvatar(myChar(), lookOfSlot(null), 'idle', S.nick || me.name, E.fmtWon(me.money) + (debt ? ` · 빚 ${E.shortWon(debt)}` : ''))}</div>
+    <button class="nx-pill hi" id="openLook" style="margin:4px auto 10px;display:block">🎨 옷·소품 꾸미기</button>
     ${body}
     <div class="btns" style="margin-top:10px"><button class="btn ghost" id="profClose">닫기</button></div>
   </div></div>`);
@@ -983,7 +988,7 @@ const TITLE = '어서와 우리의 게임 이야';
 const gameIcon = k => `<span class="gico g-${k}">${MG.games[k].icon}</span>`;
 const newCode = () => { let c = ''; for (let i = 0; i < 4; i++) c += CODE_CH[Math.floor(Math.random() * CODE_CH.length)]; return c; };
 
-// 첫 화면: 열린 방 목록 + 방 만들기
+// 첫 화면: 내 캐릭터, 게임 바로 고르기, 열린 방 목록
 function renderHome() {
   const off = roomState !== 'ok';
   const rooms = S.rooms || [];
@@ -993,30 +998,35 @@ function renderHome() {
     const open = S.joinCode === r.code;
     return `<div class="room${open ? ' open' : ''}"><button class="rhead" data-room="${esc(r.code)}">${gameIcon(kindOf(r.k))}<span class="rt"><b>${esc(r.nm || '이름 없는 방')}</b><small>${esc(G.name)} · ${r.n}/${G.max}명 입장${r.playing ? ' · 게임 중' : ''}</small></span><em>${open ? '닫기' : '입장'}</em></button>${open ? codeRow : ''}</div>`;
   }).join('');
-  const empty = S.roomsErr ? `<p class="sub">${esc(S.roomsErr)}</p>` : S.rooms ? '<p class="sub">아직 열린 방이 없어요.<br>아래에서 방을 만들어 보세요!</p>' : '<p class="sub">방 목록을 불러오는 중…</p>';
-  const pwaBar = `<div class="pwa-bar"><button class="pwa-btn" id="fsBtn">전체화면</button><button class="pwa-btn hi" id="installBtn">📲 아이콘 만들기</button><button class="pwa-btn" id="speedBtn" aria-label="연출 속도">⏱</button></div>`;
-  app.innerHTML = `<div class="menu fit"><div class="menu-in">
-    <div class="sharebar">${pwaBar}${SHARE}<button class="bank-btn" id="openBank" type="button" style="margin-left:auto">🏦 은행</button></div>
-    <h1 class="title">${TITLE.split(' ').map(w => `<span>${esc(w)}</span>`).join(' ')}</h1>
-    <div style="display:flex;gap:8px;align-items:center"><label class="namebar" style="flex:1"><span>내 이름</span><input id="nick" maxlength="8" placeholder="이름 (8자까지)" value="${esc(S.nick)}"></label>${walletBadgeHTML()}</div>
-    <div class="charpick${S.needChar ? ' need' : ''}"><span>${S.needChar ? '캐릭터를 먼저 골라 주세요!' : '캐릭터를 고르세요'}</span><div class="chars">${[0, 1, 2, 3].map(c => `<button class="chb${S.char === c ? ' on' : ''}" data-char="${c}" aria-label="캐릭터 ${c + 1}" aria-pressed="${S.char === c}"><img src="img/emo/${c}-0.webp" alt="" draggable="false"></button>`).join('')}</div></div>
-    <section class="card rooms"><h2>방 목록 <small>${rooms.length ? rooms.length + '개' : ''}</small></h2>
-      <div class="rlist">${S.joinCode === '*' ? `<div class="room open"><div class="rhead plain"><span class="rt"><b>코드로 들어가기</b><small>친구에게 받은 방 코드 4자리</small></span></div>${codeRow}</div>` : ''}
-        ${list || empty}
+  const empty = S.roomsErr ? `<p class="sub">${esc(S.roomsErr)}</p>` : S.rooms ? '<p class="sub">아직 열린 방이 없어요. 게임을 골라 방을 만들어 보세요!</p>' : '<p class="sub">방 목록을 불러오는 중…</p>';
+  const av = LookUI.mine();
+  app.innerHTML = `<div class="menu fit nx home"><div class="menu-in">
+    <header class="nx-top"><h1 class="nx-logo">어서와 <b>우리의 게임</b> 이야</h1>${SHARE}<button class="nx-ib" id="openBank" type="button" aria-label="은행">🏦</button><button class="nx-ib" id="homeMenu" type="button" aria-label="설정" aria-expanded="${!!S.homeMenu}">⚙️</button>
+      ${S.homeMenu ? `<div class="nx-menu"><button id="installBtn">📲 바탕화면 아이콘 만들기</button><button id="fsBtn">⛶ 전체화면</button><button id="speedBtn">⏱ 연출 속도</button><button id="sndToggle">${sfx() && sfx().isMuted() ? '🔇 소리 켜기' : '🔊 소리 끄기'}</button></div>` : ''}</header>
+    <section class="nx-stage" style="background:${AV.BGS[av.bg][1]}">
+      <button class="nx-me" data-next="expr" aria-label="표정 바꾸기">${LookUI.stage(av, econ() && econ().myLook())}</button>
+      <div class="nx-side l">${walletBadgeHTML()}</div>
+      <div class="nx-side"><button class="nx-pill hi" id="openLook">🎨 꾸미기</button><button class="nx-pill" data-next="expr">😆 표정</button><button class="nx-pill" data-next="pose">🕺 자세</button></div>
+      <label class="nx-name"><input id="nick" maxlength="8" placeholder="이름 적기" value="${esc(S.nick)}" autocomplete="off"><i>✏️</i></label>
+    </section>
+    <section class="card nx-games"><h2>게임 고르고 바로 방 만들기</h2><div>${Object.keys(MG.games).filter(k => k !== 'mole').map(k => `<button data-game="${k}" ${off ? 'disabled' : ''}>${gameIcon(k)}<small>${MG.games[k].name}</small></button>`).join('')}</div></section>
+    <section class="card rooms"><h2>열린 방 <small>${rooms.length ? rooms.length + '개' : ''}</small></h2>
+      <div class="rlist">${S.joinCode === '*' ? `<div class="room open"><div class="rhead plain"><span class="rt"><b>코드로 들어가기</b><small>친구에게 받은 방 코드 4자리</small></span></div>${codeRow}</div>` : S.err ? `<p class="err">${esc(S.err)}</p>` : ''}
+        ${list || (S.joinCode === '*' ? '' : empty)}
       </div>
     </section>
-    <div class="homebtns"><button class="btn ghost" id="byCode" ${off ? 'disabled' : ''}>코드로 들어가기</button><button class="btn" id="mkRoom" ${off ? 'disabled' : ''}>${roomState === 'wait' ? '연결 확인 중…' : roomState === 'none' ? '연결 안 됨' : '방 만들기'}</button></div>
+    <div class="homebtns"><button class="btn ghost" id="byCode" ${off ? 'disabled' : ''}>${S.joinCode === '*' ? '닫기' : '코드로 들어가기'}</button><button class="btn" id="mkRoom" ${off ? 'disabled' : ''}>${roomState === 'wait' ? '연결 확인 중…' : roomState === 'none' ? '연결 안 됨' : '방 만들기'}</button></div>
   </div></div>`;
 }
 
 // 방 만들기: 게임 고르기
 function renderCreate() {
   const def = (S.nick || '플레이어') + '의 방';
-  app.innerHTML = `<div class="menu fit"><div class="menu-in">
+  app.innerHTML = `<div class="menu fit nx create"><div class="menu-in">
     <div class="sharebar"><button class="back" id="toHome">← 처음으로</button>${SHARE}</div>
     <h1 class="title small">게임 고르기</h1>
     <label class="namebar"><span>방 이름</span><input id="rname" maxlength="20" placeholder="${esc(def)}" value="${esc(S.rname)}"></label>
-    <div class="games">${Object.keys(MG.games).map(k => { const G = MG.games[k]; if (k === 'mole') return `<button class="gcard locked" type="button" disabled aria-disabled="true">${gameIcon(k)}<b>${G.name}</b><small>${G.desc}</small><span class="soon">업데이트 준비 중</span></button>`; return `<button class="gcard" data-game="${k}">${gameIcon(k)}<b>${G.name}</b><small>${G.desc}</small><em>${G.min === 1 ? '1~' + G.max : G.max === 2 ? '2' : '2~' + G.max}명${k !== 'mole' && k !== 'quiz' && k !== 'trip' && !ClubUI.isClub(k) ? ' · 혼자면 컴퓨터와' : ''}</em></button>`; }).join('')}</div>
+    <div class="games">${Object.keys(MG.games).filter(k => k !== 'mole').map(k => { const G = MG.games[k]; return `<button class="gcard" data-game="${k}">${gameIcon(k)}<b>${G.name}</b><small>${G.desc}</small><em>${G.min === 1 ? '1~' + G.max : G.max === 2 ? '2' : '2~' + G.max}명</em></button>`; }).join('')}</div>
     ${S.err ? `<p class="err">${esc(S.err)}</p>` : ''}
   </div></div>`;
 }
@@ -1035,28 +1045,32 @@ function optionCard() {
 function renderLobby() {
   const G = MG.games[O.kind], max = G.max;
   const ps = players(), watchers = O ? O.peers.filter(p => !(p.presence.s >= 0)).length : 0;
-  app.innerHTML = `<div class="menu fit lob-${O.kind}${O.kind === 'trip' || ClubUI.isClub(O.kind) ? ' lob-quiz' : ''}${S.pickGame ? ' picking' : ''}"><div class="menu-in">
-    <div class="sharebar"><button class="back" id="leave">← 방 나가기</button>${SHARE}</div>
+  const mode = O.kind === 'quiz' || O.kind === 'trip' || ClubUI.isClub(O.kind); // 놀이 방법을 고르는 게임 (컴퓨터 수는 거기서 정한다)
+  const hostP = ps.find(p => p.presence.h), hc = hostP && hostP.presence.c, cpuN = O.host ? S.cpuAdd || 0 : hc && hc.cpuAdd || 0;
+  const maxCpu = Math.max(0, max - ps.length), curCpu = mode || O.kind === 'mole' ? 0 : Math.max(ps.length < 2 ? 1 : 0, Math.min(maxCpu, cpuN));
+  const seats = [0, 1, 2, 3].map(s => ps.find(p => p.presence.s === s)).filter(Boolean).map(p => {
+    const s = p.presence.s;
+    return `<button class="nx-p${p.sameTab ? ' mine' : ''}" style="--pc:${COLORS[s]}" ${p.sameTab ? 'id="openLook"' : 'disabled'}>${AV.svg(avOf(s), { view: 'stand' })}<b>${p.presence.h ? '👑 ' : ''}${esc(nameOf(s))}</b></button>`;
+  });
+  for (let i = 0; i < curCpu; i++) seats.push(`<div class="nx-p cpu">${AV.svg(avOf(90 + i), { view: 'stand' })}<b>${esc(nameOf(90 + i))}</b></div>`);
+  const free = Math.max(0, Math.min(4, max) - seats.length), fig = seats.length;
+  for (let i = 0; i < free; i++) seats.push(`<button class="nx-p empty" data-invite="1"><i></i><b>초대하기</b></button>`);
+  const av = avOf(hostP ? hostP.presence.s : O.slot);
+  app.innerHTML = `<div class="menu fit nx lobby lob-${O.kind}${mode ? ' lob-quiz' : ''}${S.pickGame ? ' picking' : ''}"><div class="menu-in">
+    <div class="nx-bar"><button class="back" id="leave">← 방 나가기</button>${SHARE}</div>
     <div class="rtitle">${gameIcon(O.kind)}<span><b>${esc(O.rname || G.name)}</b><small>${esc(G.name)}${ps.length > max ? ` · 이 게임은 ${max}명까지, 나머지는 구경` : ''}</small></span>${O.host ? `<button class="swbtn" id="swGame">${S.pickGame ? '닫기' : '게임 바꾸기'}</button>` : ''}</div>
     ${O.host && S.pickGame ? `<div class="gamerow">${Object.keys(MG.games).map(k => k === 'mole' ? `<button class="gsw locked" type="button" disabled>${gameIcon(k)}<small>준비 중</small></button>` : `<button class="gsw${k === O.kind ? ' on' : ''}" data-switch="${k}">${gameIcon(k)}<small>${MG.games[k].name}</small></button>`).join('')}</div>` : ''}
-    <section class="card"><h2>방 코드 <small>(비밀번호)</small></h2>
-      <div class="codebox">${O.code.toUpperCase().split('').map(ch => `<span>${esc(ch)}</span>`).join('')}<button class="hint" id="copy">복사</button></div>
-      ${STANDALONE ? '<button class="btn small" id="copyLink" style="width:100%;margin-top:10px">초대 링크 복사</button>' : ''}
-    </section>
-    <section class="card"><h2>참가자 ${ps.length}명 <small>(최대 ${max}명)</small></h2>
-      <div class="plist">${(O.kind === 'mole' ? [0, 1] : [0, 1, 2, 3]).map(s => { const p = ps.find(p => p.presence.s === s); return `<div class="pl${p ? '' : ' empty'}" style="--pc:${COLORS[s]}"><i></i><span>${p ? (p.sameTab ? `<button class="namebtn" id="openProfile" type="button">${esc(nameOf(s))}</button>` : esc(nameOf(s))) : '빈자리'}</span>${p && p.sameTab ? '<em>나</em>' : ''}${p && p.presence.h ? '<em>방장</em>' : ''}</div>`; }).join('')}</div>
-      ${O.host && O.kind !== 'mole' && (O.kind === 'quiz' ? ps.length > 1 && QuizUI.staked() : O.kind === 'trip' ? ps.length > 1 && TripUI.staked() : ClubUI.isClub(O.kind) ? ps.length > 1 && ClubUI.staked() : true) ? (() => {
+    <div class="nx-code"><small>방 코드</small><div class="codebox">${O.code.toUpperCase().split('').map(ch => `<span>${esc(ch)}</span>`).join('')}</div><button class="hint" id="copy">복사</button>${STANDALONE ? '<button class="btn small" id="copyLink">초대 링크</button>' : ''}</div>
+    <section class="nx-scene n${fig + free}" style="background:${AV.BGS[av.bg][1]}"><span class="nx-cnt">참가자 ${ps.length}명 · 최대 ${max}명${watchers ? ` · 구경 ${watchers}명` : ''}</span>${seats.join('')}</section>
+    <div class="nx-tools">${walletBadgeHTML()}<button class="nx-pill" data-next="expr">😆 표정</button><button class="nx-pill" data-next="pose">🕺 자세</button><button class="nx-pill hi" id="openLook2">🎨 꾸미기</button></div>
+    ${!O.ready ? '<p class="sub light">자리를 정하는 중…</p>' : O.slot < 0 ? '<p class="sub light">자리가 다 찼어요. 구경만 할 수 있어요.</p>' : ''}
+    ${O.kind === 'mole' ? '<section class="card"><p class="sub">두더지 잡기는 업데이트 준비 중이에요. 방장이 [게임 바꾸기]로 다른 게임을 골라 주세요.</p></section>' : ''}
+    ${O.host && O.kind !== 'mole' && (O.kind === 'quiz' ? ps.length > 1 && QuizUI.staked() : O.kind === 'trip' ? ps.length > 1 && TripUI.staked() : ClubUI.isClub(O.kind) ? ps.length > 1 && ClubUI.staked() : true) ? (() => {
         const sr = econ() ? econ().stakeRule(O.kind) : { def: 1000, min: 1000, max: 10000, step: 1000, label: '판돈' };
-        const maxCpu = Math.max(0, max - ps.length);
-        const curCpu = Math.max(ps.length < 2 ? 1 : 0, Math.min(maxCpu, S.cpuAdd || 0));
-        return `${O.kind === 'quiz' || O.kind === 'trip' || ClubUI.isClub(O.kind) ? '' : `<div class="cpu-row"><span>컴퓨터 추가 (최대 ${max}인)</span><div class="cpu-ctrl"><button data-cpu-add="-1" ${curCpu <= (ps.length < 2 ? 1 : 0) ? 'disabled' : ''}>－</button><output>${curCpu}명</output><button data-cpu-add="1" ${curCpu >= maxCpu ? 'disabled' : ''}>＋</button></div></div>`}
-          <div class="stake-row"><span>${sr.label}</span><div class="stake-ctrl"><button data-stake="-1">－</button><output>${stakeOf(O.kind).toLocaleString('ko-KR')}원</output><button data-stake="1">＋</button></div></div>`;
+        return `<section class="card">${mode ? '' : `<div class="cpu-row"><span>컴퓨터 추가 (최대 ${max}인)</span><div class="cpu-ctrl"><button data-cpu-add="-1" ${curCpu <= (ps.length < 2 ? 1 : 0) ? 'disabled' : ''}>－</button><output>${curCpu}명</output><button data-cpu-add="1" ${curCpu >= maxCpu ? 'disabled' : ''}>＋</button></div></div>`}
+          <div class="stake-row"><span>${sr.label}</span><div class="stake-ctrl"><button data-stake="-1">－</button><output>${stakeOf(O.kind).toLocaleString('ko-KR')}원</output><button data-stake="1">＋</button></div></div></section>`;
       })() : ''}
-      ${O.kind === 'mole' ? '<p class="sub">두더지 잡기는 업데이트 준비 중이에요. 방장이 [게임 바꾸기]로 다른 게임을 골라 주세요.</p>' : ''}
-      ${!O.ready ? '<p class="sub">자리를 정하는 중…</p>' : O.slot < 0 ? '<p class="sub">자리가 다 찼어요. 구경만 할 수 있어요.</p>' : ''}
-      ${watchers ? `<p class="sub">구경하는 사람 ${watchers}명</p>` : ''}
-    </section>
-    ${O.host ? optionCard() + `<button class="btn" id="hostGo" ${O.kind === 'mole' ? 'disabled style="background:#9aa0a6;color:#fff;cursor:not-allowed;opacity:.75"' : ''}>${O.kind === 'mole' ? '업데이트 준비 중' : '다함께 시작'}</button>${O.kind === 'mole' ? '' : G.min > 1 && ps.length < 2 ? '<p class="sub light">혼자 시작하면 컴퓨터와 둬요.</p>' : ''}`
+    ${O.host ? optionCard() + `<button class="btn" id="hostGo" ${O.kind === 'mole' ? 'disabled style="background:#9aa0a6;color:#fff;cursor:not-allowed;opacity:.75"' : ''}>${O.kind === 'mole' ? '업데이트 준비 중' : ps.length > 1 ? '다함께 시작' : '시작하기'}</button>`
       : O.kind === 'quiz' ? QuizUI.optionCard(false) : O.kind === 'trip' ? TripUI.optionCard(false) : ClubUI.isClub(O.kind) ? ClubUI.optionCard(false) : `<section class="card"><h2>방장을 기다리는 중</h2><p class="sub" style="text-align:left;margin:0">방장이 시작하면 바로 게임이 열려요.</p></section>`}
   </div></div>`;
   if (O.kind === 'quiz') QuizUI.sheets();
@@ -1120,7 +1134,7 @@ function renderMini() {
     const myDelta = O.lastEnd && O.lastEnd.gid === m.spec.gid && mySide >= 0 ? O.lastEnd.deltas[mySide] : (st.delta && mySide >= 0 ? st.delta[mySide] : 0);
     const castHTML = resKind && econ() ? renderResultCast(pl, O.slot, resKind, st.winners) : '';
     const gwin = resKind === 'win' && typeof G.winHead === 'function' && window.HwFX; // 고스톱 승리: 나무 간판 + 금화
-    app.insertAdjacentHTML('beforeend', `<div class="modal${gwin ? ' gwin' : m.spec.kind === 'gostop' ? ' glose' : ''}">${gwin ? HwFX.stacks() : ''}<div class="res">${gwin ? G.winHead(st, mySide) : resKind ? banner(resKind, myChar()) : ''}${stageHTML ? `<div class="res-stage">${stageHTML}</div>` : ''}${castHTML}
+    app.insertAdjacentHTML('beforeend', `<div class="modal${gwin ? ' gwin' : m.spec.kind === 'gostop' ? ' glose' : ''}">${gwin ? HwFX.stacks() : ''}<div class="res">${gwin ? G.winHead(st, mySide) : resKind ? banner(resKind) : ''}${stageHTML ? `<div class="res-stage">${stageHTML}</div>` : ''}${castHTML}
       ${mySide >= 0 && !gwin ? `<p class="amt ${myDelta >= 0 ? 'plus' : 'minus'}">${myDelta >= 0 ? '+' : '-'}${Math.abs(myDelta).toLocaleString('ko-KR')}원</p>` : ''}<h2>${esc(msg)}</h2><p class="sub">${sub}</p>
 
       ${isHost ? '' : '<p class="sub">방장이 한 판 더를 누르면 바로 시작해요.</p>'}
@@ -1177,8 +1191,8 @@ function playResultFX(kind, charIdx) {
   else if (kind === 'lose') { sfx()?.loseSound(); voice()?.say('lose', charIdx); }
   else { sfx()?.drawSound(); voice()?.say('draw', charIdx); }
 }
-function banner(kind, charIdx) {
-  const c = Number.isInteger(charIdx) && charIdx >= 0 && charIdx < 4 ? charIdx : myChar();
+function banner(kind, slot) { // slot 을 안 주면 내 캐릭터
+  const pic = (ex, pose) => AV.svg(avOf(slot), { view: 'bust', ex, pose });
   if (kind === 'win') {
     const sp = [
       ['-64px', '-36px', '22px', '0s', '✨'], ['62px', '-34px', '24px', '.2s', '⭐'],
@@ -1186,15 +1200,15 @@ function banner(kind, charIdx) {
       ['-32px', '-64px', '20px', '.45s', '⭐'], ['34px', '-62px', '22px', '.28s', '✨']
     ].map(([tx, ty, sz, d, ch]) => `<span class="sp" style="--tx:${tx};--ty:${ty};--sz:${sz};--d:${d}">${ch}</span>`).join('');
     return `<div class="ban win" aria-label="승리"><div class="rays"></div>${Array.from({ length: 14 }, (_, i) => `<i class="cf" style="--a:${i * 26}deg;--d:${(i % 4) * 0.08}s;--c:${['#ffd23f', '#ff6b6b', '#4dabf7', '#69db7c', '#e599f7'][i % 5]}"></i>`).join('')}
-      <div class="ban-emo dance">${sp}<img src="img/emo/${c}-5.webp" alt="신난 캐릭터" draggable="false"></div>
+      <div class="ban-emo dance">${sp}${pic(5, 2)}</div>
       <b>승리!</b><em>VICTORY</em></div>`;
   }
   if (kind === 'lose') {
     return `<div class="ban lose" aria-label="패배">${Array.from({ length: 10 }, (_, i) => `<i class="rd" style="--x:${8 + i * 9}%;--d:${(i % 5) * 0.25}s"></i>`).join('')}
-      <div class="ban-emo kneel"><div class="puddle"></div><img src="img/emo/${c}-2.webp" alt="좌절한 캐릭터" draggable="false"></div>
+      <div class="ban-emo kneel"><div class="puddle"></div>${pic(2, 0)}</div>
       <b>패배…</b><em>DEFEAT</em></div>`;
   }
-  return `<div class="ban draw"><div class="ban-emo"><img src="img/emo/${c}-4.webp" alt="무승부" draggable="false"></div><b>무승부</b><em>DRAW</em></div>`;
+  return `<div class="ban draw"><div class="ban-emo">${pic(4, 3)}</div><b>무승부</b><em>DRAW</em></div>`;
 }
 
 // ---------- 채팅 (온라인 방) ----------
@@ -1275,7 +1289,7 @@ function speakEmo(emo, ch) {
 function showFx(m) {
   const e = emoOf(m.text), el = document.createElement('div'), col = m.slot >= 0 ? COLORS[m.slot] : 'var(--muted)';
   if (e >= 0) { emoSound(EMO[e].k); speakEmo(EMO[e].k, EMO[e].c); } // 보낼 때와 받을 때 모두 감정에 맞는 소리 + 목소리
-  if (e >= 0) { el.className = 'fxemo'; el.innerHTML = emoImg(e) + `<span style="background:${col}">${esc(m.me ? '나' : m.name)}</span>`; document.body.appendChild(el); }
+  if (e >= 0) { el.className = 'fxemo'; { const av = avOf(m.me ? null : m.slot); el.innerHTML = (av.base === 4 ? AV.svg(av, { view: 'face', ex: EMO[e].k }) : emoImg(e)) + `<span style="background:${col}">${esc(m.me ? '나' : m.name)}</span>`; } document.body.appendChild(el); }
   else { el.className = 'fxmsg'; el.innerHTML = `<b style="color:${col}">${esc(m.me ? '나' : m.name)}</b> ${esc(m.text)}`; fxBox.appendChild(el); }
   setTimeout(() => el.remove(), 2700);
 }
@@ -1327,7 +1341,7 @@ function renderChat(focus) {
   }
   chatBox.innerHTML = `<div class="chatpanel" role="dialog" aria-label="채팅">
     <div class="chathead"><span>채팅 · 이모티콘</span><button id="chatClose" aria-label="채팅 닫기">✕</button></div>
-    <div class="emogrid">${EMO.map((e, i) => e.c === myChar() ? `<button data-emo="${i}" aria-label="${e.l}">${emoImg(i)}<small>${e.l}</small></button>` : '').join('')}</div>
+    <div class="emogrid">${EMO.map((e, i) => e.c === myChar() ? `<button data-emo="${i}" aria-label="${e.l}">${LookUI.mine().base === 4 ? AV.svg(LookUI.mine(), { view: 'face', ex: e.k }) : emoImg(i)}<small>${e.l}</small></button>` : '').join('')}</div>
     <div class="quick">${QUICK.map(q => `<button data-quick="${esc(q)}">${esc(q)}</button>`).join('')}</div>
     ${O.typing ? `<form class="chatform" id="chatForm"><input id="chatIn" maxlength="80" placeholder="메시지 보내기" autocomplete="off" value="${esc(draft)}"><button class="btn small">보내기</button></form>`
       : '<div class="chatform"><button class="btn small typebtn" id="typeBtn">✏️ 글 쓰기</button></div>'}
@@ -1363,6 +1377,7 @@ app.addEventListener('click', e => {
   const t = e.target.closest('button');
   if (!t || t.disabled) return;
   const id = t.id;
+  if (S.homeMenu && !['homeMenu', 'sndToggle'].includes(id)) S.homeMenu = false;
   if (id === 'sndToggle') { sfx()?.toggleMute(); render(); return; }
   if (t.dataset.moleHit && S.screen === 'mole') { if (e.detail === 0) { sfx()?.tick(); moleHit(t.dataset.moleHit); } return; } // 키보드 조작만 click으로
   if (id === 'endGame') { sfx()?.btn(); if (isGameActive()) { S.exitModal = 'end'; render(); } else exitToLobby(); return; }
@@ -1406,11 +1421,6 @@ app.addEventListener('click', e => {
   if (id === 'installClose') { sfx()?.btn(); S.installModal = false; render(); return; }
   if (id === 'openProfile') { sfx()?.btn(); S.profModal = true; S.profMsg = ''; render(); return; }
   if (id === 'profClose') { sfx()?.btn(); S.profModal = false; render(); return; }
-  if (t.dataset.ptab) { sfx()?.btn(); S.profTab = t.dataset.ptab; S.profMsg = ''; render(); return; }
-  if (t.dataset.equip && econ()) {
-    if (econ().equip(t.dataset.equip)) { sfx()?.tick(); if (O) pushPresence(); render(); }
-    return;
-  }
   if (t.dataset.returnBadge && econ()) {
     const r = econ().returnBadge(econ().me());
     S.profMsg = r.msg;
@@ -1468,11 +1478,14 @@ app.addEventListener('click', e => {
   if (id === 'exitKeep') { sfx()?.btn(); S.exitModal = false; render(); return; }
   if (id === 'exitLobby') { sfx()?.btn(); exitToLobby(); return; }
   if (id === 'exitEnd') { sfx()?.btn(); exitToHome(); return; }
-  if (t.dataset.char != null) { saveNick(); S.char = +t.dataset.char; S.needChar = false; store.set('char', S.char); econ()?.setMyChar(S.char); sfx()?.tick(); voice()?.say('greet', S.char); render(); }
+  if (id === 'homeMenu') { sfx()?.btn(); saveNick(); S.homeMenu = !S.homeMenu; render(); }
+  else if (id === 'openLook' || id === 'openLook2') { sfx()?.btn(); if (!O) saveNick(); S.profModal = false; openLook(); }
+  else if (t.dataset.next) { sfx()?.tick(); if (!O) saveNick(); const nm = LookUI.next(t.dataset.next); if (S.screen === 'home') document.querySelector('.nx-me')?.classList.add('pop'); if (nm && O) buzz(10); }
+  else if (t.dataset.invite) { document.getElementById(STANDALONE ? 'copyLink' : 'copy')?.click(); toast('초대 링크를 복사했어요. 친구에게 보내 주세요!', 'info'); }
   else if (id === 'mkRoom') { sfx()?.btn(); saveNick(); if (needChar()) return; S.err = ''; S.screen = 'create'; render(); }
   else if (id === 'toHome') { sfx()?.btn(); S.err = ''; S.screen = 'home'; render(); }
   else if (t.dataset.game === 'mole') { sfx()?.wrong(); }
-  else if (t.dataset.game) { sfx()?.btn(); const el = document.getElementById('rname'); S.rname = el ? el.value.trim().slice(0, 20) : ''; enterRoom(newCode(), true, t.dataset.game, S.rname || (S.nick || '플레이어') + '의 방'); }
+  else if (t.dataset.game) { sfx()?.btn(); if (S.screen === 'home') { saveNick(); S.rname = ''; } if (needChar()) return; const el = document.getElementById('rname'); S.rname = el ? el.value.trim().slice(0, 20) : ''; enterRoom(newCode(), true, t.dataset.game, S.rname || (S.nick || '플레이어') + '의 방'); }
   else if (t.dataset.room) { sfx()?.btn(); saveNick(); if (needChar()) return; S.err = ''; S.joinCode = S.joinCode === t.dataset.room ? '' : t.dataset.room; S.code = ''; render(); document.getElementById('code')?.focus(); }
   else if (id === 'byCode') { sfx()?.btn(); saveNick(); if (needChar()) return; S.err = ''; S.joinCode = S.joinCode === '*' ? '' : '*'; render(); document.getElementById('code')?.focus(); }
   else if (id === 'swGame') { sfx()?.btn(); S.pickGame = !S.pickGame; render(); }
@@ -1531,9 +1544,11 @@ setInterval(() => {
 
 // 낱말 퍼즐·퀴즈(quiz-ui.js), 타일 여행(trip-ui.js), 오셀로·오목·빙고(club-ui.js)가 쓰는 도구
 [window.QuizUI, window.TripUI, window.ClubUI].forEach(ui => ui?.init({
-  app, esc, store, fmt, toast, buzz, sfx, voice, econ, render, pushPresence, players, nameOf, colorOf, charOfSlot, sndBtn, banner, playResultFX, myChar, stakeOf, wonStr,
+  app, esc, store, fmt, toast, buzz, sfx, voice, econ, render, pushPresence, players, nameOf, colorOf, charOfSlot, faceOf, sndBtn, banner, playResultFX, myChar, stakeOf, wonStr,
   S: () => S, O: () => O, clearGames: () => { dropGames(); O.mg = null; S.pickGame = false; }
 }));
+
+LookUI.init({ app, esc, store, toast, sfx, econ, myChar, saveNick, S: () => S, changed: lookChanged, close: closeLook });
 
 // 새 버전으로 바꿔도 되는 때인지 index.html 이 물어본다
 window.NP_BUSY = () => !S || !!O || S.screen !== 'home' || document.activeElement?.tagName === 'INPUT';
@@ -1543,6 +1558,7 @@ function boot(data) {
   S.screen = 'home'; S.err = ''; S.joinCode = ''; S.rooms = null; S.roomsErr = '';
   const hm = STANDALONE && /^#([a-z0-9]{4})$/i.exec(location.hash);
   if (hm) { S.code = hm[1].toLowerCase(); S.joinCode = '*'; }
+  if (!LookUI.has()) { LookUI.open('home', true); S.screen = 'look'; } // 처음 온 사람은 캐릭터부터 만든다
   // 방 목록 보기. 읽기가 거부되면(규칙을 아직 안 바꿨을 때 등) 5초마다 다시 시도한다
   const watchList = () => window.NP_LOBBY.watch(list => { S.rooms = list; S.roomsErr = ''; if (S.screen === 'home') render(); }, () => {
     S.rooms = null; S.roomsErr = '방 목록을 읽을 수 없어요 (Firebase 규칙 확인 필요). 다시 시도하는 중… 코드로는 들어갈 수 있어요.';

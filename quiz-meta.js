@@ -198,13 +198,13 @@
   }
 
   function decoSheet() {
-    const c = A.myChar(), h = HATS.find(x => x[0] === D.hat) || HATS[0], money = A.econ() ? A.econ().me().money : 0;
+    const h = HATS.find(x => x[0] === D.hat) || HATS[0], money = A.econ() ? A.econ().me().money : 0;
     const item = (kind, id, face, name, cost, owned, on) => `<button class="${on ? 'on' : ''}" data-q="buy:${kind}:${id}" ${owned || money >= cost ? '' : 'disabled'}>${face}<span>${name}</span><small>${on ? '쓰는 중' : owned ? '가지고 있음' : won(cost)}</small></button>`;
-    return sheet('꾸미기', `<div class="qz-me">${face(c, D.hat)}<span><b>${esc(A.S().nick || '나')}</b><small>${esc(D.title || '칭호 없음')}</small><small>가진 돈 ${won(money)}</small></span></div>
+    return sheet('꾸미기', `<div class="qz-me">${face(null, D.hat)}<span><b>${esc(A.S().nick || '나')}</b><small>${esc(D.title || '칭호 없음')}</small><small>가진 돈 ${won(money)}</small></span></div>
       <h3>모자</h3><div class="qz-shop">${HATS.map(x => item('hat', x[0], `<b>${x[1] || '🚫'}</b>`, x[2], x[3], D.hats.includes(x[0]), h[0] === x[0])).join('')}</div>
       <h3>배경</h3><div class="qz-shop">${BGS.map(x => item('bg', x[0], `<b class="qz-sw bg-${x[0]}"></b>`, x[1], x[2], D.bgs.includes(x[0]), D.bg === x[0])).join('')}</div>`, 'deco');
   }
-  const face = (c, hat) => { const h = HATS.find(x => x[0] === hat); return `<span class="qz-face"><img src="img/emo/${c}-0.webp" alt="" draggable="false">${h && h[1] ? `<i>${h[1]}</i>` : ''}</span>`; };
+  const face = (slot, hat, ex) => { const h = HATS.find(x => x[0] === hat); return `<span class="qz-face">${A.faceOf(slot, ex)}${h && h[1] ? `<i>${h[1]}</i>` : ''}</span>`; };
 
   function setSheet() {
     const pick = (k, l) => `<div class="qz-seg">${l.map((n, i) => `<button class="${D[k] === i ? 'on' : ''}" data-q="set:${k}:${i}">${n}</button>`).join('')}</div>`;

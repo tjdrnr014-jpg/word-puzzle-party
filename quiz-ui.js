@@ -481,7 +481,7 @@
   const put = (sel, html) => { const e = root.querySelector(sel); if (e && e._h !== html) { e._h = html; e.innerHTML = html; } return e; };
   const SIZE = ['', ' f1', ' f2'];
   const slotCls = c => `style="--pc:${A.colorOf(c)}"`;
-  const charOf = s => A.charOfSlot(s), hatOf = s => s === O().slot ? M.d.hat : M.hatOf(A.players().find(p => p.presence.s === s));
+  const charOf = s => s, hatOf = s => s === O().slot ? M.d.hat : M.hatOf(A.players().find(p => p.presence.s === s));
 
   const josa = (w, a, b) => w + ((w.charCodeAt(w.length - 1) - 0xac00) % 28 ? a : b); // 받침에 맞는 조사
   const hue = () => Q.o.stage >= 0 ? M.stageName(Q.o.stage).hue : HUE[Q.topic] ?? { block: 265, brace: 15, bland: 150, wheel: 190, group: 330, spell: 165, match: 285, boss: 275 }[Q.id] ?? 225;
@@ -654,7 +654,7 @@
     const amt = Q.delta ? `<p class="amt ${Q.delta > 0 ? 'plus' : 'minus'}">${A.wonStr(Q.delta)}</p>` : '';
     const order = party ? rs.slice().sort((a, b) => Q.tot[b.slot] - Q.tot[a.slot]) : rs;
     const list = solo ? '' : `<div class="qz-ranks">${order.map((r, i) => `<div class="rank" style="--pc:${A.colorOf(r.slot)}"><b>${i && (party ? Q.tot[r.slot] === Q.tot[order[i - 1].slot] : tie(r, order[i - 1])) ? '·' : i + 1}</b>${M.face(charOf(r.slot), hatOf(r.slot))}<span>${esc(A.nameOf(r.slot))}${r.me ? ' (나)' : ''}</span><small>${party ? `${r.txt} · +${r.pt}<br><strong>합계 ${Q.tot[r.slot]}점</strong>` : r.txt}</small></div>`).join('')}</div>`;
-    const head = mid ? `<h2>${MODES[Q.id].i} ${party.r + 1}라운드 끝</h2>` : solo || together ? `<div class="qz-win">${Q.fresh ? `<div class="tp-got">${M.card(Q.o.stage % Z.STOPS.length, 1)}<small>새 엽서를 받았어요!</small></div>` : M.face(A.myChar(), M.d.hat).replace('-0.webp', kind === 'lose' ? '-2.webp' : '-5.webp')}<h2>${kind === 'lose' ? (Q.bad ? `${josa(Q.who[1], '이', '가')} 도망갔어요` : '다음엔 맞혀요!') : Q.o.stage >= 0 ? `${Q.o.stage + 1}단계 성공!` : Q.m === 'boss' ? `${josa(Q.who[1], '을', '를')} 물리쳤어요!` : hurry() || Q.m === 'cho' ? `${Q.right}문제 정답!` : '다 풀었어요!'}</h2>${Q.stars ? `<p class="qz-stars">${[1, 2, 3].map(i => `<i class="${i <= Q.stars ? 'on' : ''}" style="--i:${i}">★</i>`).join('')}</p>` : ''}</div>` : A.banner(kind || 'draw', A.myChar());
+    const head = mid ? `<h2>${MODES[Q.id].i} ${party.r + 1}라운드 끝</h2>` : solo || together ? `<div class="qz-win">${Q.fresh ? `<div class="tp-got">${M.card(Q.o.stage % Z.STOPS.length, 1)}<small>새 엽서를 받았어요!</small></div>` : M.face(null, M.d.hat, kind === 'lose' ? 2 : 5)}<h2>${kind === 'lose' ? (Q.bad ? `${josa(Q.who[1], '이', '가')} 도망갔어요` : '다음엔 맞혀요!') : Q.o.stage >= 0 ? `${Q.o.stage + 1}단계 성공!` : Q.m === 'boss' ? `${josa(Q.who[1], '을', '를')} 물리쳤어요!` : hurry() || Q.m === 'cho' ? `${Q.right}문제 정답!` : '다 풀었어요!'}</h2>${Q.stars ? `<p class="qz-stars">${[1, 2, 3].map(i => `<i class="${i <= Q.stars ? 'on' : ''}" style="--i:${i}">★</i>`).join('')}</p>` : ''}</div>` : A.banner(kind || 'draw');
     const info = [hurry() || Q.m === 'chain' ? '' : A.fmt(Q.ms) + ' 걸림', solo && Q.score ? Q.score.toLocaleString() + '점' : '', Q.top > 1 ? `최고 ${Q.top}연속` : '', solo && party ? `합계 ${Q.tot[me]}점` : ''].filter(Boolean).join(' · ');
     const nx = mid && MODES[party.l[party.r + 1]];
     const html = `<div class="modal qz-modal qz-res"><div class="res">${head}${amt}<p class="sub">${info}</p>${Q.bonus.map(b => `<p class="qz-bonus">${b}</p>`).join('')}${list}

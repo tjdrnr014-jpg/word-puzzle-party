@@ -47,3 +47,11 @@
 ### 끝말잇기 사전 출처
 
 `chain-words.txt`의 낱말 목록은 [hunspell-dict-ko](https://github.com/spellcheck-ko/hunspell-dict-ko) 2.0.0(npm `dictionary-ko`)의 명사에서 두~다섯 글자 낱말을 골라 만들었습니다. 원본 낱말 자료는 국립국어원 자료 등을 바탕으로 하며 CC BY-SA 4.0 / CC BY-SA 2.0 KR(일부 MPL·GPL·LGPL) 조건을 따릅니다. 이 목록도 같은 CC BY-SA 4.0 조건으로 나눕니다.
+
+## 캐릭터 꾸미기 · 첫 화면 · 대기실
+
+- `avatar.js`: 캐릭터를 SVG 로 그린다. 모습은 `FIELDS` 순서대로 칸마다 36진수 한 글자(모두 36글자)이고 `AV.enc`/`AV.dec` 로 바꾼다. 방에서는 `presence.av` 로 주고받는다.
+- `look.js`, `look.css`: 꾸미기 화면과 첫 화면·대기실 모양. 고른 모습은 `nmpz:look` 에 저장한다.
+- `faces/캐릭터-표정.webp`: 기본 캐릭터 네 명의 얼굴만 `img/emo` 에서 오려 낸 것 (0 기쁨, 1 신남, 2 슬픔, 3 삐짐). 몸과 옷은 `avatar.js` 가 그린다.
+- 아이템 추가: `avatar.js` 의 목록(`TOPS`, `HATS`, `HANDS` …) **맨 뒤에** 이름을 넣고 같은 번호의 그림을 더한다. 중간에 끼우면 저장된 모습이 바뀐다. 재산이 있어야 쓰는 것은 `NEED` 에 적는다. 새 칸은 `FIELDS` 맨 뒤에 붙인다.
+- 컴퓨터 상대의 모습은 이름으로 정해져 늘 같다 (`AV.cpu`).
