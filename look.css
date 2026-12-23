@@ -33,7 +33,7 @@
 .nx .top-prof{background:rgba(24,32,63,.86);border:0;border-radius:99px;height:38px;color:#ffe27a;box-shadow:none}
 .nx-games{flex:none;padding:9px 8px 8px!important}
 .nx-games h2,.nx .rooms h2{font-size:17px!important;margin:0 0 6px 5px!important}
-.nx-games>div{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
+.nx-games>div{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px}
 .nx-games button{display:flex;flex-direction:column;align-items:center;gap:3px;border-radius:14px;padding:5px 0}
 .nx-games button:active{background:#e4e8f8;transform:scale(.95)}
 .nx-games .gico{width:46px;height:46px;border-radius:14px;font-size:26px;box-shadow:0 3px 0 rgba(24,32,63,.16)}
@@ -70,12 +70,13 @@
 .nx-bar{display:flex;align-items:center;min-height:40px;flex:none}
 .nx #hostGo{flex:none}
 
-.nx.create .games{gap:9px;flex:1;min-height:0;max-height:660px;grid-template-rows:repeat(5,minmax(0,1fr))}
-.nx.create .gcard{grid-template-columns:52px minmax(0,1fr);border-radius:20px;box-shadow:0 5px 0 rgba(12,36,110,.35);padding:10px}
-.nx.create .gcard .gico{width:52px;height:52px;font-size:30px;border-radius:16px}
-.nx.create .gcard b{font-size:18px}
+.nx.create .games{gap:8px;flex:1;min-height:0;max-height:600px;grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:minmax(0,1fr)}
+.nx.create .gcard{display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;gap:4px;min-height:0;border-radius:18px;box-shadow:0 5px 0 rgba(12,36,110,.35);padding:6px 4px}
+.nx.create .gcard .gico{width:56px;height:56px;font-size:32px;border-radius:14px;flex:none}
+.nx.create .gcard b{font-size:15px;letter-spacing:-.4px;white-space:nowrap}
+.nx.create .gcard small{display:none}
 @media(max-height:760px){.nx .menu-in{gap:7px}.nx-games .gico{width:38px;height:38px;font-size:22px}.nx-games button{padding:3px 0}.nx-stage{min-height:150px}}
-@media(max-height:700px){.nx.create .gcard{grid-template-columns:42px minmax(0,1fr);padding:7px}.nx.create .gcard .gico{width:42px;height:42px;font-size:24px}.nx .fit,.menu.nx{padding:6px 12px 10px}.nx .menu-in{gap:6px}.nx-games h2{display:none}.nx .card.rooms{min-height:92px}.nx .homebtns .btn{height:48px;font-size:20px}.nx-scene{padding-top:24px;min-height:112px}.nx.lobby #hostGo{height:46px}.nx-ib{width:38px;height:38px}.nx.lobby .rtitle{min-height:36px}.nx-pill,.nx .top-prof{height:34px;font-size:14.5px}.nx-tools>*{height:34px}.nx.lobby .rtitle .gico{width:36px;height:36px}.nx.lobby .rtitle b{font-size:20px}.nx.lobby .rtitle small{font-size:13px;line-height:1.2}.nx-bar{min-height:34px}.nx-code{padding:4px 6px 4px 11px}}
+@media(max-height:700px){.nx.create .gcard{padding:4px;gap:2px}.nx.create .gcard .gico{width:46px;height:46px;font-size:26px}.nx.create .gcard b{font-size:14px}.nx.create .gcard em{display:none}.nx .fit,.menu.nx{padding:6px 12px 10px}.nx .menu-in{gap:6px}.nx-games h2{display:none}.nx .card.rooms{min-height:92px}.nx .homebtns .btn{height:48px;font-size:20px}.nx-scene{padding-top:24px;min-height:112px}.nx.lobby #hostGo{height:46px}.nx-ib{width:38px;height:38px}.nx.lobby .rtitle{min-height:36px}.nx-pill,.nx .top-prof{height:34px;font-size:14.5px}.nx-tools>*{height:34px}.nx.lobby .rtitle .gico{width:36px;height:36px}.nx.lobby .rtitle b{font-size:20px}.nx.lobby .rtitle small{font-size:13px;line-height:1.2}.nx-bar{min-height:34px}.nx-code{padding:4px 6px 4px 11px}}
 
 .lk{height:100%;display:flex;flex-direction:column;background:#eef2ff;max-width:560px;width:100%;margin:0 auto}
 .lk-top{display:flex;align-items:center;justify-content:space-between;background:#2f6fed;color:#fff;padding:4px 10px;flex:none}
@@ -143,3 +144,4 @@ body.looking #chat{display:none}
 .ban.lose .ban-emo.kneel .av-svg{animation:lkSob 1.5s ease-in-out infinite;transform-origin:50% 100%}
 .fxemo .av-svg{aspect-ratio:1;height:auto;filter:drop-shadow(0 6px 14px rgba(0,0,0,.25))}
 .emogrid .av-svg{aspect-ratio:1;height:auto;max-width:60px}
+.nx.lobby .gamerow{grid-template-columns:repeat(6,minmax(0,1fr))}.nx.lobby:has(.gamerow) .nx-scene{display:none}

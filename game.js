@@ -666,7 +666,7 @@ function renderHome() {
       <div class="nx-side"><button class="nx-pill hi" id="openLook">🎨 꾸미기</button><button class="nx-pill" data-next="expr">😆 표정</button><button class="nx-pill" data-next="pose">🕺 자세</button></div>
       <label class="nx-name"><input id="nick" maxlength="8" placeholder="이름 적기" value="${esc(S.nick)}" autocomplete="off"><i>✏️</i></label>
     </section>
-    <section class="card nx-games"><h2>게임 고르고 바로 방 만들기</h2><div>${Object.keys(MG.games).map(k => `<button data-game="${k}" ${off ? 'disabled' : ''}>${gameIcon(k)}<small>${MG.games[k].name}</small></button>`).join('')}</div></section>
+    <section class="card nx-games"><h2>게임 고르고 바로 방 만들기</h2><div>${Object.keys(MG.games).map(k => `<button data-game="${k}" ${off ? 'disabled' : ''}>${gameIcon(k)}<small>${shortName(k)}</small></button>`).join('')}</div></section>
     <section class="card rooms"><h2>열린 방 <small>${rooms.length ? rooms.length + '개' : ''}</small></h2>
       <div class="rlist">${S.joinCode === '*' ? `<div class="room open"><div class="rhead plain"><span class="rt"><b>코드로 들어가기</b><small>친구에게 받은 방 코드 4자리</small></span></div>${codeRow}</div>` : S.err ? `<p class="err">${esc(S.err)}</p>` : ''}
         ${list || (S.joinCode === '*' ? '' : empty)}
@@ -676,6 +676,9 @@ function renderHome() {
   </div></div>`;
 }
 
+// 게임 목록에 쓰는 짧은 이름
+const shortName = k => MG.games[k].s || MG.games[k].name.replace(' 마스터', '').replace('퍼즐·', '');
+
 // 방 만들기: 게임 고르기
 function renderCreate() {
   const def = (S.nick || '플레이어') + '의 방';
@@ -683,7 +686,7 @@ function renderCreate() {
     <div class="sharebar"><button class="back" id="toHome">← 처음으로</button>${SHARE}</div>
     <h1 class="title small">게임 고르기</h1>
     <label class="namebar"><span>방 이름</span><input id="rname" maxlength="20" placeholder="${esc(def)}" value="${esc(S.rname)}"></label>
-    <div class="games">${Object.keys(MG.games).map(k => { const G = MG.games[k]; return `<button class="gcard" data-game="${k}">${gameIcon(k)}<b>${G.name}</b><small>${G.desc}</small><em>${G.min === 1 ? '1~' + G.max : G.max === 2 ? '2' : '2~' + G.max}명</em></button>`; }).join('')}</div>
+    <div class="games">${Object.keys(MG.games).map(k => { const G = MG.games[k]; return `<button class="gcard" data-game="${k}">${gameIcon(k)}<b>${shortName(k)}</b><small>${G.desc}</small><em>${G.min === 1 ? '1~' + G.max : G.max === 2 ? '2' : '2~' + G.max}명</em></button>`; }).join('')}</div>
     ${S.err ? `<p class="err">${esc(S.err)}</p>` : ''}
   </div></div>`;
 }
@@ -716,7 +719,7 @@ function renderLobby() {
   app.innerHTML = `<div class="menu fit nx lobby lob-${O.kind}${mode ? ' lob-quiz' : ''}${S.pickGame ? ' picking' : ''}"><div class="menu-in">
     <div class="nx-bar"><button class="back" id="leave">← 방 나가기</button>${SHARE}</div>
     <div class="rtitle">${gameIcon(O.kind)}<span><b>${esc(O.rname || G.name)}</b><small>${esc(G.name)}${ps.length > max ? ` · 이 게임은 ${max}명까지, 나머지는 구경` : ''}</small></span>${O.host ? `<button class="swbtn" id="swGame">${S.pickGame ? '닫기' : '게임 바꾸기'}</button>` : ''}</div>
-    ${O.host && S.pickGame ? `<div class="gamerow">${Object.keys(MG.games).map(k => `<button class="gsw${k === O.kind ? ' on' : ''}" data-switch="${k}">${gameIcon(k)}<small>${MG.games[k].name}</small></button>`).join('')}</div>` : ''}
+    ${O.host && S.pickGame ? `<div class="gamerow">${Object.keys(MG.games).map(k => `<button class="gsw${k === O.kind ? ' on' : ''}" data-switch="${k}">${gameIcon(k)}<small>${shortName(k)}</small></button>`).join('')}</div>` : ''}
     <div class="nx-code"><small>방 코드</small><div class="codebox">${O.code.toUpperCase().split('').map(ch => `<span>${esc(ch)}</span>`).join('')}</div><button class="hint" id="copy">복사</button>${STANDALONE ? '<button class="btn small" id="copyLink">초대 링크</button>' : ''}</div>
     <section class="nx-scene n${fig + free}" style="background:${AV.BGS[av.bg][1]}"><span class="nx-cnt">참가자 ${ps.length}명 · 최대 ${max}명${watchers ? ` · 구경 ${watchers}명` : ''}</span>${seats.join('')}</section>
     <div class="nx-tools">${walletBadgeHTML()}<button class="nx-pill" data-next="expr">😆 표정</button><button class="nx-pill" data-next="pose">🕺 자세</button><button class="nx-pill hi" id="openLook2">🎨 꾸미기</button></div>
