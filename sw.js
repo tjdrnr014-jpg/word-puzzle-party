@@ -1,5 +1,5 @@
 // 간단한 서비스 워커: PWA 설치(바탕화면 아이콘) 및 기본 캐시 지원
-const CACHE = 'np-party-v25';
+const CACHE = 'np-party-v26';
 const CORE = [
   './',
   './index.html',
@@ -36,7 +36,7 @@ const CORE = [
   './game.js'
 ];
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(CORE).catch(() => {})).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(CACHE).then(c => c.addAll(CORE.map(u => new Request(u, { cache: 'reload' }))).catch(() => {})).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()));
@@ -45,8 +45,10 @@ self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET') return;
   const u = new URL(e.request.url);
   if (u.origin !== location.origin) return;
+  // 화면과 코드는 브라우저에 남은 옛 파일을 쓰지 않고 새것인지 늘 확인한다 (그림·소리는 그대로)
+  const fresh = e.request.mode === 'navigate' || e.request.destination === 'script' || e.request.destination === 'style';
   e.respondWith(
-    fetch(e.request).then(res => {
+    (fresh ? fetch(e.request.url, { cache: 'no-cache' }) : fetch(e.request)).then(res => {
       if (res && res.status === 200) {
         const clone = res.clone();
         caches.open(CACHE).then(c => c.put(e.request, clone)).catch(() => {});
