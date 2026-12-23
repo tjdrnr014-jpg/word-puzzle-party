@@ -1,5 +1,5 @@
 // 간단한 서비스 워커: PWA 설치(바탕화면 아이콘) 및 기본 캐시 지원
-const CACHE = 'np-party-v23';
+const CACHE = 'np-party-v24';
 const CORE = [
   './',
   './index.html',
@@ -28,6 +28,13 @@ const CORE = [
   './trip-meta.js',
   './trip-ui.js',
   './trip.css',
+  './duel.js',
+  './duel-puzzles.js',
+  './bingo-core.js',
+  './club-meta.js',
+  './club-bingo.js',
+  './club-ui.js',
+  './club.css',
   './game.js'
 ];
 self.addEventListener('install', e => {

@@ -31,7 +31,7 @@
   function stakeRule(kind) {
     if (kind === 'poker' || kind === 'holdem' || kind === 'gostop') return { def: 100, min: 100, max: 1000, step: 100, label: kind === 'gostop' ? '점당 금액' : '기본 판돈' };
     // 오목·오셀로·빙고: 1,000원 ~ 100,000원 (1만원까지는 1천원씩, 그 위로는 1만원씩)
-    if (kind === 'omok' || kind === 'othello' || kind === 'bingo') {
+    if (['omok', 'othello', 'bingo', 'omok2', 'oth2', 'bingo2'].includes(kind)) {
       return { def: 1000, min: 1000, max: 100000, step: 1000, label: '판돈',
         next: (cur, dir) => dir > 0 ? (cur < 10000 ? cur + 1000 : cur + 10000) : (cur <= 10000 ? cur - 1000 : cur - 10000) };
     }
