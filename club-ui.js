@@ -1,5 +1,5 @@
-// 오셀로 마스터 · 오목 마스터 · 빙고 파티: 판 시작과 끝, 온라인 맞추기, 화면.
-// 오셀로와 오목의 진행은 이 파일의 Duel, 빙고는 club-bingo.js 가 맡는다. 규칙은 duel.js 와 bingo-core.js, 기록은 club-meta.js
+// 오셀로 마스터 · 오목 마스터 · 빙고 파티 · 세븐 포커 마스터 · 홀덤 마스터: 판 시작과 끝, 온라인 맞추기, 화면.
+// 오셀로와 오목의 진행은 이 파일의 Duel, 빙고는 club-bingo.js, 포커와 홀덤은 club-poker.js 가 맡는다. 규칙은 duel.js 와 bingo-core.js, 기록은 club-meta.js
 // 온라인: 모두가 지금까지의 수 목록 전체를 접속 정보(presence)의 cq 에 싣는다. 누가 나가도 판이 남고, 빈자리는 방장의 컴퓨터가 이어서 둔다.
 (function () {
   const R = window.DUEL, M = window.ClubMeta, PZ = window.DUEL_PUZZLES, { UNDO, OUT } = R;
@@ -35,17 +35,17 @@
       surv: { n: '연승 도전', i: '🔥', d: '이길수록 센 상대가 나와요', pl: 'one', how: ['이길 때마다 한 단계 센 상대가 나와요.', '질 때까지 이어서 두고, 연승한 만큼 상금을 받아요.'] },
       puz: { n: '묘수풀이', i: '🧩', d: '넷을 이어 만들며 이겨요', pl: 'puz', how: ['둘 때마다 넷을 만들어서 상대가 막을 수밖에 없게 하세요.', '막을 곳이 두 군데가 되거나 다섯을 이으면 성공이에요.', '친구가 있으면 같은 문제 다섯 개를 누가 먼저 푸는지 겨뤄요.'] }
     },
-    get bingo2() { return window.ClubBingo.MODES; }
+    get bingo2() { return window.ClubBingo.MODES; }, get poker2() { return window.ClubPoker.MODES.poker2; }, get holdem2() { return window.ClubPoker.MODES.holdem2; }
   };
   const O = () => A.O(), S = () => A.S(), sfx = () => A.sfx(), now = () => Date.now(), int = (v, a = 0, b = 1e9) => Math.max(a, Math.min(b, Math.floor(+v) || 0));
-  const isClub = k => k === 'oth2' || k === 'omok2' || k === 'bingo2', kind = () => O().kind, modes = () => MODES[kind()], isCpu = s => s >= 90, mySlot = () => O().slot;
+  const isPk = k => k === 'poker2' || k === 'holdem2', isDuel = k => k === 'oth2' || k === 'omok2', isClub = k => isDuel(k) || k === 'bingo2' || isPk(k), verOf = k => isPk(k) ? window.POKER.VER : k === 'bingo2' ? window.BINGO.VER : R.VER, kind = () => O().kind, modes = () => MODES[kind()], isCpu = s => s >= 90, mySlot = () => O().slot;
   const lvMax = k => k === 'bingo2' ? 4 : 10, defMode = k => k === 'bingo2' ? 'live' : 'std';
-  function opt() { const k = kind(), o = (A.store.get('clubOpt', {}) || {})[k] || {}; return { m: MODES[k][o.m] ? o.m : defMode(k), lv: int(o.lv || (k === 'bingo2' ? 2 : 3), 1, lvMax(k)), bo: o.bo ? 1 : 0, ln: o.ln === 5 || o.ln === 1 ? o.ln : 3, cards: o.cards === 2 || o.cards === 4 ? o.cards : 1 }; }
+  function opt() { const k = kind(), o = (A.store.get('clubOpt', {}) || {})[k] || {}; return { m: MODES[k][o.m] ? o.m : defMode(k), lv: int(o.lv || (k === 'bingo2' ? 2 : 3), 1, lvMax(k)), bo: o.bo ? 1 : 0, ln: o.ln === 5 || o.ln === 1 ? o.ln : 3, cards: o.cards === 2 || o.cards === 4 ? o.cards : 1, n: int(o.n || 5, 2, 6), hd: o.hd === 5 || o.hd === 20 ? o.hd : 10 }; }
   function setOpt(x) { const all = A.store.get('clubOpt', {}) || {}; all[kind()] = Object.assign(opt(), x); A.store.set('clubOpt', all); if (O().host) A.pushPresence(); }
   const humans = () => A.players().map(p => p.presence.s).filter(s => s >= 0 && s < 4), multi = () => humans().length > 1;
-  const foe = s => M.FOES[(Q.lv - 1 + (s - 90) * 3) % 10], nameOf = s => isCpu(s) ? (Q.g === 'bingo2' ? M.FOES[[1, 4, 5, 7][(s - 90 + Q.lv) % 4]] : s === 90 ? foe(s) : M.FOES[(Q.lv + (s - 90) * 3) % 10])[1] : A.nameOf(s);
+  const foe = s => M.FOES[(Q.lv - 1 + (s - 90) * 3) % 10], nameOf = s => isCpu(s) && !isPk(Q.g) ? (Q.g === 'bingo2' ? M.FOES[[1, 4, 5, 7][(s - 90 + Q.lv) % 4]] : s === 90 ? foe(s) : M.FOES[(Q.lv + (s - 90) * 3) % 10])[1] : A.nameOf(s);
   const faceIcon = s => (Q.g === 'bingo2' ? M.FOES[[1, 4, 5, 7][(s - 90 + Q.lv) % 4]] : s === 90 ? foe(s) : M.FOES[(Q.lv + (s - 90) * 3) % 10])[0];
-  const face = s => isCpu(s) ? `<span class="qz-face cb-em">${faceIcon(s)}</span>` : `<span class="qz-face">${A.faceOf(s)}</span>`;
+  const face = s => isCpu(s) && !isPk(Q.g) ? `<span class="qz-face cb-em">${faceIcon(s)}</span>` : `<span class="qz-face">${A.faceOf(s)}</span>`;
   const draw = () => { if (Q && S().screen === 'club') A.render(); };
   const versus = () => Q.pl.length > 1 && !Q.co && !Q.pl.some(isCpu); // 사람끼리만 겨루는 판
 
@@ -53,13 +53,17 @@
   function hostStart(sp) {
     const o = O(), q = opt(); if (!o || !o.host || o.slot < 0) return; let s = sp;
     if (!s && Q && Q.over && Q.g === o.kind) s = Q.o.stage >= 0 ? { stage: Q.good ? Q.o.stage + 1 : Q.o.stage } : Q.m === 'surv' && Q.good ? { m: 'surv', sv: Q.o.sv + 1 } : Q.o.daily ? null : Q.party ? { m: 'party' } : { m: Q.m, lv: Q.lv };
-    launch(Object.assign({ m: q.m, lv: q.lv, bo: q.bo, ln: q.ln, cards: q.cards, stage: -1, daily: 0, sv: 0 }, s));
+    launch(Object.assign({ m: q.m, lv: q.lv, bo: q.bo, ln: q.ln, cards: q.cards, n: q.n, hd: q.hd, stage: -1, daily: 0, sv: 0 }, s));
   }
   function launch(o) {
     const g = kind(), bingo = g === 'bingo2'; let { m, lv } = o, hs = humans(), pl, sd = null, seed = Math.floor(Math.random() * 1e9); if (!hs.includes(mySlot())) hs.push(mySlot()); hs = [...new Set(hs)].slice(0, 4);
-    if (o.stage >= 0) { const s = M.stage(o.stage); m = s.m; lv = s.lv; seed = s.seed; }
+    if (o.stage >= 0) { const s = M.stage(o.stage); m = s.m; lv = s.lv; seed = s.seed; o.boss = s.boss; }
     if (o.daily) { const d = M.today(); seed = d * 7331; m = bingo ? ['word', 'live', 'calc', 'pat', 'live', 'mem', 'word'][d % 7] : 'puz'; lv = bingo ? 2 : 3 + d % 6; }
     if (bingo) { launchBingo(o, m, lv, hs, seed); return; }
+    if (isPk(g)) {
+      if (o.daily) { m = g === 'poker2' ? 'grid' : 'race'; lv = 3; } if (m === 'surv') { lv = Math.min(10, 1 + o.sv); hs = [mySlot()]; } const x = window.ClubPoker.launch(g, o, m, lv, hs, seed);
+      start({ gid: Math.random().toString(36).slice(2, 10), kind: g, pl: x.pl, seed, opt: Object.assign({ m, lv, sd: x.pl.map(() => 0), stage: o.stage, daily: o.daily ? 1 : 0, sv: o.sv || 0, stake: A.stakeOf(g), ver: verOf(g) }, x.opt) }); return;
+    }
     const D = MODES[g][m], how = o.stage >= 0 && D.pl === 2 ? 'co' : D.pl;
     if (m === 'surv') lv = Math.min(10, 1 + o.sv);
     if (how === 2) {
@@ -83,20 +87,21 @@
   }
   function clean(raw) { // 받은 판 정보를 믿지 않고 하나씩 확인한다
     const o = raw && raw.opt; if (!o || !isClub(raw.kind) || !Object.hasOwn(MODES[raw.kind], o.m) || o.m === 'party' || !Array.isArray(raw.pl) || !Array.isArray(o.sd)) return null;
-    const pl = raw.pl.slice(0, 5).map(x => int(x, 0, 94)), s = { gid: String(raw.gid).slice(0, 16), kind: raw.kind, pl, seed: +raw.seed | 0, opt: { m: o.m, lv: int(o.lv, 1, lvMax(raw.kind)), sd: pl.map((_, i) => int(o.sd[i], 0, 3)), stage: Number.isInteger(o.stage) && o.stage >= 0 ? Math.min(o.stage, 9999) : -1, daily: o.daily ? 1 : 0, sv: int(o.sv, 0, 999), ser: null, ln: [1, 3, 5].includes(o.ln) ? o.ln : 3, cards: [1, 2, 4].includes(o.cards) ? o.cards : 1, calm: o.calm ? 1 : 0, party: null, stake: int(o.stake, 0, 100000), ver: int(o.ver) } };
+    const pl = raw.pl.slice(0, 6).map(x => int(x, 0, 94)), s = { gid: String(raw.gid).slice(0, 16), kind: raw.kind, pl, seed: +raw.seed | 0, opt: { m: o.m, lv: int(o.lv, 1, lvMax(raw.kind)), sd: pl.map((_, i) => int(o.sd[i], 0, 3)), stage: Number.isInteger(o.stage) && o.stage >= 0 ? Math.min(o.stage, 9999) : -1, daily: o.daily ? 1 : 0, sv: int(o.sv, 0, 999), ser: null, ln: [1, 3, 5].includes(o.ln) ? o.ln : 3, cards: [1, 2, 4].includes(o.cards) ? o.cards : 1, calm: o.calm ? 1 : 0, party: null, stake: int(o.stake, 0, 100000), ver: int(o.ver) } };
     if (new Set(pl).size !== pl.length || !pl.length) return null;
+    if (isPk(raw.kind)) { Object.assign(s.opt, window.ClubPoker.clean(o, pl)); if (MODES[raw.kind][o.m].t !== 'solo' && (pl.length < 2 || s.opt.kc.length !== pl.length || s.opt.kc.some(x => x < 1))) return null; }
     if (o.ser && typeof o.ser === 'object') s.opt.ser = { r: int(o.ser.r, 0, 9), w: [0, 1].map(i => int(o.ser.w && o.ser.w[i], 0, 2)) };
     if (o.party && typeof o.party === 'object') { const tot = {}; pl.forEach(x => { tot[x] = int(o.party.tot && o.party.tot[x]); }); s.opt.party = { r: int(o.party.r, 0, 4), tot }; }
     return s;
   }
   function follow(raw) {
-    const s = clean(raw); if (!s || Q && Q.gid === s.gid) return false; const v = s.kind === 'bingo2' ? window.BINGO.VER : R.VER;
+    const s = clean(raw); if (!s || Q && Q.gid === s.gid) return false; const v = verOf(s.kind);
     if (s.kind === 'bingo2' && !s.pl.includes(mySlot()) && !s.pl.length) return false; if (s.opt.ver !== v) A.toast('방장과 앱 버전이 달라요. 새로고침해 주세요', 'warn'); start(s); return true;
   }
   function start(raw) {
     const spec = clean(raw); if (!spec) return; drop(); A.clearGames(); const o = spec.opt, m = o.m, D = MODES[spec.kind][m];
     Q = O().club = { spec, gid: spec.gid, g: spec.kind, m, o, D, lv: o.lv, pl: spec.pl, sd: o.sd, seed: spec.seed, party: !!o.party, t0: now(), over: false, shown: false, winner: -1, dead: {}, bonus: [], help: 0, tk: 0 };
-    Q.co = o.stage >= 0 || !!o.daily || D.pl === 'co' || D.pl === 'one' || !!D.co; Q.seat = Q.pl.indexOf(mySlot()); Q.run = spec.kind === 'bingo2' ? window.ClubBingo : Duel;
+    Q.co = o.stage >= 0 || !!o.daily || D.pl === 'co' || D.pl === 'one' || !!D.co; Q.seat = Q.pl.indexOf(mySlot()); Q.run = isPk(spec.kind) ? window.ClubPoker : spec.kind === 'bingo2' ? window.ClubBingo : Duel;
     O().kind = spec.kind; S().screen = 'club'; S().csheet = ''; Q.run.begin(Q); const sk = 'm-' + m; if (!M.g.seen[sk]) { M.g.seen[sk] = 1; M.save(); if (!multi() && Q.seat >= 0) S().csheet = 'how'; }
     if (Q.seat >= 0) { M.count('games'); if (D.v) M.count('var'); } clearInterval(Q.iv); Q.iv = setInterval(tick, 120); merge(); A.pushPresence(); A.render();
   }
@@ -117,9 +122,10 @@
     if (Q.party) { const p = o.party, rs = Q.run.rows(); Q.tot = {}; rs.forEach(r => { r.pt = r.v > 0 ? [5, 3, 2, 1][rs.findIndex(x => x.v === r.v)] || 1 : 0; Q.tot[r.slot] = int(p.tot[r.slot]) + r.pt; }); mid = p.r < 4; if (!mid) { const top = Math.max(...Object.values(Q.tot)), w = Q.pl.filter(s => Q.tot[s] === top); Q.wins = w; Q.winner = w.length === 1 ? w[0] : -1; Q.good = w.includes(me); } }
     Q.mid = mid; Q.rows = Q.run.rows();
     if (meIn && !mid) {
-      const cpu = Q.pl.some(isCpu), n = Q.pl.length, unit = Q.g === 'bingo2' ? 10000 : 5000, puz = Q.m === 'puz';
+      const cpu = Q.pl.some(isCpu), n = Q.pl.length, unit = Q.g === 'bingo2' ? 10000 : 5000, puz = Q.m === 'puz', pm = Q.run.money ? Q.run.money() : null; let paid = 0; // paid: 판마다 이미 주고받은 돈
       M.count(draw0 && !Q.co ? 'draws' : Q.good ? 'wins' : 'loses');
-      if (versus()) { const w = Q.wins.length; if (w && w < n) Q.delta = Q.good ? Math.round(o.stake * (n - w) / w) : -o.stake; if (Q.good) M.count('human'); }
+      if (pm) { Q.delta = pm.show; paid = pm.show - pm.pay; if (Q.good && Q.pl.filter(s => !isCpu(s)).length > 1) M.count('human'); }
+      else if (versus()) { const w = Q.wins.length; if (w && w < n) Q.delta = Q.good ? Math.round(o.stake * (n - w) / w) : -o.stake; if (Q.good) M.count('human'); }
       else if (Q.good) Q.delta = puz ? Q.pn * 2000 * Math.ceil(Q.lv / 2) : unit * Q.lv; if (!puz && Q.good) M.count(Q.m + 'win');
       if (o.stage >= 0 && Q.good) {
         const s = M.g.stars, old = s[o.stage] || 0; Q.fresh = !old; M.count('stage'); M.g.streak++;
@@ -127,8 +133,8 @@
         if (M.g.streak % 3 === 0) { const k = Math.random() < .5 ? 'hint' : 'undo'; M.d.tk[k]++; Q.bonus.push(`🎁 세 단계 연속 성공! ${M.HELP[k][0]}표 1장`); }
       } else if (o.stage >= 0) M.g.streak = 0;
       if (o.daily && Q.good) { M.count('daily'); const v = M.attend(); if (v) { Q.delta += v; Q.bonus.push(`🏆 오늘의 트로피! ${M.g.att.run}일째 +${M.won(v)}`); } }
-      if (Q.m === 'surv') { const k = o.sv + (Q.good ? 1 : 0); if (Q.good) Q.bonus.push(`🔥 ${k}연승! 다음 상대는 ${M.FOES[Math.min(9, k)].join(' ')}`); if (M.best('surv', k) && k > 1) Q.bonus.push('새 최고 연승 기록이에요!'); }
-      Q.run.record(Q); M.score((Q.good ? 100 : 20) * Math.ceil(Q.lv / 2) + pts); if (Q.delta) M.pay(Q.delta); M.save();
+      if (Q.m === 'surv') { const k = o.sv + (Q.good ? 1 : 0); if (Q.good) Q.bonus.push(`🔥 ${k}연승! ${isPk(Q.g) ? `다음은 ${Math.min(10, k + 1)}단계 실력이에요` : `다음 상대는 ${M.FOES[Math.min(9, k)].join(' ')}`}`); if (M.best('surv', k) && k > 1) Q.bonus.push('새 최고 연승 기록이에요!'); }
+      Q.run.record(Q); M.score((Q.good ? 100 : 20) * Math.ceil(Q.lv / 2) + pts); if (Q.delta - paid) M.pay(Q.delta - paid); M.save();
     }
     if (mid) { Q.nextAt = now() + 7000; Q.next = () => o.ser ? launch({ m: Q.m, lv: Q.lv, bo: 1, stage: -1, ser: { r: o.ser.r + 1, w: [0, 0] } }) : launch({ m: 'party', lv: Q.lv, stage: -1, ln: 3, cards: 1, party: { r: o.party.r + 1, tot: Q.tot } }); }
     A.pushPresence(); draw(); setTimeout(() => { if (Q === q) { Q.shown = true; draw(); } }, delay);
@@ -330,10 +336,10 @@
 
   // ==================== 화면 ====================
   const html = (sel, h) => { const e = root.querySelector(sel); if (e && e._h !== h) { e._h = h; e.innerHTML = h; } return e; };
-  const hue = () => Q.o.stage >= 0 ? M.stage(Q.o.stage).hue : { oth2: 158, omok2: 28, bingo2: 265 }[Q.g];
-  const title = () => Q.party ? `🎉 파티 ${Q.o.party.r + 1}/5 · ${Q.D.n}` : Q.o.stage >= 0 ? `${Q.D.i} ${Q.o.stage + 1}단계 ${M.stage(Q.o.stage).land[0]}` : Q.o.daily ? `📅 ${Q.g === 'bingo2' ? '오늘의 빙고' : '오늘의 묘수'}` : Q.m === 'surv' ? `🔥 ${Q.o.sv ? Q.o.sv + '연승 중' : '연승 도전'}` : `${Q.D.i} ${Q.D.n}`;
+  const hue = () => Q.o.stage >= 0 ? M.stage(Q.o.stage).hue : { oth2: 158, omok2: 28, bingo2: 265, poker2: 245, holdem2: 205 }[Q.g];
+  const title = () => Q.party ? `🎉 파티 ${Q.o.party.r + 1}/5 · ${Q.D.n}` : Q.o.stage >= 0 ? `${Q.D.i} ${Q.o.stage + 1}단계 ${M.stage(Q.o.stage).land[0]}` : Q.o.daily ? `📅 ${M.DAILY[Q.g]}` : Q.m === 'surv' && isPk(Q.g) ? `🔥 도장 깨기${Q.o.sv ? ` · ${Q.o.sv}연승 중` : ''}` : Q.m === 'surv' ? `🔥 ${Q.o.sv ? Q.o.sv + '연승 중' : '연승 도전'}` : `${Q.D.i} ${Q.D.n}`;
   function chips() {
-    const rs = Q.run.rows(), by = Q.pl.map(s => rs.find(r => r.slot === s)).filter(Boolean), t = Q.g !== 'bingo2' && Q.m !== 'puz' ? turnSlot() : Q.run.turn ? Q.run.turn() : -1, duel = Q.g !== 'bingo2' && Q.m !== 'puz'; if (by.length < 2) return '';
+    if (window.ClubPoker.table() && isPk(Q.g)) return ''; const rs = Q.run.rows(), by = Q.pl.map(s => rs.find(r => r.slot === s)).filter(Boolean), t = isDuel(Q.g) && Q.m !== 'puz' ? turnSlot() : Q.run.turn ? Q.run.turn() : -1, duel = isDuel(Q.g) && Q.m !== 'puz'; if (by.length < 2) return '';
     return `<div class="qz-chips">${by.map(r => `<div class="qz-chip${r.me ? ' me' : ''}${r.slot === t && !Q.over ? ' turn' : ''}" style="--pc:${isCpu(r.slot) && duel && Q.cfg.sides === 2 ? '#495057' : A.colorOf(r.slot)}">${face(r.slot)}<span>${esc(nameOf(r.slot))}</span><b>${duel && Q.cfg.sides === 2 ? `<i class="cb-mini s${r.side}"></i>` : ''}${r.txt}${Q.D.time ? ` <em data-clk="${r.side}">${A.fmt(Math.max(0, clock(r.side)))}</em>` : ''}${Q.o.ser ? ` · ${(Q.serW || {})[r.slot] ?? Q.o.ser.w[Q.pl.indexOf(r.slot)]}승` : ''}</b></div>`).join('')}</div>${duel && Q.cfg.g === 'oth' && Q.cfg.sides === 2 ? `<i class="cb-bar"><u style="width:${Q.st.count[0] / Math.max(1, Q.st.count[0] + Q.st.count[1]) * 100}%"></u></i>` : ''}`;
   }
   function render() {
@@ -359,39 +365,44 @@
   // ---------- 대기실 ----------
   const CNT = p => p === 2 ? '2명' : p === 4 ? '최대 4명' : p === 'team' ? '2 대 2' : p === 'one' ? '혼자' : '1~4명', LVN = k => k === 'bingo2' ? window.BINGO.LEVELS.slice(1).map(x => x.name) : null;
   function optionCard(host) {
-    const k = kind(), q = opt(), m = MODES[k][q.m], dot = M.dots(), h = !host && O().peers.find(p => p.presence.h && !p.sameTab), c = h && h.presence.c && h.presence.c.q, gm = c && Object.hasOwn(MODES[k], c.m) && MODES[k][c.m], bingo = k === 'bingo2', many = humans().length > 1;
-    const menu = [['map', '🗺️', '단계 지도'], ['daily', '📅', bingo ? '오늘의 빙고' : '오늘의 묘수'], ['rec', '🏅', '내 기록'], ['wheel', '🎡', '돌림판'], ['deco', '🎨', '꾸미기'], ['set', '⚙️', '설정']], f = M.FOES[q.lv - 1];
-    const lv = bingo ? `<div class="qz-seg">${LVN(k).map((n, i) => `<button class="${q.lv === i + 1 ? 'on' : ''}" data-b="lv:${i + 1}">${n}</button>`).join('')}</div>` : q.m === 'surv' || many && m.pl === 2 ? '' : `<div class="cb-lv"><button data-b="lv:${q.lv - 1}" ${q.lv > 1 ? '' : 'disabled'} aria-label="쉽게">◀</button><span><b>${q.m === 'puz' ? '🧩' : f[0]}</b><strong>${q.m === 'puz' ? `난이도 ${q.lv}` : `${q.lv}단계 ${f[1]}`}</strong><small>내 급수 ${M.rankOf(M.g.rate)}</small></span><button data-b="lv:${q.lv + 1}" ${q.lv < 10 ? '' : 'disabled'} aria-label="어렵게">▶</button></div>`;
-    const ex = bingo ? (m.cards ? `<div class="qz-seg">${[1, 2, 4].map(n => `<button class="${q.cards === n ? 'on' : ''}" data-b="cards:${n}">카드 ${n}장</button>`).join('')}</div>` : m.ln ? `<div class="qz-seg">${[1, 3, 5].map(n => `<button class="${q.ln === n ? 'on' : ''}" data-b="ln:${n}">${n}줄 먼저</button>`).join('')}</div>` : '') : m.bo && many ? `<div class="qz-seg">${['단판 승부', '3판 2승'].map((n, i) => `<button class="${q.bo === i ? 'on' : ''}" data-b="bo:${i}">${n}</button>`).join('')}</div>` : '';
-    return `<section class="card qz-opt">${host ? `<button class="qz-mode" data-b="sheet:mode"><b>${m.i}</b><span><strong>${m.n}</strong><small>${m.d}</small></span><em>바꾸기</em></button>${lv}${ex}` : `<p class="qz-wait"><b>방장을 기다리는 중</b>${gm ? `${gm.i} ${gm.n}${staked(c.m) ? ' · 판돈 ' + M.won(int(h.presence.c.stake, 1000, 100000)) : ''}` : '방장이 시작하면 바로 열려요.'}</p>`}
+    const k = kind(), q = opt(), m = MODES[k][q.m], dot = M.dots(), h = !host && O().peers.find(p => p.presence.h && !p.sameTab), c = h && h.presence.c && h.presence.c.q, gm = c && Object.hasOwn(MODES[k], c.m) && MODES[k][c.m], bingo = k === 'bingo2', pk = isPk(k), many = humans().length > 1;
+    const menu = [['map', '🗺️', '단계 지도'], ['daily', '📅', pk ? '오늘의 판' : M.DAILY[k]], ['rec', '🏅', '내 기록'], ['wheel', '🎡', '돌림판'], ['deco', '🎨', '꾸미기'], ['set', '⚙️', '설정']], f = M.FOES[q.lv - 1];
+    const lv = bingo ? `<div class="qz-seg">${LVN(k).map((n, i) => `<button class="${q.lv === i + 1 ? 'on' : ''}" data-b="lv:${i + 1}">${n}</button>`).join('')}</div>` : q.m === 'surv' || many && m.pl === 2 ? '' : `<div class="cb-lv"><button data-b="lv:${q.lv - 1}" ${q.lv > 1 ? '' : 'disabled'} aria-label="쉽게">◀</button><span><b>${q.m === 'puz' ? '🧩' : pk ? '🎚️' : f[0]}</b><strong>${q.m === 'puz' || pk ? `난이도 ${q.lv}` : `${q.lv}단계 ${f[1]}`}</strong><small>내 급수 ${M.rankOf(M.g.rate)}</small></span><button data-b="lv:${q.lv + 1}" ${q.lv < 10 ? '' : 'disabled'} aria-label="어렵게">▶</button></div>`;
+    const seg = (key, l, on, u) => `<div class="qz-seg">${l.map(n => `<button class="${n === on ? 'on' : ''}" data-b="${key}:${n}">${n}${u}</button>`).join('')}</div>`, pkEx = pk && m.t !== 'solo' && m.pl !== 'one' ? `<div class="pk-lb">${m.seats ? '' : `<span>자리</span>${seg('n', P26.filter(n => n <= (m.max || 6)), Math.min(q.n, m.max || 6), '명')}`}${m.t === 'cash' ? `<span>몇 판</span>${seg('hd', [5, 10, 20], q.hd, '판')}` : `<span>참가비</span><b>${M.won(A.stakeOf(k) * window.ClubPoker.FEE)}</b>`}</div>` : '';
+    const ex = pk ? pkEx : bingo ? (m.cards ? `<div class="qz-seg">${[1, 2, 4].map(n => `<button class="${q.cards === n ? 'on' : ''}" data-b="cards:${n}">카드 ${n}장</button>`).join('')}</div>` : m.ln ? `<div class="qz-seg">${[1, 3, 5].map(n => `<button class="${q.ln === n ? 'on' : ''}" data-b="ln:${n}">${n}줄 먼저</button>`).join('')}</div>` : '') : m.bo && many ? `<div class="qz-seg">${['단판 승부', '3판 2승'].map((n, i) => `<button class="${q.bo === i ? 'on' : ''}" data-b="bo:${i}">${n}</button>`).join('')}</div>` : '';
+    return `<section class="card qz-opt">${host ? `<button class="qz-mode" data-b="sheet:mode"><b>${m.i}</b><span><strong>${m.n}</strong><small>${m.d}</small></span><em>바꾸기</em></button>${lv}${ex}` : `<p class="qz-wait"><b>방장을 기다리는 중</b>${gm ? `${gm.i} ${gm.n}${staked(c.m) ? ' · 판돈 ' + M.won(int(h.presence.c.stake, 100, 100000)) : ''}` : '방장이 시작하면 바로 열려요.'}</p>`}
       <div class="qz-menu">${menu.map(([s, i, n]) => `<button data-b="sheet:${s}"><b>${i}</b>${n}${dot[s] ? '<i></i>' : ''}</button>`).join('')}</div></section>`;
   }
-  const staked = (m = opt().m) => { const D = MODES[kind()][m]; return !(D.co || D.pl === 'co' || D.pl === 'one'); };
+  const P26 = [2, 3, 4, 5, 6], staked = (m = opt().m) => { const D = MODES[kind()][m]; return !(D.co || D.pl === 'co' || D.pl === 'one'); }, stakeCard = n => staked() && (n > 1 || isPk(kind()) && MODES[kind()][opt().m].t !== 'solo'); // 포커 테이블은 혼자여도 판돈을 고른다
   const SHEETS = {
     mode: () => M.sheet('무엇을 할까요?', `<div class="qz-modes cb-modes">${Object.keys(modes()).map(k => `<button class="${opt().m === k ? 'on' : ''}" data-b="mode:${k}"><b>${modes()[k].i}</b><span>${modes()[k].n}</span><small>${modes()[k].d} <u>${CNT(modes()[k].pl)}</u></small></button>`).join('')}</div>`, 'modes'),
     how: () => { const m = Q ? Q.D : modes()[opt().m]; return M.sheet(`${m.i} ${m.n}`, `<ol class="cb-how">${m.how.map(x => `<li>${x}</li>`).join('')}</ol>${Q && Q.run.tips ? Q.run.tips() : ''}<button class="btn" data-b="sheet:">알겠어요</button>`); },
     quit: () => M.sheet('기권할까요?', '<p class="sub">기권하면 이 판은 지게 돼요.</p><div class="btns"><button class="btn ghost" data-b="sheet:">계속 하기</button><button class="btn" data-b="quit">기권하기</button></div>')
   };
+  Object.assign(SHEETS, window.ClubPoker.SHEETS);
   let shut = '';
   function sheets() { const k = S().csheet; if (!k) { shut = ''; return; } const h = SHEETS[k] ? SHEETS[k]() : M.sheets[k] ? M.sheets[k](O() && O().host && O().slot >= 0 && S().screen === 'lobby') : ''; if (!h) { S().csheet = ''; return; } A.app.insertAdjacentHTML('beforeend', h); if (shut === k) A.app.lastElementChild.classList.add('still'); shut = k; }
   function click(k, a, b) {
-    const s = S(); if (k === 'sheet') { s.csheet = a || ''; if (a) M.open(a); sfx()?.btn(); } else if (k === 'mode') { setOpt({ m: a }); s.csheet = ''; sfx()?.btn(); } else if (['lv', 'bo', 'ln', 'cards'].includes(k)) { setOpt({ [k]: +a }); sfx()?.tick(); }
+    const s = S(); if (k === 'sheet') { s.csheet = a || ''; if (a) M.open(a); sfx()?.btn(); } else if (k === 'mode') { setOpt({ m: a }); s.csheet = ''; sfx()?.btn(); } else if (['lv', 'bo', 'ln', 'cards', 'n', 'hd'].includes(k)) { setOpt({ [k]: +a }); sfx()?.tick(); }
     else if (k === 'stage') { if (+a > M.nextStage()) return; s.csheet = ''; sfx()?.btn(); hostStart({ stage: +a }); return; } else if (k === 'daily') { s.csheet = ''; hostStart({ daily: 1 }); return; }
     else if (M.act(k, a, b)) { if (k !== 'spin') sfx()?.tick(); if (Q && (k === 'set' || k === 'buy')) Q.view = null; } else if (!Q) return; else if (k === 'look') { Q.hide = true; } else if (k === 'back') { Q.hide = false; } else if (k === 'share') { sfx()?.btn(); Q.run.share(); return; } else if (!Q.run.act(k, a, b)) return;
     if (O()) A.render();
   }
   window.ClubUI = {
     init(api) {
-      A = api; esc = A.esc; M.init(api); window.ClubBingo.init({ A, O, S, M, sfx, now, int, get Q() { return Q; }, get root() { return root; }, isCpu, mySlot, nameOf, draw, pop, finish, multi, shareCanvas, html, josa, lead });
+      A = api; esc = A.esc; M.init(api); const x = { A, O, S, M, sfx, now, int, get Q() { return Q; }, get root() { return root; }, isCpu, mySlot, nameOf, draw, pop, finish, multi, shareCanvas, html, josa, lead, costOf, payHelp };
+      window.ClubBingo.init(x); window.ClubPoker.init(x);
       A.app.addEventListener('click', e => { const t = e.target.closest('[data-b],[data-c]'); if (!t || t.disabled) return; if (t.dataset.c != null) { if (e.detail === 0 && Q && S().screen === 'club') Q.run.tapCell(+t.dataset.c, +t.dataset.k || 0); return; } const [k, a, b] = t.dataset.b.split(':'); click(k, a, b); });
     },
-    isClub, MODES, hostStart, follow, drop, merge, render, optionCard, sheets, staked, clean, presence: () => Q.run.presence(), meta: M.presence, hostOpt: () => { const q = opt(); return { m: q.m, lv: q.lv }; },
+    isClub, MODES, hostStart, follow, drop, merge, render, optionCard, sheets, stakeCard, clean, presence: () => Q.run.presence(), meta: M.presence, hostOpt: () => { const q = opt(); return { m: q.m, lv: q.lv }; },
     learn: () => { if (O() && isClub(O().kind)) M.learn(O().peers); }, closeSheet() { if (!S().csheet) return false; S().csheet = ''; return true; }, _q: () => Q
   };
   const disc = (x, y, r, a, b) => `<circle cx="${x}" cy="${y + 1.5}" r="${r}" fill="${b}"/><circle cx="${x}" cy="${y}" r="${r}" fill="${a}"/>`, svg = s => `<svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true">${s}</svg>`;
   window.MG.games = Object.assign({
     oth2: { name: M.NAMES.oth2, max: 4, min: 1, icon: svg(`<rect x="1" y="1" width="28" height="28" rx="6" fill="#2b9a62"/><path d="M15 1v28M1 15h28" stroke="#1c6f45" stroke-width="1.5"/>${disc(8, 7.5, 5, '#fff', '#c9cedd')}${disc(22, 7.5, 5, '#23262f', '#000')}${disc(8, 21.5, 5, '#23262f', '#000')}${disc(22, 21.5, 5, '#fff', '#c9cedd')}`), desc: '묘수풀이, 넷이서 하기까지 12가지' },
     omok2: { name: M.NAMES.omok2, max: 4, min: 1, icon: svg(`<rect x="1" y="1" width="28" height="28" rx="6" fill="#e8b868"/><path d="M5 1v28M15 1v28M25 1v28M1 5h28M1 15h28M1 25h28" stroke="#a87432"/>${disc(5, 24, 4, '#23262f', '#000')}${disc(15, 14.5, 4, '#23262f', '#000')}${disc(25, 5, 4, '#23262f', '#000')}${disc(5, 5, 4, '#fff', '#c9cedd')}${disc(25, 24, 4, '#fff', '#c9cedd')}`), desc: '렌주, 육목, 묘수풀이까지 13가지' },
-    bingo2: { name: M.NAMES.bingo2, max: 4, min: 1, icon: svg('<circle cx="15" cy="16" r="13" fill="#5f3dc4"/><circle cx="15" cy="15" r="13" fill="#845ef7"/><circle cx="15" cy="14" r="8" fill="#fff"/><text x="15" y="18.5" text-anchor="middle" font-family="Jua" font-size="12" fill="#5f3dc4">B7</text>'), desc: '라이브, 그림, 계산 빙고까지 10가지' }
+    bingo2: { name: M.NAMES.bingo2, max: 4, min: 1, icon: svg('<circle cx="15" cy="16" r="13" fill="#5f3dc4"/><circle cx="15" cy="15" r="13" fill="#845ef7"/><circle cx="15" cy="14" r="8" fill="#fff"/><text x="15" y="18.5" text-anchor="middle" font-family="Jua" font-size="12" fill="#5f3dc4">B7</text>'), desc: '라이브, 그림, 계산 빙고까지 10가지' },
+    poker2: { name: M.NAMES.poker2, max: 4, min: 1, icon: svg(`<rect x="1" y="1" width="28" height="28" rx="6" fill="#18203f"/><g transform="rotate(-14 11 17)"><rect x="4" y="7" width="13" height="18" rx="2.5" fill="#fff"/><path d="M10.5 11 14 16l-3.500 5L7 16Z" fill="#e03131"/></g><g transform="rotate(12 19 16)"><rect x="13" y="6" width="13" height="18" rx="2.5" fill="#fff" stroke="#18203f"/><path d="M19.500 10c-4 3.500-5 5-5 6.700a2.300 2.300 0 0 0 4.200 1.300l-.7 2.500h3l-.7-2.500a2.300 2.300 0 0 0 4.200-1.300c0-1.700-1-3.200-5-6.700Z" fill="#18203f"/></g>`), desc: '하이로우, 바둑이, 괴물 잡기까지 14가지' },
+    holdem2: { name: M.NAMES.holdem2, max: 4, min: 1, icon: svg(`<circle cx="15" cy="15" r="14" fill="#1d45b0"/><circle cx="15" cy="15" r="12" fill="none" stroke="#fff" stroke-width="4" stroke-dasharray="6.300 6.260"/><circle cx="15" cy="15" r="8.500" fill="#fff"/><text x="15" y="19.500" text-anchor="middle" font-family="Jua" font-size="12.500" fill="#1d45b0">A</text>`), desc: '오마하, 숏덱, 토너먼트까지 14가지' }
   }, window.MG.games);
 })();
