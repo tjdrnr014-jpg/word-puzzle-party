@@ -1,0 +1,66 @@
+/* 비시바시게임 화면. 창과 대기실 카드는 quiz.css 의 qz- 스타일을 같이 쓴다 */
+.bs{touch-action:none}.bs [hidden]{display:none!important}
+.bs .top .home,.bs .top>*{flex-shrink:0}.bs .top{padding-right:62px}
+@media(max-width:380px){.bs .top{gap:5px;padding-right:58px}}
+.bs-h{letter-spacing:1px}
+.bs .qz-chip.tm0{background:#ffe3e3}.bs .qz-chip.tm1{background:#dbeafe}
+.bs-time{margin:3px 12px 7px;display:block}.bs-time::after{transition:none}
+.bs-scr{flex:1;min-height:0;overflow:hidden;margin:0 8px;border-radius:22px;border:4px solid #2b2140;background:#2b2140;box-shadow:0 0 0 3px rgba(255,255,255,.35)}
+.bs-scr canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.bs-goal{position:absolute;left:10px;right:10px;bottom:8px;display:flex;align-items:center;gap:8px;font:16px "Jua";color:#fff;text-shadow:0 1px 3px #000}.bs-goal i{flex:1;height:14px;border-radius:7px;background:rgba(43,33,64,.6);border:2px solid #fff;overflow:hidden}.bs-goal u{display:block;height:100%;background:#ff922b}.bs-goal.ok u{background:#51cf66}.bs-goal b{font-weight:400;background:rgba(43,33,64,.75);border-radius:9px;padding:1px 8px}
+
+.bs-btns{flex:none;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;width:100%;max-width:620px;margin:0 auto;padding:10px 8px max(12px,env(safe-area-inset-bottom));height:clamp(118px,21dvh,190px)}
+.bs-b{position:relative;padding:0;touch-action:none;-webkit-tap-highlight-color:transparent;display:grid;place-items:center;height:100%;min-height:0}
+.bs-dome{position:relative;display:block;height:min(84%,106px);width:min(94%,150px);border-radius:50%/50%;background:radial-gradient(ellipse at 50% 22%,rgba(255,255,255,.75) 0 9%,transparent 34%),var(--c);box-shadow:0 13px 0 var(--k),0 13px 0 4px #2b2140,inset 0 -8px 14px rgba(0,0,0,.18),inset 0 0 0 4px rgba(43,33,64,.9);margin-bottom:14px;font-style:normal;transition:transform .05s}
+.c0{--c:#ff4d5e;--k:#b3202f}.c1{--c:#ffc91f;--k:#c98a00}.c2{--c:#2f8dff;--k:#1a56b8}
+.bs-b.on .bs-dome{transform:translateY(10px);box-shadow:0 3px 0 var(--k),0 3px 0 4px #2b2140,inset 0 0 0 4px rgba(43,33,64,.9),0 0 26px 6px var(--c);filter:brightness(1.12)}
+.bs-dome u{position:absolute;inset:0;display:grid;place-items:center;text-decoration:none;font:clamp(22px,7.4vw,34px)/1 "Jua";color:#fff;-webkit-text-stroke:5px #2b2140;paint-order:stroke fill;white-space:nowrap}
+.long .bs-dome u{font-size:clamp(18px,5.6vw,27px)}
+.emo .bs-dome u{font:clamp(34px,11vw,46px)/1 sans-serif;-webkit-text-stroke:0}
+.bs-dome em{position:absolute;left:0;right:0;top:-3px;text-align:center;font:normal clamp(15px,4.6vw,22px)/1 sans-serif}
+.bs-b.dim{opacity:.42}
+.s-jelly{border-radius:26px!important;opacity:.93;background:linear-gradient(rgba(255,255,255,.6),transparent 45%),var(--c)!important}
+.s-heart{border-radius:44% 44% 50% 50%/36% 36% 64% 64%!important}
+.s-fruit{background:radial-gradient(circle at 28% 24%,rgba(255,255,255,.8) 0 7%,transparent 12%),radial-gradient(circle,rgba(0,0,0,.16) 0 2px,transparent 2.5px) 0 0/16px 16px,var(--c)!important}
+.s-paw{background:radial-gradient(ellipse at 50% 62%,#ffd1dc 0 27%,transparent 28%),radial-gradient(circle at 24% 34%,#ffd1dc 0 9%,transparent 10%),radial-gradient(circle at 76% 34%,#ffd1dc 0 9%,transparent 10%),var(--c)!important}
+.s-donut{background:radial-gradient(circle at 30% 22%,#fff 0 3%,transparent 4%),radial-gradient(circle at 74% 30%,#fff3bf 0 3%,transparent 4%),radial-gradient(circle at 22% 68%,#b2f2bb 0 3%,transparent 4%),radial-gradient(circle at 80% 70%,#fff 0 3%,transparent 4%),radial-gradient(ellipse,#f3d3a4 0 22%,var(--k) 23% 26%,transparent 27%),var(--c)!important}
+.s-flower{background:repeating-conic-gradient(rgba(255,255,255,.3) 0 22.5deg,transparent 22.5deg 45deg),var(--c)!important}
+.s-robot{border-radius:16px!important;background:linear-gradient(90deg,rgba(255,255,255,.35) 0 8%,transparent 8% 92%,rgba(255,255,255,.35) 92%),repeating-linear-gradient(transparent 0 8px,rgba(0,0,0,.1) 8px 10px),var(--c)!important}
+.s-gold{background:radial-gradient(ellipse at 50% 20%,#fff 0 9%,transparent 34%),radial-gradient(ellipse,var(--c) 0 56%,transparent 57%),linear-gradient(135deg,#fff3bf,#f59f00 45%,#ffe066 60%,#d9730d)!important}
+
+.bs-over{position:absolute;inset:0;display:grid;place-items:center;background:rgba(30,20,60,.55);padding:10px;z-index:4}.p-wait{background:rgba(30,20,60,.3)}.p-res,.p-pick{background:linear-gradient(hsl(var(--hue) 60% 42%),hsl(var(--hue) 65% 26%));place-items:center}
+.bs-in{text-align:center;color:#2b2140;background:#fff;border:5px solid #2b2140;border-radius:26px;padding:12px 18px 14px;width:min(94%,360px);box-shadow:0 8px 0 rgba(0,0,0,.35);animation:bsIn .38s cubic-bezier(.2,1.6,.4,1)}@keyframes bsIn{from{transform:scale(.2) rotate(-14deg);opacity:0}}
+.bs-in small{font:15px "Jua";background:#e7e2ff;border-radius:99px;padding:2px 12px}.c-mash small{background:#ffd8d8}.c-time small{background:#d3f9d8}.c-fast small{background:#fff3bf}.c-brain small{background:#d0ebff}
+.bs-in .em{display:block;font:clamp(50px,11dvh,84px)/1.2 sans-serif;animation:bsJig .5s infinite alternate}@keyframes bsJig{from{transform:rotate(-8deg)}to{transform:rotate(8deg) scale(1.08)}}
+.bs-in h2{margin:0;font:clamp(28px,8.6vw,38px)/1.15 "Jua"}.bs-in p{margin:4px 0 8px;font:clamp(18px,5.2vw,22px)/1.3 "Jua";word-break:keep-all}.bs-in em{font:15px "Jua";color:#7a7392}.bs-in strong{display:inline-block;font:20px "Jua";background:#ff4d5e;color:#fff;border-radius:12px;padding:3px 14px}
+.bs-sit{position:absolute;bottom:12px;font:18px "Jua";background:#2b2140;border-radius:12px;padding:4px 14px}
+.bs-end{font:clamp(40px,14vw,68px) "Jua";color:#ffe066;-webkit-text-stroke:9px #2b2140;paint-order:stroke fill;animation:bsIn .3s cubic-bezier(.2,1.6,.4,1);text-align:center}.bs-end:not(:only-child){font-size:30px}
+.bs-res{width:100%;max-width:440px;display:grid;gap:7px;text-align:center;position:relative}.bs-res h3{margin:0;font:clamp(22px,6.4vw,28px) "Jua"}.bs-res h3 small{font-size:15px;background:#ff4d5e;border-radius:9px;padding:1px 8px}
+.bs-row{display:flex;align-items:center;gap:8px;background:#fff;color:#2b2140;border-radius:16px;border-left:7px solid var(--pc);padding:4px 12px 4px 6px;text-align:left;font-family:"Jua";animation:bsRow .35s calc(var(--i)*.1s) backwards}.bs-row.me{box-shadow:0 0 0 3px #ffd43b}@keyframes bsRow{from{transform:translateX(60%);opacity:0}}
+.bs-row>i{font:normal 25px "Jua";width:30px;text-align:center}.bs-row .qz-face{width:42px;height:42px}.bs-row>span:not(.qz-face){flex:1;min-width:0;font-size:17px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.bs-row small{display:block;font-size:16px;color:#6d6687}.bs-row strong{font:24px "Jua";color:#e8590c}.bs-row>b{font:24px "Jua";background:#ece8ff;border-radius:10px;min-width:44px;text-align:center;padding:1px 6px}
+.bs-row em,.bs-ts b{font:normal 12px "Jua";color:#fff;border-radius:7px;padding:1px 6px;margin-right:4px}.t0{background:#ff4d5e}.t1{background:#2f8dff}
+.bs-res .ok,.bs-res .no{margin:0;font:21px "Jua";color:#ffe066}.bs-res .no{color:#ffc9c9}
+.bs-res.one{justify-items:center}.bs-res.one .qz-face{width:clamp(80px,17dvh,130px);height:clamp(80px,17dvh,130px)}.bs-res .v{font:clamp(34px,11vw,50px)/1.1 "Jua"}
+.stamp{position:absolute;right:8%;top:22%;font:normal 88px/1 "Jua";-webkit-text-stroke:9px #fff;paint-order:stroke fill;transform:rotate(12deg);animation:bsStamp .35s .25s cubic-bezier(.3,1.5,.5,1) backwards}@keyframes bsStamp{from{transform:scale(3.500) rotate(-30deg);opacity:0}}
+.gS{color:#f08c00}.gA{color:#e03131}.gB{color:#1971c2}.gC{color:#2f9e44}.gD{color:#868e96}
+.bs-pick{width:100%;display:grid;gap:12px}.bs-pick p{margin:0;display:flex;align-items:center;justify-content:center;gap:10px;font:20px/1.3 "Jua"}.bs-pick p b{color:#ffe066;font-weight:400}.bs-pick .qz-face{width:62px;height:62px}
+.bs-pick>div{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.bs-pick>div span{background:#fff;color:#2b2140;border-radius:18px;border:5px solid var(--c);padding:12px 3px;text-align:center;font:clamp(14px,4.2vw,18px)/1.25 "Jua";word-break:keep-all;transition:.2s}.bs-pick>div b{display:block;font:46px/1.2 sans-serif}.bs-pick small{display:block;color:#7a7392;font-size:13px}.bs-pick .on{transform:scale(1.1);background:#fff3bf}.bs-pick .off{opacity:.35}
+.bs-left{display:block;height:9px;border-radius:5px;background:#ffe066;justify-self:start}
+
+.bs-fin .amt{margin:0}.bs-fin .rank small small{font-size:12px}.bs-ts{text-align:center;font:22px "Jua";margin:2px 0 8px}.bs-ts b{font-size:19px;padding:3px 12px}
+.bs-log{display:flex;flex-wrap:wrap;justify-content:center;gap:4px;margin:4px 0}.bs-log span{background:#fff;border-radius:10px;padding:2px 5px;font:19px/1.1 sans-serif;text-align:center;min-width:36px}.bs-log small{display:block;font:12px "Jua"}
+.bs-pen{display:flex;align-items:center;gap:10px;background:#fff0f6;border:3px dashed #f06595;border-radius:16px;padding:6px 12px;margin-top:8px}.bs-pen .qz-face{width:46px;height:46px}.bs-pen span:last-child{flex:1;font:17px/1.3 "Jua";word-break:keep-all}.bs-pen b{display:block;color:#c2255c;font-weight:400;font-size:15px}
+
+.bs-nums{display:flex;align-items:center;gap:7px;font:14px "Jua"}.bs-nums span{flex:none;color:var(--muted)}.bs-nums .qz-seg{flex:1}.bs-nums .qz-seg button{height:32px;font-size:15px}.bs-nums button:disabled{opacity:.35}
+.bs-tower{display:grid;gap:5px;background:linear-gradient(#364fc7,#74c0fc);border-radius:18px;padding:8px 26px 8px 46px;position:relative}.bs-tower>i{position:absolute;left:9px;top:8px;font:normal 26px sans-serif}
+.bs-fl{display:flex;align-items:center;gap:8px;height:52px;border-radius:12px;background:hsl(var(--h) 75% 88%);border:3px solid #2b2140;padding:0 10px;font:16px "Jua";color:#2b2140}.bs-fl b{font-weight:400;font-size:19px;min-width:46px;text-align:left}.bs-fl span{flex:1;font:22px sans-serif;letter-spacing:2px;white-space:nowrap}.bs-fl em{font-style:normal;color:#d9480f;white-space:nowrap}.bs-fl:disabled{opacity:.62}.bs-fl.cur{background:#ffe066;animation:bsGlow .6s infinite alternate;opacity:1}@keyframes bsGlow{to{box-shadow:0 0 0 4px #fff}}
+.bs-today{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;margin:0}.bs-today span{background:#fff;border-radius:11px;padding:4px 1px;text-align:center;font:11.5px/1.2 "Jua";word-break:keep-all}.bs-today b{display:block;font:24px/1.25 sans-serif}
+.qz-tabs.bs-cats button{height:50px;font-size:13px;line-height:1.3;letter-spacing:-.4px}
+.bs-dex{display:grid;gap:6px}.bs-dex button{position:relative;display:grid;grid-template-columns:46px 1fr;column-gap:8px;text-align:left;background:#fff;border-radius:14px;padding:6px 52px 6px 8px}.bs-dex b{grid-row:1/4;font:34px/1 sans-serif;align-self:center;text-align:center}.bs-dex span{font:18px/1.25 "Jua"}.bs-dex small{font-size:13px;line-height:1.3;color:var(--muted)}.bs-dex em{font:13px "Jua";color:#e8590c}.bs-dex .gr{position:absolute;right:14px;top:50%;transform:translateY(-50%);font:normal 34px "Jua"}
+.bs-skins{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}.bs-skins button{background:#e4e8f8;border:3px solid transparent;border-radius:14px;padding:8px 3px 6px;line-height:1.25}.bs-skins .on{background:#fff;border-color:var(--ink)}.bs-skins button:disabled{opacity:.5}.bs-skins b{display:block;font:15px "Jua"}.bs-skins small{font-size:12px;color:var(--muted)}
+.bs-mini{display:flex;justify-content:center;gap:5px;margin-bottom:6px}.bs-mini .bs-dome{width:29px;height:24px;margin:0 0 5px;box-shadow:0 4px 0 var(--k),inset 0 0 0 1.5px #2b2140}.bs-mini .bs-dome u{font:13px sans-serif;-webkit-text-stroke:0}
+.bs-mini.big{gap:14px;margin:4px 0 8px}.bs-mini.big .bs-dome{width:78px;height:56px;box-shadow:0 8px 0 var(--k),inset 0 0 0 3px #2b2140;margin-bottom:8px}.bs-mini.big u{font:20px "Jua";-webkit-text-stroke:4px #2b2140}
+.bs-now{display:flex;gap:12px;align-items:center;margin:0;background:#fff;border-radius:14px;padding:8px 12px;line-height:1.35}.bs-now b{font:36px sans-serif}.bs-now strong{display:block;font:18px "Jua"}
+.g-bishi{background:#e5dbff}
+@media(max-height:700px){.bs-fin .res>:first-child{zoom:.72}.bs-fin .amt{font-size:26px}.bs-fin .bs-log{display:none}.bs-fin .qz-ranks .rank{padding-block:1px;margin-bottom:3px}.bs-fin .qz-act{margin:4px 0 8px}.bs-fin .btns .btn{height:48px}.bs-btns{height:116px;padding-top:6px}.bs-fl{height:44px}.bs-row .qz-face{width:34px;height:34px}.bs-row{padding-block:2px}.bs-res{gap:5px}}
+@media(prefers-reduced-motion:reduce){.bs-in .em,.bs-fl.cur{animation:none}}
