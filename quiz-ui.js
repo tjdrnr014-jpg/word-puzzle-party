@@ -10,7 +10,7 @@
     bland: { n: '블록 땅따먹기', i: '🏴', d: '완성한 낱말 칸이 내 땅이 돼요', tab: 0, base: 'land', blk: 1, board: 1, tp: 1, how: ['한 판을 나눠 채워요. 완성한 낱말의 칸은 내 땅이에요.', '겹치는 칸은 나중에 완성한 사람이 가져가요.', '판이 다 차면 땅이 넓은 사람이 이겨요.'] },
     wheel: { n: '낱말 바퀴', i: '🎯', d: '바퀴의 글자를 이어 숨은 낱말 찾기', tab: 0, coop: 1, how: ['바퀴의 글자를 손가락으로 죽 이어 낱말을 만드세요.', '하나씩 누른 다음 가운데 확인을 눌러도 돼요.', '빈칸에 맞는 낱말이면 칸이 채워지고, 사전에 있는 다른 낱말이면 보너스 점수를 받아요.'] },
     group: { n: '끼리끼리', i: '🧺', d: '같은 종류 낱말을 네 개씩 묶기', tab: 0, coop: 1, how: ['섞여 있는 낱말에서 같은 종류 네 개를 고르세요.', '네 개를 고르고 묶기를 누르면 맞는지 알려 드려요.', '세 개만 맞으면 하나가 다르다고 알려 드려요. 틀려도 계속할 수 있어요.'] },
-    find: { n: '낱말 찾기', i: '🔍', d: '글자판에 숨은 낱말을 줄 그어 찾기', tab: 0, tp: 1, how: ['글자판에서 아래 낱말을 찾아 손가락으로 줄을 그으세요.', '가로, 세로, 대각선으로 숨어 있어요.', '긴 낱말을 찾을수록 점수가 커요.'] },
+    find: { n: '낱말 찾기', i: '🔍', d: '글자판에 숨은 낱말을 줄 그어 찾기', tab: 0, tp: 1, how: ['무슨 낱말이 숨었는지는 안 알려 줘요. 글자판에서 직접 찾아 손가락으로 줄을 그으세요.', '가로, 세로, 대각선으로 숨어 있어요. 막히면 [첫 글자 보기]를 누르세요.', '긴 낱말을 찾을수록 점수가 커요.'] },
     cross: { n: '뜻풀이 십자말', i: '🧩', d: '뜻을 읽고 다 함께 칸을 채워요', tab: 1, board: 1, coop: 1, tp: 1, how: ['뜻을 읽고 아래 글자 블록으로 답을 쓰세요.', '가짜 글자도 섞여 있어요.', '막히면 힌트를 쓰세요. 40초 동안 막히면 반값이에요.'] },
     race: { n: '먼저 풀기', i: '🏁', d: '같은 십자말을 각자! 먼저 끝내면 승리', tab: 1, board: 1, tp: 1, how: ['모두 똑같은 십자말을 따로 풀어요.', '가장 먼저 끝낸 사람이 이겨요. 틀리면 3초 쉬어요.'] },
     land: { n: '땅따먹기 십자말', i: '🚩', d: '맞힌 칸은 내 땅. 겹친 칸은 뺏을 수 있어요', tab: 1, board: 1, tp: 1, how: ['한 십자말을 나눠 풀어요. 맞힌 칸은 내 땅이에요.', '겹치는 칸은 나중에 맞힌 사람이 가져가요.'] },
@@ -611,7 +611,8 @@
     const line = (a, b, col, o) => { const p = k => [(k % G.N + .5) * cs, (Math.floor(k / G.N) + .5) * cs], [x1, y1] = p(a), [x2, y2] = p(b); return `<line x1="${x1}" y1="${y1}" x2="${x2 + .01}" y2="${y2}" stroke="${col}" stroke-width="${cs * .74}" stroke-linecap="round" opacity="${o}"/>`; };
     const col = i => Q.pl.length > 1 && Q.solved.has(i) ? A.colorOf(Q.solved.get(i).s) : FIND_COL[i % FIND_COL.length];
     el.lastChild.innerHTML = Q.words.map((o, i) => Q.solved.has(i) || Q.over ? line(o.at[0], o.at[o.at.length - 1], col(i), Q.solved.has(i) ? .55 : .2) : '').join('') + (Q.drag && Q.drag.to != null ? line(Q.drag.from, Q.drag.to, '#ffd43b', .7) : '') + (Q.peek != null && !Q.solved.has(Q.peek) ? line(Q.words[Q.peek].at[0], Q.words[Q.peek].at[0], '#ff6b6b', .7) : '');
-    put('.qz-fwords', Q.words.map((o, i) => `<span class="${Q.solved.has(i) ? 'ok' : ''}" ${Q.solved.has(i) ? `style="--pc:${Q.pl.length > 1 ? A.colorOf(Q.solved.get(i).s) : '#2f9e44'}"` : ''}>${Q.lv < 3 || Q.solved.has(i) || Q.over ? o.w : Z.chosung(o.w)}</span>`).join('') + (Q.over || O().slot < 0 ? '' : `<button data-q="peek" ${Q.used.letter < 3 ? '' : 'disabled'}>첫 글자 보기 <small>1,000원 · ${3 - Q.used.letter}번</small></button>`));
+    // 무엇을 찾을지는 알려 주지 않는다. 판이 끝난 뒤에만 답을 모두 보여 준다
+    put('.qz-fwords', (Q.over ? Q.words : []).map((o, i) => `<span class="${Q.solved.has(i) ? 'ok' : ''}" ${Q.solved.has(i) ? `style="--pc:${Q.pl.length > 1 ? A.colorOf(Q.solved.get(i).s) : '#2f9e44'}"` : ''}>${o.w}</span>`).join('') + (Q.over || O().slot < 0 ? '' : `<button data-q="peek" ${Q.used.letter < 3 ? '' : 'disabled'}>첫 글자 보기 <small>1,000원 · ${3 - Q.used.letter}번</small></button>`));
   }
   function dragCell(e) { const g = root.querySelector('.qz-grid'); if (!g) return null; const r = g.getBoundingClientRect(), N = Q.grid.N, x = Math.floor((e.clientX - r.left) / r.width * N), y = Math.floor((e.clientY - r.top) / r.height * N); return x < 0 || y < 0 || x >= N || y >= N ? null : y * N + x; }
   function dragLine(a, b) { // 가로 · 세로 · 대각선에 가장 가까운 줄로 맞춘다
@@ -624,7 +625,7 @@
     const at = dragLine(d.from, d.to), k = at.join(), text = at.map(i => Q.grid.g[i]).join(''), rev = [...text].reverse().join('');
     const i = Q.words.findIndex((o, j) => !Q.solved.has(j) && (o.at.join() === k || o.at.slice().reverse().join() === k || o.w === text || o.w === rev));
     if (i >= 0) { right(Q.words[i].w); claim(i, O().slot, Math.max(1, now() - Q.t0)); if (Q.peek === i) Q.peek = null; A.pushPresence(); check(); }
-    else if (at.length > 1) { Q.combo = 0; sfx()?.unplace(); }
+    else if (at.length > 1) { Q.combo = 0; sfx()?.unplace(); const w = [text, rev].find(x => Z.topicOf(x)); if (w && !Q.words.some(o => o.w === w)) A.toast(`'${w}'도 낱말이지만 이번에 숨긴 낱말은 아니에요`); }
     draw();
   }
 
