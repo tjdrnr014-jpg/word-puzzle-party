@@ -108,7 +108,7 @@
     const spec = clean(raw); if (!spec) return; drop(); A.clearGames(); const o = spec.opt, m = o.m, D = MODES[spec.kind][m];
     Q = O().club = { spec, gid: spec.gid, g: spec.kind, m, o, D, lv: o.lv, pl: spec.pl, sd: o.sd, seed: spec.seed, party: !!o.party, t0: now(), over: false, shown: false, winner: -1, dead: {}, bonus: [], help: 0, tk: 0 };
     Q.co = o.stage >= 0 || !!o.daily || D.pl === 'co' || D.pl === 'one' || !!D.co; Q.seat = Q.pl.indexOf(mySlot()); Q.run = isTb(spec.kind) ? TB : isPk(spec.kind) ? window.ClubPoker : spec.kind === 'bingo2' ? window.ClubBingo : Duel;
-    O().kind = spec.kind; S().screen = 'club'; S().csheet = ''; Q.run.begin(Q); const sk = 'm-' + m; if (!M.g.seen[sk]) { M.g.seen[sk] = 1; M.save(); if (!multi() && Q.seat >= 0) S().csheet = 'how'; }
+    O().kind = spec.kind; S().screen = 'club'; S().csheet = ''; window.Manual.reset(); Q.run.begin(Q); const sk = 'm-' + m; if (!M.g.seen[sk]) { M.g.seen[sk] = 1; M.save(); if (!multi() && Q.seat >= 0) S().csheet = 'how'; }
     if (Q.seat >= 0) { M.count('games'); if (D.v) M.count('var'); } clearInterval(Q.iv); Q.iv = setInterval(tick, 120); merge(); A.pushPresence(); A.render();
   }
   function drop() { if (Q) { clearInterval(Q.iv); if (Q.run.drop) Q.run.drop(); } Q = null; if (O()) O().club = null; }
@@ -187,7 +187,7 @@
       return pass + (s === mySlot() ? `내 차례예요${st.left === 2 && Q.cfg.rule === 'six' ? ' (두 알)' : ''}` : `${nameOf(s)} 생각 중…`);
     },
     board: stage => { const v = Q.view && Q.view.stage === stage ? Q.view : Q.view = View(stage); v.sync(); },
-    foot, act, tapCell, share, headline() {
+    foot, act, tapCell, share, tip, headline() {
       if (Q.m === 'puz') return Q.pl.length > 1 && !Q.co ? '' : Q.good ? `${Q.pn}문제를 풀었어요!` : '아쉬워요'; const st = Q.st; if (Q.dead[Q.pl.find(s => s !== mySlot())]) return '상대가 기권했어요'; return st.why === 'time' ? '시간이 다 됐어요' : st.why === 'cap' ? '다섯 번 따냈어요' : Q.cfg.g === 'oth' ? st.count.join(' : ') : Q.cfg.rule === 'many' ? st.count.join(' : ') + '점' : `${st.n}수`;
     },
     canReview: () => Q.m !== 'puz' && Q.st.log.length > 1
@@ -310,6 +310,16 @@
     return { stage, cfg: c, q, sync, shake(i) { el[i]?.animate([{ transform: 'none' }, { transform: 'translateX(-4px)' }, { transform: 'translateX(4px)' }, { transform: 'none' }], { duration: 120, iterations: 2 }); } };
   }
 
+  // ---------- 지금 할 일 한 줄 ----------
+  function tip() {
+    if (Q.over || Q.rev) return ''; if (Q.seat < 0) return '구경하는 중이에요'; const oth = Q.cfg.g === 'oth', r = Q.cfg.rule, pick = needOk() && Q.pend >= 0;
+    if (Q.m === 'puz') return Q.done ? '다 풀었어요! 다른 사람을 기다려요' : Q.tip >= 0 ? '반짝이는 자리가 <b>답</b>이에요. 눌러서 둬 보세요' : pick ? '[여기에 두기]를 누르면 놓여요' : oth ? '끝까지 이기는 <b>단 한 자리</b>를 찾으세요' : '둘 때마다 <b>네 알</b>을 만들어 계속 공격하세요';
+    if (Q.st.over) return ''; if (!myTurn()) return Q.pl.length > 2 ? '지금은 남의 차례예요. 다음에 둘 곳을 찾아 두세요' : '상대가 두는 중이에요. 다음에 둘 곳을 찾아 두세요'; if (pick) return '자리를 고쳐도 돼요. 좋으면 <b>[여기에 두기]</b>'; if (Q.tip >= 0) return '반짝이는 자리가 좋아요';
+    if (oth) return r === 'anti' ? '점이 있는 칸에 두세요. 돌이 <b>적은 쪽</b>이 이겨요' : Q.cfg.stars.length ? '점이 있는 칸에 두세요. <b>별 칸</b>은 3점이에요' : M.d.dots ? '<b>점이 있는 칸</b>에 두면 사이에 낀 돌이 내 색으로 바뀌어요' : '상대 돌을 <b>내 돌 사이에 끼우는</b> 칸에 두세요';
+    return r === 'drop' ? '줄을 누르면 돌이 떨어져요. <b>네 알</b>을 먼저 이으세요' : r === 'six' ? `${Q.st.left === 2 ? '이번에 <b>두 알</b>을 둬요. ' : ''}여섯 알을 먼저 이으면 이겨요` : r === 'many' ? '<b>세 알</b>부터 점수예요. 길게 이을수록 커요' : r === 'pente' ? '다섯 알을 잇거나 상대 <b>두 알을 끼워</b> 따내세요' : r === 'renju' && Q.cfg && !turnSide() ? '다섯 알을 이으세요. 흑은 <b>✕ 자리</b>에 못 둬요' : '<b>다섯 알</b>을 먼저 이으세요. 상대가 세 알을 이으면 막으세요';
+  }
+  const turnSide = () => Q.st.turn;
+
   // ---------- 아래 단추 ----------
   function foot() {
     const rv = Q.rev, b = (a, t, s = '', off, cls = '') => `<button data-b="${a}" class="${cls}" ${off ? 'disabled' : ''}><b>${t}</b>${s ? `<small>${s}</small>` : ''}</button>`;
@@ -350,12 +360,12 @@
   }
   function render() {
     const app = A.app; root = app.querySelector('.cb');
-    if (!root || root.dataset.gid !== Q.gid) { app.innerHTML = `<div class="qz cb" data-gid="${esc(Q.gid)}"><div class="top slim"></div><div class="qz-p"></div><div class="cb-call"></div><div class="cb-stage"></div><div class="cb-foot"></div><div class="qz-pop" aria-live="polite"></div><div class="qz-ink" hidden></div><div class="qz-ice" hidden></div><div class="qz-count" hidden></div></div>`; root = app.firstElementChild; Q.view = null; }
+    if (!root || root.dataset.gid !== Q.gid) { app.innerHTML = `<div class="qz cb" data-gid="${esc(Q.gid)}"><div class="top slim"></div><div class="qz-p"></div><div class="cb-call"></div><div class="cb-stage"></div><div class="cb-guide"></div><div class="cb-foot"></div><div class="qz-pop" aria-live="polite"></div><div class="qz-ink" hidden></div><div class="qz-ice" hidden></div><div class="qz-count" hidden></div></div>`; root = app.firstElementChild; Q.view = null; }
     if (Q.view && Q.view.cfg && Q.view.cfg !== Q.cfg) Q.view = null; const showRes = Q.shown && !Q.hide && !Q.rev && !S().csheet; for (let e = root.nextSibling, n; e; e = n) { n = e.nextSibling; if (!(showRes && e === Q.resEl)) e.remove(); }
     root.className = `qz cb ${Q.g} m-${Q.m}${M.d.night ? ' night' : ''}`; root.style.cssText = `--hue:${hue()};${M.stoneCss(M.d.use.stone)}`;
-    html('.top', `<button class="home" id="home" aria-label="대기실로"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linejoin="round"><path d="M3 11 12 3l9 8v10h-6v-6H9v6H3z"/></svg></button><span class="time" id="cbTime"></span><button class="sndbtn" data-b="sheet:how" aria-label="놀이 방법">❔</button><button class="sndbtn" data-b="sheet:set" aria-label="설정">⚙️</button><i class="tg-gap"></i>${A.sndBtn()}`);
+    html('.top', `<button class="home" id="home" aria-label="대기실로"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linejoin="round"><path d="M3 11 12 3l9 8v10h-6v-6H9v6H3z"/></svg></button><span class="time" id="cbTime"></span><button class="sndbtn" data-b="sheet:how" aria-label="설명서">❔</button><button class="sndbtn" data-b="sheet:set" aria-label="설정">⚙️</button><i class="tg-gap"></i>${A.sndBtn()}`);
     html('.qz-p', `<div class="qz-name"><b>${title()}</b><span>${esc(Q.run.status())}</span></div>${chips()}`); root.querySelector('.cb-foot')._k = 1;
-    if (Q.run.call) html('.cb-call', Q.run.call()); html('.cb-foot', Q.run.foot()); Q.run.board(root.querySelector('.cb-stage')); live(); if (showRes) result(); sheets();
+    if (Q.run.call) html('.cb-call', Q.run.call()); html('.cb-guide', Q.run.tip && !Q.over && !Q.rev ? window.Manual.strip(Q.run.tip(), 'data-b="sheet:how"', !M.d.guide) : ''); html('.cb-foot', Q.run.foot()); Q.run.board(root.querySelector('.cb-stage')); live(); if (showRes) result(); sheets();
   }
   function result() {
     const rs = Q.rows, me = mySlot(), meIn = Q.seat >= 0, solo = rs.length < 2, coop = Q.co, k = !meIn ? null : coop ? (Q.good ? 'win' : Q.wins.length ? 'lose' : 'draw') : !Q.wins.length ? 'draw' : Q.good ? 'win' : 'lose', host = O().host;
@@ -382,7 +392,7 @@
   const P26 = [2, 3, 4, 5, 6], staked = (m = opt().m) => { const D = MODES[kind()][m]; return !(D.co || D.pl === 'co' || D.pl === 'one'); }, stakeCard = n => staked() && (n > 1 || isPk(kind()) && MODES[kind()][opt().m].t !== 'solo'); // 포커 테이블은 혼자여도 판돈을 고른다
   const SHEETS = {
     mode: () => M.sheet('무엇을 할까요?', `<div class="qz-modes cb-modes">${Object.keys(modes()).map(k => `<button class="${opt().m === k ? 'on' : ''}" data-b="mode:${k}"><b>${modes()[k].i}</b><span>${modes()[k].n}</span><small>${modes()[k].d} <u>${CNT(modes()[k].pl)}</u></small></button>`).join('')}</div>`, 'modes'),
-    how: () => { const m = Q ? Q.D : modes()[opt().m]; return M.sheet(`${m.i} ${m.n}`, `<ol class="cb-how">${m.how.map(x => `<li>${x}</li>`).join('')}</ol>${Q && Q.run.tips ? Q.run.tips() : ''}<button class="btn" data-b="sheet:">알겠어요</button>`); },
+    how: () => { const m = Q ? Q.D : modes()[opt().m], g = Q ? Q.g : kind(); if (window.GUIDE.has(g)) return M.sheet(`📖 ${m.n} 설명서`, `${window.GUIDE.book(g, Q ? Q.m : opt().m, m)}<button class="btn" data-b="sheet:">${Q && !Q.over ? '게임으로 돌아가기' : '알겠어요'}</button>`, 'how'); return M.sheet(`${m.i} ${m.n}`, `<ol class="cb-how">${m.how.map(x => `<li>${x}</li>`).join('')}</ol>${Q && Q.run.tips ? Q.run.tips() : ''}<button class="btn" data-b="sheet:">알겠어요</button>`); },
     quit: () => M.sheet('기권할까요?', '<p class="sub">기권하면 이 판은 지게 돼요.</p><div class="btns"><button class="btn ghost" data-b="sheet:">계속 하기</button><button class="btn" data-b="quit">기권하기</button></div>')
   };
   Object.assign(SHEETS, window.ClubPoker.SHEETS);

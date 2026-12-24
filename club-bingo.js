@@ -165,6 +165,11 @@
     }
     return { stage, sync, shake: (i, k = 0) => el[k][i].animate([{ transform: 'none' }, { transform: 'translateX(-5px)' }, { transform: 'translateX(5px)' }, { transform: 'none' }], { duration: 120, iterations: 2 }) };
   }
+  function tip() { // 지금 할 일 한 줄
+    if (Q.over) return ''; if (Q.seat < 0) return '구경하는 중이에요'; const t = now(), wait = t < Q.t0, one = B.reach && live(Q) && B.reach(Q.goal, Q.marks); if (Q.m === 'call') return wait ? Q.ready ? '다른 사람이 판을 짜고 있어요' : '두 칸을 차례로 누르면 <b>자리가 바뀌어요</b>. 다 되면 [다 됐어요!]' : turn() === X.mySlot() ? '내 차례예요. 지우고 싶은 <b>번호를 누르세요</b>' : `부른 번호는 저절로 지워져요. 먼저 <b>${Q.goalN}줄</b>을 채우세요`;
+    if (Q.m === 'mem' && wait) return '숫자가 <b>어디 있는지</b> 외우세요. 곧 뒤집혀요'; if (wait) return Q.D.d; if (Q.done) return '다 했어요! 다른 사람을 기다려요'; if (Q.m === 'pick') return '<b>빛나는 칸</b> 하나를 고르세요. 한 줄을 채우면 100점이에요'; if (Q.m === 'land') return '불린 번호를 <b>가장 먼저</b> 누르면 내 땅이 돼요'; if (one && Q.m !== 'boss') return '다 모았어요! 어서 <b>[빙고!]</b>를 누르세요';
+    return { word: '낱말에 맞는 <b>그림</b>을 찾아 누르세요', calc: '식의 <b>답</b>을 카드에서 찾아 누르세요', mem: '불린 번호가 <b>있던 자리</b>를 누르세요', pat: '번호를 찾아 <b>테두리가 진한 칸</b>을 채우세요', boss: '번호를 찾아 <b>한 줄</b>을 만들면 괴물을 공격해요' }[Q.m] || `불린 번호를 찾아 누르세요. <b>${Q.goal.n}줄</b>을 모으면 빙고!`;
+  }
   const versusHuman = () => !Q.co && Q.pl.some(s => s !== X.mySlot() && !X.isCpu(s));
   function foot() {
     if (Q.over) return Q.hide ? '<div class="qz-helps"><button data-b="back"><b>결과 보기</b></button></div>' : ''; if (Q.seat < 0) return '<p class="sub light">구경하는 중이에요.</p>';
@@ -190,5 +195,5 @@
       cs[0].forEach((v, i) => { const x = x0 + i % 5 * u, y = y0 + Math.floor(i / 5) * u, o = Q.m === 'land' ? owner(Q.ord.indexOf(v)) : null, on = Q.m === 'call' ? said().has(v) : Q.m === 'pick' ? Q.on[i] : Q.m === 'land' ? !!o : Q.marks[0][i]; g.fillStyle = on ? (o ? A.colorOf(o.s) : '#ffd43b') : '#fff'; g.beginPath(); g.roundRect(x + 5, y + 5, u - 10, u - 10, 22); g.fill(); g.fillStyle = '#18203f'; g.font = '66px Jua, sans-serif'; g.textAlign = 'center'; g.fillText(face(v), x + u / 2, y + 98); });
     }, y0 + 5 * u + 100);
   }
-  window.ClubBingo = { MODES, ROUNDS, init(x) { X = x; A = x.A; M = x.M; }, begin, drop() { if (Q) clearTimeout(Q.endT); Q = null; }, presence, merge, tick, live: liveDraw, rows, record, status, headline, board, call, foot, act, tapCell, share, turn, pause(d) { Q.t0 += d; Q.freeze += d; if (Q.turnAt) Q.turnAt += d; } };
+  window.ClubBingo = { MODES, ROUNDS, init(x) { X = x; A = x.A; M = x.M; }, begin, drop() { if (Q) clearTimeout(Q.endT); Q = null; }, presence, merge, tick, live: liveDraw, rows, record, status, headline, board, call, foot, act, tapCell, share, turn, tip, pause(d) { Q.t0 += d; Q.freeze += d; if (Q.turnAt) Q.turnAt += d; } };
 })();

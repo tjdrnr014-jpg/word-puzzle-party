@@ -3,7 +3,7 @@
   let tab = 0;
   window.Manual = {
     // 판 아래 한 줄: [📖 설명서] + 지금 할 일. open 에는 설명서를 여는 속성을 넣는다 (예: 'data-b="sheet:how"')
-    strip: (text, open, off) => `<div class="mn-strip${off ? ' off' : ''}"><button class="mn-b" ${open} aria-label="설명서 열기">📖 설명서</button>${off ? '' : `<p aria-live="polite">${text || ''}</p>`}</div>`,
+    strip: (text, open, off) => `<div class="mn-strip${off ? ' off' : ''}"><button class="mn-b" ${open} aria-label="설명서 열기">📖 설명서</button>${off ? '' : `<p aria-live="polite"><span>${text || ''}</span></p>`}</div>`,
     // 설명서 본문. goal: 이기는 법 한 줄, tabs: [{ t: 탭 이름, h: HTML }]
     html({ goal, tabs }) {
       const on = Math.min(tab, tabs.length - 1);
