@@ -46,7 +46,8 @@
     else if (co && hs.length > 1) { l = hs.map(s => hum(s, 0)); const r = Math.max(1, 4 - l.length); for (let i = 0; i < r; i++) l.splice(i * 2 + 1, 0, cpu(1)); }
     else { l = hs.map((s, i) => hum(s, i)); const n = Math.min(4 - l.length, Math.max(d.cpu, l.length < 2 ? 1 : 0)); for (let i = 0; i < n; i++) l.push(cpu(l.length)); }
     const r = d.m === 'boss' ? 0 : Math.floor(Math.random() * l.length); l = l.slice(r).concat(l.slice(0, r)); // 먼저 하는 사람은 그때그때 다르다
-    start({ gid: Math.random().toString(36).slice(2, 10), kind: 'land', pl: l.map(x => x.s), seed: d.seed, opt: { m: d.m, lv: d.lv, map: d.map, seats: l.map(x => [x.team, x.skill, x.boss]), avg: co && hs.length > 1 && d.m !== 'boss' ? 1 : 0, stage: s.stage >= 0 ? s.stage : -1, daily: s.daily ? 1 : 0, stake: A.stakeOf('land'), ver: W.VER } });
+    const gid = Math.random().toString(36).slice(2, 10), pl = l.map(x => x.s), lv = s.stage >= 0 || !pl.some(isCpu) ? d.lv : CPU.best(gid, pl, CPU.four); // 단계 지도만 단계에 적힌 실력
+    start({ gid, kind: 'land', pl, seed: d.seed, opt: { m: d.m, lv, map: d.map, seats: l.map(x => [x.team, x.skill, x.boss]), avg: co && hs.length > 1 && d.m !== 'boss' ? 1 : 0, stage: s.stage >= 0 ? s.stage : -1, daily: s.daily ? 1 : 0, stake: A.stakeOf('land'), ver: W.VER } });
   }
   function clean(raw) { // 받은 판 정보를 믿지 않고 하나씩 확인한다
     const o = raw && raw.opt; if (!o || !MODES[o.m] || !Array.isArray(raw.pl) || !Array.isArray(o.seats) || raw.pl.length < 2 || raw.pl.length > 5 || raw.pl.length !== o.seats.length) return null;
@@ -62,7 +63,7 @@
     Q = O().land = { spec: wire, gid: spec.gid, m: o.m, o, pl: spec.pl, L: '', q: [], v: null, run: 0, idle: now(), t0: now(), over: false, shown: false, sel: null, mask: null, par: 0, log: [], keep: [], n: {}, came: now() };
     Q.st = W.create(o); Q.v = W.snap(Q.st); Q.v.turn = -1; Q.q = Q.st.ev.slice();
     S().screen = 'land'; S().lsheet = ''; if (!M.d.seen['v3' + o.m]) { M.d.seen['v3' + o.m] = 1; M.save(); if (!multi()) S().lsheet = 'how'; }
-    clearInterval(Q.iv); Q.iv = setInterval(tick, 200); M.bgm(true); merge(); A.pushPresence(); A.render(); run();
+    clearInterval(Q.iv); Q.iv = setInterval(tick, 200); M.bgm(true); merge(); A.pushPresence(); A.render(); run(); if (o.stage < 0 && Q) CPU.tell(A.toast, Q.gid, Q.pl, A.nameOf);
   }
   function drop() { if (Q) { clearInterval(Q.iv); clearTimeout(Q.t); M.bgm(false); } Q = null; if (O()) O().land = null; }
 
@@ -87,7 +88,7 @@
     if (S().screen === 'land') clock(); if (Q.over || !a || Q.run || Q.q.length) return;
     if (!multi() && (S().lsheet || S().exitModal)) { Q.idle = now(); return; } // 혼자일 때 창을 보는 동안에는 기다린다
     if (!O().host) return; const s = Q.pl[a.p], think = isCpu(s) ? ms(a.k === 'roll' ? 500 : 850) : !here(s) ? (now() - Q.came < 8000 ? 9000 : 2500) : multi() ? LIMIT + 1500 : Infinity;
-    if (idle < think) return; if (!isCpu(s) && here(s)) A.toast(`⏰ ${name(a.p)}님 차례를 대신 했어요`, 'info'); move(W.cpu(Q.st));
+    if (idle < think) return; if (!isCpu(s) && here(s)) A.toast(`⏰ ${name(a.p)}님 차례를 대신 했어요`, 'info'); move(W.cpu(Q.st, isCpu(s) && Q.o.stage < 0 ? CPU.four(Q.gid, s) : Q.o.lv));
   }
   function tally(e) { // 내 기록에 남길 것
     const i = me(), n = Q.n, up = (k, v = 1) => { n[k] = (n[k] || 0) + v; }; if (i < 0) return;
@@ -365,7 +366,7 @@
   function optionCard(host) {
     const q = opt(), m = MODES[q.m], dot = M.dots(), h = !host && O().peers.find(p => p.presence.h && !p.sameTab), c = h && h.presence.c && h.presence.c.q, gm = c && MODES[c.m], n = humans().length, sk = W.SKILLS[M.d.skill], min = n < 2 && q.m !== 'boss' ? 1 : 0, max = Math.max(min, 4 - n);
     const menu = [['map', '🗺️', '여행 지도'], ['daily', '📅', '오늘 도전'], ['skill', sk[1], '내 특기'], ['rec', '🏅', '내 기록'], ['deco', '🎲', '꾸미기'], ['set', '⚙️', '설정']], cpu = Math.max(min, Math.min(max, q.cpu));
-    return `<section class="card qz-opt">${host ? `<button class="qz-mode" data-ld="sheet:mode"><b>${m.i}</b><span><strong>${m.n}</strong><small>${m.d}</small></span><em>바꾸기</em></button><div class="qz-seg">${Object.keys(W.MAPS).map(k => `<button class="ld-mc m-${k}${k === q.map ? ' on' : ''}" data-ld="mapsel:${k}">${mini(k)}<span>${W.MAPS[k].n}</span></button>`).join('')}</div>${q.m === 'boss' ? '' : `<div class="qz-seg ld-tabs">${[2, 3, 4].map(v => `<button class="${q.m !== 'team' && v === n + cpu ? 'on' : ''}" data-ld="solo:${v}" ${v < Math.max(2, n) ? 'disabled' : ''}>개인전<small>${v}인</small></button>`).join('')}<button class="${q.m === 'team' ? 'on' : ''}" data-ld="mode:team">팀전<small>2:2</small></button></div>`}<div class="qz-seg">${[1, 2, 3, 4].map(v => `<button class="${v === q.lv ? 'on' : ''}" data-ld="lv:${v}">${W.LEVELS[v]}</button>`).join('')}</div>${q.m === 'team' ? (n > 1 ? `<div class="wk-cpu"><span>친구끼리</span><div class="qz-seg">${[[1, '한편'], [0, '나눠서']].map(([v, t]) => `<button class="${v === q.pair ? 'on' : ''}" data-ld="pair:${v}">${t}</button>`).join('')}</div></div>` : '') : q.m === 'boss' && max ? `<div class="wk-cpu"><span>컴퓨터 짝꿍</span><div class="qz-seg">${[0, 1, 2, 3].filter(v => v <= max).map(v => `<button class="${v === cpu ? 'on' : ''}" data-ld="cpu:${v}" ${v < min ? 'disabled' : ''}>${v ? v + '명' : '없음'}</button>`).join('')}</div></div>` : ''}` : `<p class="qz-wait"><b>방장을 기다리는 중</b>${gm ? `${gm.i} ${gm.n} · ${(W.MAPS[c.map] || W.MAPS.world).n}${gm.co ? '' : ' · 판돈 ' + M.won(int(h.presence.c.stake, 1000, 10000))}` : '방장이 시작하면 바로 열려요.'}<br>내 특기는 ${sk[1]} ${sk[0]}</p>`}
+    return `<section class="card qz-opt">${host ? `<button class="qz-mode" data-ld="sheet:mode"><b>${m.i}</b><span><strong>${m.n}</strong><small>${m.d}</small></span><em>바꾸기</em></button><div class="qz-seg">${Object.keys(W.MAPS).map(k => `<button class="ld-mc m-${k}${k === q.map ? ' on' : ''}" data-ld="mapsel:${k}">${mini(k)}<span>${W.MAPS[k].n}</span></button>`).join('')}</div>${q.m === 'boss' ? '' : `<div class="qz-seg ld-tabs">${[2, 3, 4].map(v => `<button class="${q.m !== 'team' && v === n + cpu ? 'on' : ''}" data-ld="solo:${v}" ${v < Math.max(2, n) ? 'disabled' : ''}>개인전<small>${v}인</small></button>`).join('')}<button class="${q.m === 'team' ? 'on' : ''}" data-ld="mode:team">팀전<small>2:2</small></button></div>`}${q.m === 'team' ? n < 4 : q.m === 'boss' || cpu ? `<p class="cpu-note">🎲 ${CPU.NOTE}</p>` : ''}${q.m === 'team' ? (n > 1 ? `<div class="wk-cpu"><span>친구끼리</span><div class="qz-seg">${[[1, '한편'], [0, '나눠서']].map(([v, t]) => `<button class="${v === q.pair ? 'on' : ''}" data-ld="pair:${v}">${t}</button>`).join('')}</div></div>` : '') : q.m === 'boss' && max ? `<div class="wk-cpu"><span>컴퓨터 짝꿍</span><div class="qz-seg">${[0, 1, 2, 3].filter(v => v <= max).map(v => `<button class="${v === cpu ? 'on' : ''}" data-ld="cpu:${v}" ${v < min ? 'disabled' : ''}>${v ? v + '명' : '없음'}</button>`).join('')}</div></div>` : ''}` : `<p class="qz-wait"><b>방장을 기다리는 중</b>${gm ? `${gm.i} ${gm.n} · ${(W.MAPS[c.map] || W.MAPS.world).n}${gm.co ? '' : ' · 판돈 ' + M.won(int(h.presence.c.stake, 1000, 10000))}` : '방장이 시작하면 바로 열려요.'}<br>내 특기는 ${sk[1]} ${sk[0]}</p>`}
       <div class="qz-menu">${menu.map(([k, i, t]) => `<button data-ld="sheet:${k}"><b>${i}</b>${t}${dot[k] ? '<i></i>' : ''}</button>`).join('')}</div></section>`;
   }
   function act(k, a, b) {

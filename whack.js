@@ -2,7 +2,7 @@
 // 같은 씨앗(seed)이면 어느 기기에서나 똑같은 두더지가 똑같은 때에 나온다. 화면은 whack-ui.js, 그림은 whack-art.js
 (function () {
   const root = typeof window !== 'undefined' ? window : globalThis;
-  const VER = 1;
+  const VER = 2;
   const rng = seed => () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
   const shuffle = (a, r) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
   const LEVELS = [null, '쉬움', '보통', '어려움', '달인'];

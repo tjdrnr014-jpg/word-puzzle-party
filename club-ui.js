@@ -44,8 +44,10 @@
   function opt() { const k = kind(), o = (A.store.get('clubOpt', {}) || {})[k] || {}; return { m: MODES[k][o.m] ? o.m : defMode(k), lv: int(o.lv || (k === 'bingo2' ? 2 : 3), 1, lvMax(k)), bo: o.bo ? 1 : 0, ln: o.ln === 5 || o.ln === 1 ? o.ln : 3, cards: o.cards === 2 || o.cards === 4 ? o.cards : 1, n: isTb(k) ? int(o.n || 3, 2, 4) : int(o.n || 5, 2, 6), hd: o.hd === 5 || o.hd === 20 ? o.hd : 10 }; }
   function setOpt(x) { const all = A.store.get('clubOpt', {}) || {}; all[kind()] = Object.assign(opt(), x); A.store.set('clubOpt', all); if (O().host) A.pushPresence(); }
   const humans = () => A.players().map(p => p.presence.s).filter(s => s >= 0 && s < 4), multi = () => humans().length > 1;
-  const foe = s => M.FOES[(Q.lv - 1 + (s - 90) * 3) % 10], nameOf = s => isCpu(s) && !own(Q.g) ? (Q.g === 'bingo2' ? M.FOES[[1, 4, 5, 7][(s - 90 + Q.lv) % 4]] : s === 90 ? foe(s) : M.FOES[(Q.lv + (s - 90) * 3) % 10])[1] : A.nameOf(s);
-  const faceIcon = s => (Q.g === 'bingo2' ? M.FOES[[1, 4, 5, 7][(s - 90 + Q.lv) % 4]] : s === 90 ? foe(s) : M.FOES[(Q.lv + (s - 90) * 3) % 10])[0];
+  // 컴퓨터 상대의 실력. 단계 지도와 연승 도전이 아니면 자리마다 고수와 달인 가운데 하나 (cpu-skill.js)
+  const fixedLv = (m, stage) => stage >= 0 || m === 'surv', lvOf = s => Q.rnd ? CPU.ten(Q.gid, s) : Q.lv, skOf = s => Q.rnd ? CPU.four(Q.gid, s) : Q.lv, topLv = (gid, pl, m, stage, lv) => fixedLv(m, stage) || !pl.some(isCpu) ? lv : CPU.best(gid, pl, CPU.ten);
+  const RND = [[7, 6, 4, 5, 2], [9, 8, 3, 1, 0]]; // 고수와 달인으로 나오는 동물들 (자리마다 하나)
+  const foe = s => M.FOES[Q.rnd ? RND[CPU.top(Q.gid, s)][(s - 90) % 5] : Q.g === 'bingo2' ? [1, 4, 5, 7][(s - 90 + Q.lv) % 4] : s === 90 ? Q.lv - 1 : (Q.lv + (s - 90) * 3) % 10], nameOf = s => isCpu(s) && !own(Q.g) ? foe(s)[1] : A.nameOf(s), faceIcon = s => foe(s)[0];
   const face = s => isCpu(s) && !own(Q.g) ? `<span class="qz-face cb-em">${faceIcon(s)}</span>` : `<span class="qz-face">${A.faceOf(s)}</span>`;
   const draw = () => { if (Q && S().screen === 'club') A.render(); };
   const versus = () => Q.pl.length > 1 && !Q.co && !Q.pl.some(isCpu); // 사람끼리만 겨루는 판
@@ -56,6 +58,7 @@
     if (!s && Q && Q.over && Q.g === o.kind) s = Q.o.stage >= 0 ? { stage: Q.good ? Q.o.stage + 1 : Q.o.stage } : Q.m === 'surv' && Q.good ? { m: 'surv', sv: Q.o.sv + 1 } : Q.o.daily ? null : Q.party ? { m: 'party' } : { m: Q.m, lv: Q.lv };
     launch(Object.assign({ m: q.m, lv: q.lv, bo: q.bo, ln: q.ln, cards: q.cards, n: q.n, hd: q.hd, stage: -1, daily: 0, sv: 0 }, s));
   }
+  const newId = () => Math.random().toString(36).slice(2, 10);
   function launch(o) {
     const g = kind(), bingo = g === 'bingo2'; let { m, lv } = o, hs = humans(), pl, sd = null, seed = Math.floor(Math.random() * 1e9); if (!hs.includes(mySlot())) hs.push(mySlot()); hs = [...new Set(hs)].slice(0, 4);
     if (o.stage >= 0) { const s = M.stage(o.stage); m = s.m; lv = s.lv; seed = s.seed; o.boss = s.boss; }
@@ -63,11 +66,13 @@
     if (bingo) { launchBingo(o, m, lv, hs, seed); return; }
     if (isPk(g)) {
       if (o.daily) { m = g === 'poker2' ? 'grid' : 'race'; lv = 3; } if (m === 'surv') { lv = Math.min(10, 1 + o.sv); hs = [mySlot()]; } const x = window.ClubPoker.launch(g, o, m, lv, hs, seed);
-      start({ gid: Math.random().toString(36).slice(2, 10), kind: g, pl: x.pl, seed, opt: Object.assign({ m, lv, sd: x.pl.map(() => 0), stage: o.stage, daily: o.daily ? 1 : 0, sv: o.sv || 0, stake: A.stakeOf(g), ver: verOf(g) }, x.opt) }); return;
+      const gid = newId(); if (MODES[g][m].t !== 'solo') lv = topLv(gid, x.pl, m, o.stage, lv);
+      start({ gid, kind: g, pl: x.pl, seed, opt: Object.assign({ m, lv, sd: x.pl.map(() => 0), stage: o.stage, daily: o.daily ? 1 : 0, sv: o.sv || 0, stake: A.stakeOf(g), ver: verOf(g) }, x.opt) }); return;
     }
     if (isTb(g)) {
       if (o.daily) { m = TB.META[g].dm; lv = 4; } if (m === 'surv') { lv = Math.min(10, 1 + o.sv); hs = [mySlot()]; } const x = TB.launch(g, o, m, lv, hs);
-      start({ gid: Math.random().toString(36).slice(2, 10), kind: g, pl: x.pl, seed, opt: Object.assign({ m, lv, sd: x.sd, stage: o.stage, daily: o.daily ? 1 : 0, sv: o.sv || 0, stake: A.stakeOf(g), ver: verOf(g) }, x.opt) }); return;
+      const gid = newId(); if (!MODES[g][m].solo) lv = topLv(gid, x.pl, m, o.stage, lv);
+      start({ gid, kind: g, pl: x.pl, seed, opt: Object.assign({ m, lv, sd: x.sd, stage: o.stage, daily: o.daily ? 1 : 0, sv: o.sv || 0, stake: A.stakeOf(g), ver: verOf(g) }, x.opt) }); return;
     }
     const D = MODES[g][m], how = o.stage >= 0 && D.pl === 2 ? 'co' : D.pl;
     if (m === 'surv') lv = Math.min(10, 1 + o.sv);
@@ -83,7 +88,8 @@
     else { pl = how === 'one' ? [mySlot()] : hs; const turn = O().cbTurn = (O().cbTurn || 0) + 1, me = M.d.first === 2 || !M.d.first && turn % 2 === 0 ? 1 : 0; sd = pl.map(() => me).concat(1 - me); pl = pl.concat(90); }
     const ser = !o.stage || o.stage < 0 ? D.bo && o.bo && !hs.some(isCpu) && pl.length === 2 && how === 2 ? o.ser || { r: 0, w: [0, 0] } : null : null;
     if (ser && o.ser && Q) ser.w = pl.map(s => Q.serW[s] || 0);
-    start({ gid: Math.random().toString(36).slice(2, 10), kind: g, pl, seed, opt: { m, lv, sd, stage: o.stage, daily: o.daily ? 1 : 0, sv: o.sv || 0, ser, stake: A.stakeOf(g), ver: R.VER } });
+    const gid = newId(); lv = topLv(gid, pl, m, o.stage, lv);
+    start({ gid, kind: g, pl, seed, opt: { m, lv, sd, stage: o.stage, daily: o.daily ? 1 : 0, sv: o.sv || 0, ser, stake: A.stakeOf(g), ver: R.VER } });
   }
   function launchBingo(o, m, lv, hs, seed) {
     let party = o.party || null; const B = window.ClubBingo; if (m === 'party') { if (!party) party = { r: 0, tot: {} }; m = B.ROUNDS[party.r]; }
@@ -107,9 +113,10 @@
   function start(raw) {
     const spec = clean(raw); if (!spec) return; drop(); A.clearGames(); const o = spec.opt, m = o.m, D = MODES[spec.kind][m];
     Q = O().club = { spec, gid: spec.gid, g: spec.kind, m, o, D, lv: o.lv, pl: spec.pl, sd: o.sd, seed: spec.seed, party: !!o.party, t0: now(), over: false, shown: false, winner: -1, dead: {}, bonus: [], help: 0, tk: 0 };
+    Q.rnd = !fixedLv(m, o.stage) && Q.pl.some(isCpu);
     Q.co = o.stage >= 0 || !!o.daily || D.pl === 'co' || D.pl === 'one' || !!D.co; Q.seat = Q.pl.indexOf(mySlot()); Q.run = isTb(spec.kind) ? TB : isPk(spec.kind) ? window.ClubPoker : spec.kind === 'bingo2' ? window.ClubBingo : Duel;
     O().kind = spec.kind; S().screen = 'club'; S().csheet = ''; window.Manual.reset(); Q.run.begin(Q); const sk = 'm-' + m; if (!M.g.seen[sk]) { M.g.seen[sk] = 1; M.save(); if (!multi() && Q.seat >= 0) S().csheet = 'how'; }
-    if (Q.seat >= 0) { M.count('games'); if (D.v) M.count('var'); } clearInterval(Q.iv); Q.iv = setInterval(tick, 120); merge(); A.pushPresence(); A.render();
+    if (Q.seat >= 0) { M.count('games'); if (D.v) M.count('var'); } clearInterval(Q.iv); Q.iv = setInterval(tick, 120); merge(); A.pushPresence(); A.render(); if (Q && Q.rnd) CPU.tell(A.toast, Q.gid, Q.pl, nameOf);
   }
   function drop() { if (Q) { clearInterval(Q.iv); if (Q.run.drop) Q.run.drop(); } Q = null; if (O()) O().club = null; }
   function tick() { if (!Q || !O() || O().club !== Q) return; const t = now(); if (Q.over) { if (Q.nextAt && O().host && t > Q.nextAt) { Q.nextAt = 0; Q.next(); return; } if (Q.mid && Q.alone && t > Q.nextAt + 1500) { Q.mid = false; Q.nextAt = 0; A.toast('방장이 나가서 여기서 끝낼게요'); draw(); } live(); return; } if (!multi() && Q.run.pause && (S().csheet || S().exitModal)) { Q.run.pause(t - (Q.tk || t)); Q.tk = t; return; } Q.tk = t; Q.run.tick(t); live(); }
@@ -166,7 +173,7 @@
       if (Q.D.time && clock(st.turn) <= 0 && (s === mySlot() || lead() && (isCpu(s) || gone(s)))) { post(OUT); return; }
       if (lead() && (isCpu(s) || gone(s)) && Q.thinkAt !== Q.log.length && !Q.replaying) {
         const q = Q, at = Q.thinkAt = Q.log.length, t1 = now(), wait = Q.D.time ? 350 : Math.min(900, 480 + st.n * 12);
-        R.think({ cfg: Q.cfg, log: Q.log, lv: isCpu(s) ? Q.lv : 5, ms: Q.D.time ? 350 : 650, what: 'move' }).then(r => setTimeout(() => { if (Q !== q || Q.over || Q.log.length !== at || turnSlot() !== s) return; post(r.m >= 0 ? r.m : OUT); }, Math.max(0, wait - (now() - t1))));
+        R.think({ cfg: Q.cfg, log: Q.log, lv: isCpu(s) ? lvOf(s) : 5, ms: Q.D.time ? 350 : 650, what: 'move' }).then(r => setTimeout(() => { if (Q !== q || Q.over || Q.log.length !== at || turnSlot() !== s) return; post(r.m >= 0 ? r.m : OUT); }, Math.max(0, wait - (now() - t1))));
       }
     },
     live($) { if (Q.D.time && Q.run !== TB) Q.st.b && $.querySelectorAll('[data-clk]').forEach(e => { const c = clock(+e.dataset.clk), x = A.fmt(Math.max(0, c)); if (e.textContent !== x) e.textContent = x; e.classList.toggle('hot', c < 15000); }); const e = $.querySelector('#cbTime'), x = A.fmt(Math.max(0, now() - Q.t0)); if (e && e.textContent !== x) e.textContent = x; },
@@ -382,8 +389,8 @@
   const CNT = p => p === 2 ? '2명' : p === 4 ? '최대 4명' : p === 'team' ? '2 대 2' : p === 'one' ? '혼자' : '1~4명', LVN = k => k === 'bingo2' ? window.BINGO.LEVELS.slice(1).map(x => x.name) : null;
   function optionCard(host) {
     const k = kind(), q = opt(), m = MODES[k][q.m], dot = M.dots(), h = !host && O().peers.find(p => p.presence.h && !p.sameTab), c = h && h.presence.c && h.presence.c.q, gm = c && Object.hasOwn(MODES[k], c.m) && MODES[k][c.m], bingo = k === 'bingo2', pk = isPk(k), tb = isTb(k), many = humans().length > 1;
-    const menu = [['map', '🗺️', '단계 지도'], ['daily', '📅', pk || tb ? '오늘의 판' : M.DAILY[k]], ['rec', '🏅', '내 기록'], ['wheel', '🎡', '돌림판'], ['deco', '🎨', '꾸미기'], ['set', '⚙️', '설정']], f = M.FOES[q.lv - 1];
-    const lv = bingo ? `<div class="qz-seg">${LVN(k).map((n, i) => `<button class="${q.lv === i + 1 ? 'on' : ''}" data-b="lv:${i + 1}">${n}</button>`).join('')}</div>` : q.m === 'surv' || many && m.pl === 2 ? '' : `<div class="cb-lv"><button data-b="lv:${q.lv - 1}" ${q.lv > 1 ? '' : 'disabled'} aria-label="쉽게">◀</button><span><b>${q.m === 'puz' ? '🧩' : pk || tb ? '🎚️' : f[0]}</b><strong>${q.m === 'puz' || pk || tb ? `난이도 ${q.lv}` : `${q.lv}단계 ${f[1]}`}</strong><small>내 급수 ${M.rankOf(M.g.rate)}</small></span><button data-b="lv:${q.lv + 1}" ${q.lv < 10 ? '' : 'disabled'} aria-label="어렵게">▶</button></div>`;
+    const menu = [['map', '🗺️', '단계 지도'], ['daily', '📅', pk || tb ? '오늘의 판' : M.DAILY[k]], ['rec', '🏅', '내 기록'], ['wheel', '🎡', '돌림판'], ['deco', '🎨', '꾸미기'], ['set', '⚙️', '설정']], f = M.FOES[q.lv - 1], foes = !bingo && q.m !== 'puz' && m.t !== 'solo' && !m.solo && (m.pl !== 'co' || m.foes || isDuel(k)); // foes: 난이도가 곧 컴퓨터 상대의 실력인 놀이
+    const lv = bingo ? `<div class="qz-seg">${LVN(k).map((n, i) => `<button class="${q.lv === i + 1 ? 'on' : ''}" data-b="lv:${i + 1}">${n}</button>`).join('')}</div>` : q.m === 'surv' || many && m.pl === 2 ? '' : foes ? `<div class="cb-lv one"><span><b>🎲</b><strong>${CPU.NOTE}</strong><small>내 급수 ${M.rankOf(M.g.rate)}</small></span></div>` : `<div class="cb-lv"><button data-b="lv:${q.lv - 1}" ${q.lv > 1 ? '' : 'disabled'} aria-label="쉽게">◀</button><span><b>${q.m === 'puz' ? '🧩' : pk || tb ? '🎚️' : f[0]}</b><strong>${q.m === 'puz' || pk || tb ? `난이도 ${q.lv}` : `${q.lv}단계 ${f[1]}`}</strong><small>내 급수 ${M.rankOf(M.g.rate)}</small></span><button data-b="lv:${q.lv + 1}" ${q.lv < 10 ? '' : 'disabled'} aria-label="어렵게">▶</button></div>`;
     const seg = (key, l, on, u) => `<div class="qz-seg">${l.map(n => `<button class="${n === on ? 'on' : ''}" data-b="${key}:${n}">${n}${u}</button>`).join('')}</div>`, pkEx = pk && m.t !== 'solo' && m.pl !== 'one' ? `<div class="pk-lb">${m.seats ? '' : `<span>자리</span>${seg('n', P26.filter(n => n <= (m.max || 6)), Math.min(q.n, m.max || 6), '명')}`}${m.t === 'cash' ? `<span>몇 판</span>${seg('hd', [5, 10, 20], q.hd, '판')}` : `<span>참가비</span><b>${M.won(A.stakeOf(k) * window.ClubPoker.FEE)}</b>`}</div>` : '';
     const ex = pk ? pkEx : tb ? (m.pl === 4 ? `<div class="pk-lb"><span>자리</span>${seg('n', [2, 3, 4].filter(n => n >= (m.min || 2) && n <= (m.maxn || 4)), Math.max(m.min || 2, Math.min(q.n, m.maxn || 4)), '명')}</div>` : '') : bingo ? (m.cards ? `<div class="qz-seg">${[1, 2, 4].map(n => `<button class="${q.cards === n ? 'on' : ''}" data-b="cards:${n}">카드 ${n}장</button>`).join('')}</div>` : m.ln ? `<div class="qz-seg">${[1, 3, 5].map(n => `<button class="${q.ln === n ? 'on' : ''}" data-b="ln:${n}">${n}줄 먼저</button>`).join('')}</div>` : '') : m.bo && many ? `<div class="qz-seg">${['단판 승부', '3판 2승'].map((n, i) => `<button class="${q.bo === i ? 'on' : ''}" data-b="bo:${i}">${n}</button>`).join('')}</div>` : '';
     return `<section class="card qz-opt">${host ? `<button class="qz-mode" data-b="sheet:mode"><b>${m.i}</b><span><strong>${m.n}</strong><small>${m.d}</small></span><em>바꾸기</em></button>${lv}${ex}` : `<p class="qz-wait"><b>방장을 기다리는 중</b>${gm ? `${gm.i} ${gm.n}${staked(c.m) ? ' · 판돈 ' + M.won(int(h.presence.c.stake, 100, 100000)) : ''}` : '방장이 시작하면 바로 열려요.'}</p>`}
@@ -406,7 +413,7 @@
   }
   window.ClubUI = {
     init(api) {
-      A = api; esc = A.esc; M.init(api); const x = { A, O, S, M, sfx, now, int, get Q() { return Q; }, get root() { return root; }, isCpu, mySlot, nameOf, draw, pop, finish, multi, shareCanvas, html, josa, lead, gone, costOf, payHelp };
+      A = api; esc = A.esc; M.init(api); const x = { A, O, S, M, sfx, now, int, get Q() { return Q; }, get root() { return root; }, isCpu, mySlot, nameOf, draw, pop, finish, multi, shareCanvas, html, josa, lead, gone, costOf, payHelp, lvOf, skOf };
       window.ClubBingo.init(x); window.ClubPoker.init(x); TB.init(x);
       A.app.addEventListener('click', e => { const t = e.target.closest('[data-b],[data-c]'); if (!t || t.disabled) return; if (t.dataset.c != null) { if (e.detail === 0 && Q && S().screen === 'club') Q.run.tapCell(+t.dataset.c, +t.dataset.k || 0); return; } const [k, a, b] = t.dataset.b.split(':'); click(k, a, b); });
     },

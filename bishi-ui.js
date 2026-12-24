@@ -50,7 +50,7 @@
     Q = O().bishi = { spec, gid: spec.gid, o, pl: spec.pl, seed: spec.seed, N: o.n, r: 0, ph: 'count', at: now(), vals: {}, live: {}, pk: {}, nm: {}, seq: m === 'one' ? [o.one] : m === 'tower' ? B.floor(o.fl).g : m === 'daily' ? B.order(spec.seed, 5) : m === 'pick' ? B.order(spec.seed, 1) : B.order(spec.seed, o.n), presses: 0, over: false, shown: false, pops: [], bits: [], log: [] };
     Q.pl.forEach(s => { Q.vals[s] = []; }); Q.pl.forEach(nm); Q.avs = [me, ...Q.pl.filter(s => s !== me)]; while (Q.avs.length < 4) Q.avs.push(90 + Q.avs.length); ART.warm(Q.avs.map(A.avOf)); Q.av = Q.avs.map(A.avOf);
     S().screen = 'bishi'; S().bsheet = ''; if (!M.d.seen[m]) { M.d.seen[m] = 1; M.save(); if (!multi()) S().bsheet = 'how'; }
-    Q.iv = setInterval(tick, 50); Q.last = performance.now(); const q = Q, loop = t => { if (Q !== q) return; frame(t); q.raf = requestAnimationFrame(loop); }; q.raf = requestAnimationFrame(loop); M.bgm(true); merge(); A.pushPresence(); A.render();
+    Q.iv = setInterval(tick, 50); Q.last = performance.now(); const q = Q, loop = t => { if (Q !== q) return; frame(t); q.raf = requestAnimationFrame(loop); }; q.raf = requestAnimationFrame(loop); M.bgm(true); merge(); A.pushPresence(); A.render(); CPU.tell(A.toast, Q.gid, Q.pl, A.nameOf);
   }
   function drop() { if (Q) { clearInterval(Q.iv); clearTimeout(Q.pt); cancelAnimationFrame(Q.raf); M.bgm(false); } Q = null; if (O()) O().bishi = null; }
 
@@ -59,7 +59,7 @@
   const fac = (id, r) => { const s = spOf(r); return BY[id].c === 'mash' ? s : 1 + (s - 1) * .4; }; // 빨라진 만큼 점수 기준을 낮춘다
   const X = (r, v) => B.ratio(Q.seq[r], lvOf(r), v * fac(Q.seq[r], r));
   const target = r => { const id = Q.seq[r], [a, b] = B.range(id, lvOf(r)), need = Math.min(.55, .18 + r * .02); return Math.max(1, Math.ceil((need < .2 ? need / .2 * a : a + (need - .2) / .8 * (b - a)) / fac(id, r))); };
-  const val = (s, r) => { if (isCpu(s)) return Q.o.m === 'heart' && !alive(s, r) ? 0 : Math.round(B.cpu(Q.seed, s, r, Q.seq[r], lvOf(r)) / fac(Q.seq[r], r)); return Q.vals[s][r]; };
+  const val = (s, r) => { if (isCpu(s)) return Q.o.m === 'heart' && !alive(s, r) ? 0 : Math.round(B.cpu(Q.seed, s, r, Q.seq[r], lvOf(r), CPU.four(Q.gid, s)) / fac(Q.seq[r], r)); return Q.vals[s][r]; };
   const hearts = (s, upto) => { let h = HEARTS; for (let i = 0; i < upto && h; i++) if ((val(s, i) || 0) < target(i)) h--; return h; }, alive = (s, r) => hearts(s, r) > 0;
   const lasted = (s, upto) => { let h = HEARTS, n = 0; for (let i = 0; i < upto && h; i++) { if ((val(s, i) || 0) < target(i)) h--; n++; } return n; };
   // r번째 판의 순위: 점수가 같으면 같은 등수

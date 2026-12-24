@@ -1,7 +1,7 @@
 // 빙고 파티: 카드, 부르는 순서, 무늬, 컴퓨터 상대. 화면은 club-bingo.js
 // 같은 씨앗(seed)이면 모든 기기에서 똑같은 카드와 순서가 나온다. 그래서 진행자가 따로 없어도 같은 번호가 같은 때에 불린다.
 (function () {
-  const { rng, shuffle } = window.DUEL, VER = 1, FREE = 0, MID = 12;
+  const { rng, shuffle } = window.DUEL, VER = 2, FREE = 0, MID = 12;
   const LINES = []; for (let i = 0; i < 5; i++) { LINES.push([0, 1, 2, 3, 4].map(j => i * 5 + j)); LINES.push([0, 1, 2, 3, 4].map(j => j * 5 + i)); } LINES.push([0, 6, 12, 18, 24], [4, 8, 12, 16, 20]);
   const PATS = [['엑스', 'X...X|.X.X.|..X..|.X.X.|X...X'], ['십자', '..X..|..X..|XXXXX|..X..|..X..'], ['네모', 'XXXXX|X...X|X...X|X...X|XXXXX'], ['하트', '.X.X.|XXXXX|XXXXX|.XXX.|..X..'], ['다이아몬드', '..X..|.X.X.|X...X|.X.X.|..X..'], ['화살표', '..X..|.XXX.|X.X.X|..X..|..X..'], ['웃는 얼굴', '.X.X.|.X.X.|.....|X...X|.XXX.'], ['집', '..X..|.XXX.|XXXXX|.X.X.|.X.X.'], ['꽉 채우기', 'XXXXX|XXXXX|XXXXX|XXXXX|XXXXX']]
     .map(([n, s]) => ({ n, c: [...s.replace(/\|/g, '')].map((x, i) => x === 'X' ? i : -1).filter(i => i >= 0) }));

@@ -389,7 +389,7 @@ function startMini(spec) {
     prevLen: 0, deckPulse: false
   };
   S.screen = 'mg';
-  mergeMoves(); pushPresence(); render();
+  mergeMoves(); pushPresence(); render(); CPU.tell(toast, spec.gid, spec.pl, nameOf);
 }
 
 
@@ -449,7 +449,7 @@ function mergeMoves() {
       if (!O || O.mg !== m) return;
       m.cpuT = 0;
       if (m.st.over || !isCpu(m.spec.pl[m.st.turn])) return;
-      m.mine.push([m.moves.length, G.cpu(m.st)]);
+      m.mine.push([m.moves.length, G.cpu(m.st, CPU.top(m.spec.gid, m.spec.pl[m.st.turn]))]);
       mergeMoves(); pushPresence(); render();
     }, fxms(m.spec.kind === 'gostop' && !m.st.ask ? 2200 : 1500)); // 고스톱은 패가 다 움직인 뒤에 둔다
   }
