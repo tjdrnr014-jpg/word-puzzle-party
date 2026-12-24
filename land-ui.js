@@ -5,14 +5,14 @@
   const W = window.LAND, M = window.LandMeta, ART = window.LandArt, { TILES, N, PASS } = W, LIMIT = 30000;
   let A, Q = null, esc, root;
   const MODES = {
-    classic: { n: '정통 땅부자', i: '🎲', d: '땅을 사고 건물을 지어 1등 부자가 돼요', how: ['주사위를 굴려 도착한 땅을 사고 별장·빌딩·호텔을 지어요. 상대가 오면 통행료를 받아요.', '셋을 다 지은 내 땅에 다시 오면 그 도시의 <b>명소</b>를 세워요. 명소는 빼앗기지 않아요.', '통행료를 낸 뒤에는 그 땅을 두 배 값에 사 올 수 있어요.', '상대를 모두 파산시키거나 <b>독점</b>하면 바로 승리! 25바퀴가 끝나면 재산이 많은 사람이 이겨요.'] },
-    quick: { n: '번개 땅부자', i: '⚡', d: '땅 세 곳을 갖고 시작, 통행료 1.5배', how: ['처음부터 땅을 세 곳씩 갖고 시작해요.', '통행료가 1.5배라 금방 승부가 나요.', '12바퀴만 돌아요.'] },
-    deal: { n: '집 나눠 갖기', i: '🎁', d: '별장이 있는 땅을 나눠 갖고 시작해요', how: ['별장이 지어진 땅을 똑같이 나눠 갖고 시작해요.', '땅 바꾸기와 사 오기로 색깔을 모아 보세요.', '20바퀴 동안 해요.'] },
-    team: { n: '편먹기 2 대 2', i: '🤝', d: '짝꿍과 땅을 합쳐 독점해요', how: ['둘씩 편을 먹어요. 짝꿍 땅에서는 통행료를 안 내요.', '독점은 짝꿍 땅과 합쳐서 쳐요.', '빈자리는 컴퓨터가 채워요.'] },
-    cards: { n: '카드 소동', i: '🃏', d: '차례마다 행운 카드 한 장!', how: ['차례가 끝날 때마다 행운 카드를 한 장씩 뽑아요.', '지진, 땅 바꾸기, 깜짝 축제… 무슨 일이 생길지 몰라요!', '20바퀴 동안 해요.'] },
-    boss: { n: '욕심쟁이 대왕', i: '😈', co: 1, d: '모두 힘을 합쳐 대왕을 이겨요', how: ['대왕은 돈과 땅을 더 많이 갖고 시작해요.', '우리 편끼리는 통행료를 안 내요.', '대왕을 파산시키거나, 25바퀴 뒤 우리 재산을 합쳐 더 많으면 승리! 독점 승리는 없어요.'] },
-    gold: { n: '보물 사냥', i: '💎', d: '돈 대신 보물 상자! 12바퀴 승부', how: ['지나가는 길에 있는 보물 상자를 모두 가져가요. 황금 상자에는 많이 들어 있어요.', '상대가 있는 칸에 딱 서면 보물 3개를 빼앗아요.', '12바퀴 뒤 보물이 많은 사람이 이겨요.'] },
-    paint: { n: '색칠하기', i: '🎨', d: '지나간 땅이 내 색! 많이 칠하면 승리', how: ['지나가는 땅이 모두 내 색이 돼요.', '딱 멈춘 땅은 자물쇠가 걸려 다시는 안 바뀌고 2점이에요.', '축제 광장에 서면 한 줄을 모두 칠해요. 10바퀴 동안 해요.'] }
+    classic: { n: '정통 땅부자', i: '🎲', d: '땅을 사고 건물을 지어 1등 부자가 돼요', goal: '상대를 모두 파산시키거나 <b>독점</b>하면 바로 승리! 20턴이 끝나면 재산이 가장 많은 사람이 이겨요.', how: [] },
+    quick: { n: '번개 땅부자', i: '⚡', d: '땅 두 곳을 갖고 시작, 통행료 1.5배', goal: '10턴 안에 가장 큰 부자가 되세요. 독점하면 바로 승리!', how: ['처음부터 땅을 두 곳씩 갖고 시작해요.', '통행료가 1.5배라 금방 승부가 나요.'] },
+    deal: { n: '집 나눠 갖기', i: '🎁', d: '별장이 있는 땅을 나눠 갖고 시작해요', goal: '15턴 뒤 재산이 가장 많은 사람이 이겨요. 독점하면 바로 승리!', how: ['별장이 지어진 땅을 똑같이 나눠 갖고 시작해요.', '땅 바꾸기와 사 오기로 같은 색을 모아 보세요.'] },
+    team: { n: '편먹기 2 대 2', i: '🤝', d: '짝꿍과 땅을 합쳐 독점해요', goal: '짝꿍과 땅을 합쳐 독점하거나 상대편을 파산시키면 승리! 20턴이 끝나면 재산을 합쳐 견줘요.', how: ['짝꿍 땅에서는 통행료를 안 내요.', '짝꿍 땅과 합쳐 <b>네 가지 색</b>을 모두 모으면 독점 승리예요. 관광지 독점은 없어요.', '빈자리는 컴퓨터가 채워요.'] },
+    cards: { n: '카드 소동', i: '🃏', d: '차례마다 행운 카드 한 장!', goal: '15턴 뒤 재산이 가장 많은 사람이 이겨요. 독점하면 바로 승리!', how: ['움직일 때마다 행운 카드를 한 장씩 뽑아요.', '지진, 땅 바꾸기, 깜짝 축제… 무슨 일이 생길지 몰라요!'] },
+    boss: { n: '욕심쟁이 대왕', i: '😈', co: 1, d: '모두 힘을 합쳐 대왕을 이겨요', goal: '대왕을 파산시키면 승리! 20턴 뒤에는 우리 재산을 합쳐 대왕보다 많으면 이겨요.', how: ['대왕은 돈과 땅을 더 많이 갖고 시작해요.', '우리 편끼리는 통행료를 안 내요.', '이 놀이에는 독점 승리가 없어요.'] },
+    gold: { n: '보물 사냥', i: '💎', d: '돈 대신 보물 상자! 10턴 승부', goal: '10턴 뒤 보물이 가장 많은 사람이 이겨요.', how: ['주사위를 굴려 지나가는 길의 <b>보물 상자</b>를 모두 가져가요. 상자의 숫자가 보물 개수예요.', '상대가 있는 칸에 딱 서면 보물 3개를 빼앗아요.', '출발 칸을 지나면 보물 2개를 받아요.'] },
+    paint: { n: '색칠하기', i: '🎨', d: '지나간 땅이 내 색! 많이 칠하면 승리', goal: '8턴 뒤 내 색이 가장 많은 사람이 이겨요.', how: ['주사위를 굴려 <b>지나가는 땅</b>이 모두 내 색이 돼요.', '<b>딱 멈춘 땅</b>은 자물쇠가 걸려 다시는 안 바뀌고 2점이에요.', '축제 광장에 서면 한 줄을 모두 칠해요.'] }
   };
   const COL = { classic: 205, quick: 45, deal: 330, team: 225, cards: 275, boss: 350, gold: 165, paint: 300 };
 
@@ -21,8 +21,8 @@
   const setOpt = o => { A.store.set('landOpt', Object.assign(opt(), o)); if (O() && O().host) A.pushPresence(); };
   const humans = () => A.players().map(p => p.presence.s).filter(s => s >= 0 && s < 4), multi = () => humans().length > 1, isCpu = s => s >= 90, mySlot = () => O().slot;
   const ms = b => (window.MG && MG.fx ? MG.fx.ms(b) : b) * [.82, .55, .32][M.d.fast] * (Q && Q.q.length > 24 ? .3 : 1), wait = b => new Promise(ok => setTimeout(ok, document.hidden ? 0 : ms(b)));
-  const fm = n => n >= 10000 ? (n / 10000).toFixed(1).replace(/\.0$/, '') + '억' : n.toLocaleString() + '만', kindAt = i => TILES[i].k === 'tax' && !Q.st.R.money ? 'card' : TILES[i].k, city = i => kindAt(i) in TITLE ? TITLE[kindAt(i)] : W.MAPS[Q.o.map].names[i];
-  const TITLE = { start: '출발', isle: '무인도', fest: '축제 광장', port: '공항', card: '행운 카드', tax: '세금' };
+  const fm = n => n >= 10000 ? (n / 10000).toFixed(1).replace(/\.0$/, '') + '억' : n.toLocaleString() + '만', city = i => TILES[i].k in TITLE ? TITLE[TILES[i].k] : W.MAPS[Q.o.map].names[Q.st.src[i]], pic = i => TILES[i].k in TITLE ? ART.pic('world', 0, TILES[i].k) : ART.pic(Q.o.map, Q.st.src[i]);
+  const TITLE = { start: '출발', isle: '무인도', fest: '축제 광장', port: '공항', card: '행운 카드' };
   const unit = () => Q.st.R.money ? '' : Q.m === 'gold' ? '💎' : '🎨', short = i => Q.o.seats[i].boss ? '대왕' : who(i).n, name = i => Q.o.seats[i].boss ? '욕심쟁이 대왕' : who(i).n, col = i => Q.o.seats[i].boss ? '#c2255c' : A.colorOf(Q.pl[i]), me = () => Q.pl.indexOf(mySlot());
   // 나간 사람도 이름과 얼굴이 그대로 남게 마지막 모습을 적어 둔다
   const who = i => { const s = Q.pl[i], k = Q.keep[i]; return k && !isCpu(s) && !A.players().some(p => p.presence.s === s) ? k : Q.keep[i] = { n: A.nameOf(s), av: A.avOf(s) }; };
@@ -60,7 +60,7 @@
     const spec = clean(raw); if (!spec) return; drop(); A.clearGames(); const o = Object.assign({}, spec.opt, { seats: spec.seats, seed: spec.seed }), wire = { gid: spec.gid, kind: 'land', pl: spec.pl, seed: spec.seed, opt: spec.opt };
     Q = O().land = { spec: wire, gid: spec.gid, m: o.m, o, pl: spec.pl, L: '', q: [], v: null, run: 0, idle: now(), t0: now(), over: false, shown: false, sel: null, mask: null, par: 0, log: [], keep: [], n: {}, came: now() };
     Q.st = W.create(o); Q.v = W.snap(Q.st); Q.v.turn = -1; Q.q = Q.st.ev.slice();
-    S().screen = 'land'; S().lsheet = ''; if (!M.d.seen[o.m]) { M.d.seen[o.m] = 1; M.save(); if (!multi()) S().lsheet = 'how'; }
+    S().screen = 'land'; S().lsheet = ''; if (!M.d.seen['v2' + o.m]) { M.d.seen['v2' + o.m] = 1; M.save(); if (!multi()) S().lsheet = 'how'; }
     clearInterval(Q.iv); Q.iv = setInterval(tick, 200); M.bgm(true); merge(); A.pushPresence(); A.render(); run();
   }
   function drop() { if (Q) { clearInterval(Q.iv); clearTimeout(Q.t); M.bgm(false); } Q = null; if (O()) O().land = null; }
@@ -97,18 +97,18 @@
 
   // ---------- 판 그리기 ----------
   const wide = () => { const b = root.querySelector('.ld-bd'); return b.clientWidth > b.clientHeight * 1.12; };
-  const cell = i => Q.wide ? (i <= 6 ? [0, 6 - i] : i <= 16 ? [i - 6, 0] : i <= 22 ? [10, i - 16] : [32 - i, 6]) : i <= 6 ? [6 - i, 10] : i <= 16 ? [0, 16 - i] : i <= 22 ? [i - 16, 0] : [6, i - 22];
+  const cell = i => Q.wide ? (i <= 4 ? [0, 4 - i] : i <= 10 ? [i - 4, 0] : i <= 14 ? [6, i - 10] : [20 - i, 4]) : i <= 4 ? [4 - i, 6] : i <= 10 ? [0, 10 - i] : i <= 14 ? [i - 10, 0] : [4, i - 14];
   function board() {
     const b = root.querySelector('.ld-b'), T = ART.boardOf(M.d.board, Q.o.map); ['--b1', '--b2', '--bt', '--be'].forEach((k, i) => root.style.setProperty(k, T[2 + i]));
-    b.innerHTML = `<div class="ld-c"><div class="ld-sky"><span>${W.MAPS[Q.o.map].i}</span></div><div class="ld-rd"></div><div class="ld-mid"><div class="ld-dice">${ART.die(M.d.die, 'a')}${ART.die(M.d.die, 'b')}</div><p class="ld-msg" aria-live="polite"></p></div><div class="ld-ask"></div></div>${TILES.map(t => `<button class="ld-t k-${t.k}" data-t="${t.i}" style="--g:${ART.GC[t.g] || (t.k === 'tour' ? '#12b5a5' : '#8a90ad')}"><span class="nm${city(t.i).length > 5 ? ' xs' : city(t.i).length > 3 ? ' s' : ''}">${city(t.i)}</span><span class="pc">${ART.pic(Q.o.map, t.i, kindAt(t.i))}</span><span class="hs"></span><span class="pr"></span><span class="ad"></span></button>`).join('')}${Q.pl.map((s, i) => `<div class="ld-k${i === me() ? ' me' : ''}" data-k="${i}" style="--pc:${col(i)}"><i></i><span>${window.AV.svg(who(i).av, { view: 'stand' })}</span>${Q.o.seats[i].boss ? '<u>👑</u>' : ''}${i === me() ? '<em>나</em>' : ''}</div>`).join('')}<div class="ld-fx"></div>`;
+    b.innerHTML = `<div class="ld-c"><div class="ld-sky"><span>${W.MAPS[Q.o.map].i}</span></div><div class="ld-rd"></div><div class="ld-mid"><div class="ld-dice">${ART.die(M.d.die, 'a')}${ART.die(M.d.die, 'b')}</div><div class="ld-now"></div><p class="ld-msg" aria-live="polite"></p></div><div class="ld-ask"></div></div>${TILES.map(t => `<button class="ld-t k-${t.k}" data-t="${t.i}" style="--g:${ART.GC[t.g] || (t.k === 'tour' ? '#12b5a5' : '#8a90ad')}"><span class="nm${city(t.i).length > 6 ? ' xs' : city(t.i).length > 4 ? ' s' : ''}">${city(t.i)}</span><span class="pc">${pic(t.i)}</span><span class="hs"></span><span class="pr"></span><span class="ad"></span></button>`).join('')}${Q.pl.map((s, i) => `<div class="ld-k${i === me() ? ' me' : ''}" data-k="${i}" style="--pc:${col(i)}"><i></i><span>${window.AV.svg(who(i).av, { view: 'stand' })}</span>${Q.o.seats[i].boss ? '<u>👑</u>' : ''}${i === me() ? '<em>나</em>' : ''}</div>`).join('')}<div class="ld-fx"></div>`;
     Q.tl = [...b.querySelectorAll('.ld-t')]; Q.tk = [...b.querySelectorAll('.ld-k')]; Q.b = b; Q.rot = {}; size(); paint(); askShow();
   }
   function size() {
-    const h = root.querySelector('.ld-bd'), w0 = h.clientWidth, h0 = h.clientHeight; if (!w0 || !h0) return; Q.wide = wide(); const cx = Q.wide ? 11 : 7, cy = Q.wide ? 7 : 11; let cw = Math.min(118, (w0 - 8) / cx), ch = Math.min(118, (h0 - 8) / cy); cw = Math.min(cw, ch * 1.5); ch = Math.min(ch, cw * 1.12);
+    const h = root.querySelector('.ld-bd'), w0 = h.clientWidth, h0 = h.clientHeight; if (!w0 || !h0) return; Q.wide = wide(); const cx = Q.wide ? 7 : 5, cy = Q.wide ? 5 : 7; let cw = Math.min(150, (w0 - 8) / cx), ch = Math.min(150, (h0 - 8) / cy); cw = Math.min(cw, ch * 1.6); ch = Math.min(ch, cw * 1.18);
     Q.cw = cw; Q.ch = ch; Q.sz = w0 + 'x' + h0; Q.b.style.cssText = `width:${cw * cx}px;height:${ch * cy}px;--cw:${cw.toFixed(1)}px;--ch:${ch.toFixed(1)}px;--u:${Math.min(cw, ch * 1.1).toFixed(1)}px`;
-    Q.tl.forEach((e, i) => { const [x, y] = cell(i); e.style.transform = `translate(${(x * cw).toFixed(1)}px,${(y * ch).toFixed(1)}px)`; }); Q.b.classList.toggle('wide', Q.wide); place();
+    Q.tl.forEach((e, i) => { const [x, y] = cell(i); e.style.left = (x * cw).toFixed(1) + 'px'; e.style.top = (y * ch).toFixed(1) + 'px'; }); Q.b.classList.toggle('wide', Q.wide); place();
   }
-  const spot = (i, k = 0, n = 1) => { const [x, y] = cell(i), d = n > 1 ? (k - (n - 1) / 2) * Math.min(.3, .75 / n) : 0; return [(x + .5 + d) * Q.cw, (y + .8 + (n > 1 && k % 2 ? .1 : 0)) * Q.ch]; };
+  const spot = (i, k = 0, n = 1) => { const [x, y] = cell(i), d = n > 1 ? (k - (n - 1) / 2) * Math.min(.36, .72 / n) : 0; return [(x + .5 + d) * Q.cw, (y + .9) * Q.ch]; };
   function place() { if (!Q || !Q.tk || !Q.b) return; const v = Q.v; Q.tk.forEach((e, i) => { const p = v.P[i], mates = v.P.map((x, j) => j).filter(j => v.P[j].pos === p.pos && !v.P[j].out), [x, y] = spot(p.pos, mates.indexOf(i), mates.length); e.style.left = x + 'px'; e.style.top = y + 'px'; e.style.zIndex = 20 + Math.round(y / 10); e.hidden = !!p.out; e.classList.toggle('jail', p.isl > 0); e.classList.toggle('fly', !!p.fly); }); }
   const html = (e, h) => { if (e && e._h !== h) { e._h = h; e.innerHTML = h; return true; } }, text = (e, t) => { if (e && e.textContent !== t) e.textContent = t; };
   // 지금 보이는 판(Q.v)으로 통행료를 셈한다
@@ -120,19 +120,25 @@
       html(e.children[2], rm.money && own && !t.lm ? [1, 2, 4].filter(b => t.b & b).map(b => ART.house(b, col(t.own))).join('') : ''); text(e.children[3], !rm.money || !land ? '' : own ? (t.off ? '정전' : fm(W.toll(st, i))) : fm(D.p));
       html(e.children[4], `${t.fest > 1 ? `<b class="fs">🎆${t.fest}배</b>` : ''}${t.off ? '<b class="dk">🔌</b>' : ''}${t.lock ? '<b class="ky">🔒</b>' : ''}${v.chest[i] ? `<b class="ch">${ART.chest(v.chest[i])}<small>${v.chest[i]}</small></b>` : ''}`);
     });
-    html(root.querySelector('.ld-rd'), `<b>${v.round}<small> / ${Q.st.rounds}바퀴</small></b>${v.infl > 1 ? `<em>통행료 ${v.infl}배</em>` : ''}`); cards(); place();
+    html(root.querySelector('.ld-rd'), `<b>${v.round}<small> / ${Q.st.rounds}턴</small></b>${v.infl > 1 ? `<em>통행료 ${v.infl}배</em>` : ''}`); cards(); place();
   }
   const val = (v, i) => Q.st.R.money ? v.P[i].m : Q.st.R.gold ? v.P[i].tre : v.T.reduce((n, t) => n + (t.own === i ? (t.lock ? 2 : 1) : 0), 0);
   function cards() {
-    const v = Q.v, box = root.querySelector('.ld-ps'), teams = new Set(Q.o.seats.map(s => s.team)).size < Q.pl.length, tot = i => Q.st.R.money ? v.P[i].m + v.T.reduce((n, t) => n + (t.own === i ? t.inv : 0), 0) : val(v, i), top = Math.max(...Q.pl.map((_, i) => v.P[i].out ? -1 : tot(i)));
+    const v = Q.v, box = root.querySelector('.ld-ps'), teams = new Set(Q.o.seats.map(s => s.team)).size < Q.pl.length, tot = i => Q.st.R.money ? v.P[i].m + v.T.reduce((n, t) => n + (t.own === i ? t.inv : 0), 0) : val(v, i), all = Q.pl.map((_, i) => v.P[i].out ? -1 : tot(i)), top = Math.max(...all), same = Math.min(...all) === top;
     html(box, Q.pl.map((s, i) => `<button class="ld-p${i === me() ? ' me' : ''}" data-ld="who:${i}" style="--pc:${col(i)}"><span class="lf">${face(i)}</span><span class="nn">${teams ? `<i class="tm t${Q.o.seats[i].team}"></i>` : ''}${esc(short(i))}</span><b></b><small></small><s></s></button>`).join('')); box.style.setProperty('--n', Q.pl.length);
-    Q.pl.forEach((s, i) => { const e = box.children[i], p = v.P[i], x = val(v, i); e.classList.toggle('turn', v.turn === i && !Q.over); e.classList.toggle('out', !!p.out); e.classList.toggle('lead', !p.out && tot(i) === top && top > 0); text(e.children[2], p.out ? '파산' : Q.st.R.money ? fm(x) : unit() + x); html(e.children[3], Q.st.R.money ? Object.keys(W.HELD).map(k => p.h[k] ? W.HELD[k][1].repeat(p.h[k]) : '').join('') || `총 ${fm(tot(i))}` : ''); });
+    Q.pl.forEach((s, i) => { const e = box.children[i], p = v.P[i], x = val(v, i); e.classList.toggle('turn', v.turn === i && !Q.over); e.classList.toggle('out', !!p.out); e.classList.toggle('lead', !p.out && tot(i) === top && top > 0 && !same); text(e.children[2], p.out ? '파산' : Q.st.R.money ? fm(x) : unit() + x); html(e.children[3], Q.st.R.money ? Object.keys(W.HELD).map(k => p.h[k] ? W.HELD[k][1].repeat(p.h[k]) : '').join('') : ''); });
   }
   function clock() { // 남은 시간 막대 (여럿이 할 때만)
-    const box = root && root.isConnected && root.querySelector('.ld-ps'); if (!box || !box.children.length) return; const a = Q.st.ask, on = multi() && a && !Q.over && !Q.run && !isCpu(Q.pl[a.p]); [...box.children].forEach((e, i) => { e.lastElementChild.style.width = on && a.p === i ? Math.max(0, 100 - (now() - Q.idle) / LIMIT * 100) + '%' : '0'; });
+    const box = root && root.isConnected && root.querySelector('.ld-ps'); if (!box || !box.children.length) return; const a = Q.st.ask, on = multi() && a && !Q.over && !Q.run && !isCpu(Q.pl[a.p]); [...box.children].forEach((e, i) => { e.querySelector('s').style.width = on && a.p === i ? Math.max(0, 100 - (now() - Q.idle) / LIMIT * 100) + '%' : '0'; });
     if (on && a.p === me()) { const l = Math.ceil((LIMIT - now() + Q.idle) / 1000); if (l <= 5 && l > 0 && Q.beep !== l) { Q.beep = l; sfx()?.tick(); } }
   }
-  const say = (t, log = 1) => { const e = root && root.querySelector('.ld-msg'); if (e) text(e, t); if (t && log) { Q.log.push(t); Q.log = Q.log.slice(-4); } }, speak = (t, i) => { if (M.d.voice && !document.hidden) A.voice()?.speak(t, A.charOfSlot(Q.pl[i])); };
+  // 가운데 큰 그림: 누구 차례인지, 지금 어느 칸에 섰는지
+  const at = h => { const e = root && root.querySelector('.ld-now'); if (e) html(e, h || ''); };
+  const atTile = i => { const t = Q.v.T[i], D = TILES[i], land = !(D.k in TITLE), rm = Q.st.R.money; at(`${pic(i)}<b>${city(i)}</b><span>${!land ? SHORT[D.k] : !rm ? (t.own >= 0 ? esc(short(t.own)) + ' 색' : '아직 빈 땅') : t.own < 0 ? `주인 없음 · ${fm(D.p)}` : `<i style="--pc:${col(t.own)}">${esc(short(t.own))} 땅</i> 통행료 ${fm(W.toll(seen(), i))}`}</span>`); };
+  const SHORT = { start: '지나가면 월급을 받아요', isle: '더블이 나와야 나가요', fest: '통행료를 올리는 곳', port: '다음 차례에 어디든!', card: '카드를 한 장 뽑아요' };
+  // 판 아래 한 줄: 지금 할 일이나 방금 일어난 일을 풀어서 알려 준다
+  const strip = () => { const e = root && root.querySelector('.ld-tip'); if (e) html(e, window.Manual.strip(`<span>${Q.tip || ''}</span>`, 'data-ld="sheet:how"', M.d.tip === 0)); }, tip = t => { Q.tip = t; strip(); };
+  const say = t => { const e = root && root.querySelector('.ld-msg'); if (e) text(e, t);  }, speak = (t, i) => { if (M.d.voice && !document.hidden) A.voice()?.speak(t, A.charOfSlot(Q.pl[i])); };
 
   // ---------- 효과 ----------
   const fxBox = () => root.querySelector('.ld-fx');
@@ -156,18 +162,18 @@
   async function walk(e) {
     const el = Q.tk[e.p], v = Q.v, body = el.children[1]; el.style.zIndex = 60; el.classList.remove('jail', 'fly');
     const hop = (i, t, h) => { const [x, y] = spot(i); el.style.transition = `left ${t}ms linear,top ${t}ms linear`; el.style.left = x + 'px'; el.style.top = y + 'px'; body.animate([{ transform: 'none' }, { transform: `translateY(-${h}px) scale(1.05,.97)`, offset: .45 }, { transform: 'none' }], { duration: t, easing: 'ease-out' }); };
-    if (e.fly) { M.S.fly(); body.animate([{ transform: 'none' }, { transform: `translateY(-${Q.ch * 2.2}px) scale(1.5)`, offset: .5 }, { transform: 'none' }], { duration: ms(1000), easing: 'ease-in-out' }); const [x, y] = spot(e.to); el.style.transition = `left ${ms(1000)}ms ease-in-out,top ${ms(1000)}ms ease-in-out`; el.style.left = x + 'px'; el.style.top = y + 'px'; await wait(1020); }
+    if (e.fly) { M.S.fly(); body.animate([{ transform: 'none' }, { transform: `translateY(-${Q.ch * 1.4}px) scale(1.5)`, offset: .5 }, { transform: 'none' }], { duration: ms(1000), easing: 'ease-in-out' }); const [x, y] = spot(e.to); el.style.transition = `left ${ms(1000)}ms ease-in-out,top ${ms(1000)}ms ease-in-out`; el.style.left = x + 'px'; el.style.top = y + 'px'; await wait(1020); }
     else for (let k = 0; k < e.path.length; k++) { const i = e.path[k], t = Math.max(60, ms(e.path.length > 12 ? 110 : 205)); if (document.hidden) break; hop(i, t, Q.ch * .5); M.S.hop(k); await new Promise(ok => setTimeout(ok, t)); if (!Q || Q.b !== el.parentNode) return; const g = e.got.find(x => x[0] === i); if (g) { M.S.coin(g[1] + 2); float(i, `💎 +${g[1]}`, 'big'); Q.tl[i].children[4].innerHTML = ''; Q.tl[i].children[4]._h = ''; } if (e.paint.includes(i)) { Q.tl[i].style.setProperty('--o', col(e.p)); Q.tl[i].classList.add('own'); } }
-    el.style.transition = ''; M.S.land(); Q.tl[e.to].animate([{ scale: 1 }, { scale: .92 }, { scale: 1 }], 200); v.P[e.p].pos = e.to; place(); await wait(180);
+    el.style.transition = ''; M.S.land(); Q.tl[e.to].animate([{ scale: 1 }, { scale: .92 }, { scale: 1 }], 200); v.P[e.p].pos = e.to; place(); Q.b.querySelector('.ld-dice').classList.remove('on'); atTile(e.to); await wait(420);
   }
 
   // ---------- 일어난 일을 차례로 보여 주기 ----------
   const josa = (w, a, b) => { const c = w.charCodeAt(w.length - 1) - 0xAC00; return w + (c >= 0 && c < 11172 && c % 28 ? a : b); }; // 받침에 맞는 조사
   async function show(e) {
-    const p = e.p, nm = p >= 0 ? esc(name(p)) : '', mine = p === me(), c = e.i >= 0 ? city(e.i) : '', art = i => ART.pic(Q.o.map, i, TILES[i].k); if (document.hidden && e.t !== 'over') return;
+    const p = e.p, nm = p >= 0 ? esc(name(p)) : '', mine = p === me(), c = e.i >= 0 ? city(e.i) : '', art = i => pic(i); if (document.hidden && e.t !== 'over') return; const nw = NEWS[e.t] && NEWS[e.t](e); if (nw) tip(nw);
     switch (e.t) {
-      case 'turn': Q.v = e.s; paint(); Q.b.querySelector('.ld-dice').classList.remove('on'); say(`${name(p)} 차례`, 0); Q.log.push('▸ ' + name(p)); if (mine) { M.S.turn(); A.buzz(30); } Q.tk[p].children[1].animate([{ transform: 'none' }, { transform: 'translateY(-12px)' }, { transform: 'none' }], 300); await wait(mine ? 250 : 380); break;
-      case 'dice': say(''); await throwDice(e.a, e.b); say(`${e.a + e.b}칸!${e.a === e.b ? ' 더블!' : ''}`); if (e.a === e.b) { sfx()?.bingoPop(); speak('더블!', p); } await wait(260); break;
+      case 'turn': Q.v = e.s; paint(); Q.b.querySelector('.ld-dice').classList.remove('on'); say(''); at(`<span class="ld-big">${face(p)}</span><b>${mine ? '내 차례!' : esc(name(p)) + ' 차례'}</b>`); tip(mine ? '' : `${esc(josa(name(p), '이', '가'))} 할 차례예요. 잠깐 지켜봐요`); if (mine) { M.S.turn(); A.buzz(30); } Q.tk[p].children[1].animate([{ transform: 'none' }, { transform: 'translateY(-12px)' }, { transform: 'none' }], 300); await wait(mine ? 250 : 380); break;
+      case 'dice': say(''); at(''); await throwDice(e.a, e.b); say(`${e.a + e.b}칸!${e.a === e.b ? ' 더블!' : ''}`); if (e.a === e.b) { sfx()?.bingoPop(); speak('더블!', p); } await wait(260); break;
       case 'again': say('더블! 한 번 더!'); await wait(450); break;
       case 'move': await walk(e); break;
       case 'say': say(`${e.i} ${e.x}`); await wait(1000); break;
@@ -182,22 +188,22 @@
       case 'use': say(`${W.HELD[e.id][1]} ${W.HELD[e.id][0]} 카드를 썼어요!`); M.S.lm(); await wait(900); break;
       case 'block': M.S.build(); await cut('🛡️', '방패로 막았어요!', `${nm}의 방패가 막아 냈어요`, '', 1200); break;
       case 'quake': M.S.bad(); quake(12); Q.v = e.s; paint(); float(e.i, '우르르!', 'bad'); say(`${c} 건물이 무너졌어요`); await wait(1000); break;
-      case 'dark': M.S.bad(); Q.v = e.s; paint(); float(e.i, '정전!', 'bad'); say(`${c}, 세 바퀴 동안 정전`); await wait(1000); break;
+      case 'dark': M.S.bad(); Q.v = e.s; paint(); float(e.i, '정전!', 'bad'); say(`${c}, 세 턴 동안 정전`); await wait(1000); break;
       case 'evict': M.S.bad(); Q.v = e.s; paint(); float(e.i, '비었어요', 'bad'); say(`${c}의 주인이 없어졌어요`); await wait(1000); break;
       case 'swap': M.S.take(); Q.v = e.s; paint(); glow(e.i); glow(e.g); await cut('🔄', '땅을 바꿨어요!', `${city(e.g)} ↔ ${c}`, 'take', 1300); break;
       case 'fest': Q.v = e.s; paint(); M.S.fest(); speak(`${c}에서 축제!`, p); await cut('🎆', `${c}에서 축제!`, `통행료가 ${e.x}배가 됐어요`, 'fest', 1500); glow(e.i); break;
-      case 'isle': Q.v = e.s; paint(); await cut(ART.pic('world', 6, 'isle'), e.free ? '무인도 구경!' : '무인도에 갇혔어요', e.free ? '탈출왕이라 바로 나갈 수 있어요' : '더블이 나오면 바로 나와요', '', 1150); break;
+      case 'isle': Q.v = e.s; paint(); await cut(ART.pic('world', 0, 'isle'), e.free ? '무인도 구경!' : '무인도에 갇혔어요', e.free ? '탈출왕이라 바로 나갈 수 있어요' : '더블이 나오면 바로 나와요', '', 1150); break;
       case 'free': say(e.x); sfx()?.correct(); if (e.n) bump(p, -e.n); await wait(750); break;
       case 'sell': Q.v = e.s; paint(); sfx()?.unplace(); bump(p, e.n); say(`${josa(c, '을', '를')} ${fm(e.n)}원에 팔았어요`); await wait(650); break;
       case 'bust': M.S.bad(); quake(12); Q.v = e.s; paint(); await cut(`<span class="ld-big">${face(p, 2)}</span>`, `${nm} 파산!`, '남은 땅은 모두 주인 없는 땅이 돼요', 'bad', 1700); break;
       case 'warn': M.S.warn(); e.l.forEach(i => Q.tl[i].classList.add('hot')); speak('독점 조심!', p); await cut('🚨', '독점까지 한 칸!', `${nm} · ${e.l.map(city).join(', ')}`, 'warn', 1500); Q.tl.forEach(x => x.classList.remove('hot')); break;
-      case 'infl': M.S.warn(); await cut('📈', `통행료가 ${e.x}배로!`, '5바퀴마다 통행료가 올라요', 'warn', 1300); break;
+      case 'infl': M.S.warn(); await cut('📈', `통행료가 ${e.x}배로!`, '5턴마다 통행료가 올라요', 'warn', 1300); break;
       case 'steal': if (e.n) { M.S.take(); coins(e.from, p, 60); bump(e.from, -e.n); bump(p, e.n); say(`${name(e.from)}에게서 보물 ${e.n}개!`); await wait(900); } break;
       case 'pull': M.S.coin(6); bump(p, e.n); float(e.i, `🧲 ${e.n}`, 'big'); await wait(700); break;
       case 'paint': M.S.build(); Q.v = e.s; paint(); e.l.forEach(glow); if (e.x) say(e.x); await wait(750); break;
       case 'wash': M.S.pay(); Q.v = e.s; paint(); e.l.forEach(glow); await wait(750); break;
       case 'lock': M.S.land(); Q.v = e.s; paint(); float(e.i, '🔒 찜!', 'big'); await wait(550); break;
-      case 'over': Q.v = e.s; paint(); if (e.l.length) { M.S.lm(); e.l.forEach(i => { Q.tl[i].classList.add('hot'); glow(i); }); await cut('👑', { color: '색깔 독점!', line: '한 줄 독점!', tour: '관광지 독점!' }[e.how], Q.st.win.map(i => esc(name(i))).join(', ') + ' 승리', 'win', 2300); } else await wait(700); break;
+      case 'over': Q.v = e.s; paint(); if (e.l.length) { M.S.lm(); e.l.forEach(i => { Q.tl[i].classList.add('hot'); glow(i); }); await cut('👑', { color: '색깔 독점!', tour: '관광지 독점!' }[e.how], Q.st.win.map(i => esc(name(i))).join(', ') + ' 승리', 'win', 2300); } else await wait(700); break;
     }
   }
   async function run() {
@@ -208,22 +214,34 @@
 
   // ---------- 고르기 ----------
   const btn = (m, t, cls = '', dis) => `<button class="btn ${cls}" data-ld="mv:${m}" ${dis ? 'disabled' : ''}>${t}</button>`;
-  const WHY = { start: ['🏗️ 어디에 지을까요?', '출발에 딱 섰어요! 내 땅 하나에 바로 지어요', '여기에 짓기'], fest: ['🎆 어디서 축제를 열까요?', '축제가 열린 땅은 통행료가 배로 올라요', '축제 열기'], give: ['🔄 내줄 땅을 고르세요', '먼저 내 땅 하나를 골라요', '이 땅 주기'], swap: ['🔄 받을 땅을 고르세요', '이제 상대 땅 하나를 골라요', '이 땅 받기'], quake: ['🌋 어디를 흔들까요?', '건물 하나가 무너져요', '지진!'], dark: ['🔌 어디를 정전시킬까요?', '세 바퀴 동안 통행료가 없어요', '정전!'], evict: ['📢 어느 땅을 비울까요?', '주인 없는 땅이 돼요', '비우기'], build: ['🏗️ 어디에 지을까요?', '공짜로 한 채 지어요', '여기에 짓기'] };
+  const WHY = { start: ['🏗️ 어디에 지을까요?', '출발에 딱 섰어요! 내 땅 하나에 바로 지어요', '여기에 짓기'], fest: ['🎆 어디서 축제를 열까요?', '축제가 열린 땅은 통행료가 배로 올라요', '축제 열기'], give: ['🔄 내줄 땅을 고르세요', '먼저 내 땅 하나를 골라요', '이 땅 주기'], swap: ['🔄 받을 땅을 고르세요', '이제 상대 땅 하나를 골라요', '이 땅 받기'], quake: ['🌋 어디를 흔들까요?', '건물 하나가 무너져요', '지진!'], dark: ['🔌 어디를 정전시킬까요?', '세 턴 동안 통행료가 없어요', '정전!'], evict: ['📢 어느 땅을 비울까요?', '주인 없는 땅이 돼요', '비우기'], build: ['🏗️ 어디에 지을까요?', '공짜로 한 채 지어요', '여기에 짓기'] };
+  // 내 차례에 뜨는 한 줄 설명
+  const TIP = {
+    roll: () => Q.st.R.gold ? '<b>굴리기</b>를 누르세요. 지나가는 길의 보물을 모두 가져와요' : Q.st.R.paint ? '<b>굴리기</b>를 누르세요. 지나가는 땅이 모두 내 색이 돼요' : '<b>굴리기</b>를 누르세요. 노란 막대가 선 곳의 눈금이 더 잘 나와요',
+    isle: () => '더블(같은 눈 두 개)이 나오면 공짜로 나가고, 돈을 내면 바로 나가요', fly: () => '가고 싶은 칸을 판에서 누른 다음 <b>출발</b>을 누르세요',
+    buy: a => TILES[a.i].k === 'tour' ? (Q.st.R.team || Q.st.R.boss ? '관광지는 여러 곳을 모을수록 통행료가 올라요' : '관광지 세 곳을 모두 모으면 바로 승리해요') : '땅을 사면 여기 온 상대에게 통행료를 받아요. 건물을 지을수록 비싸져요', add: () => '건물을 더 지으면 통행료가 올라요. 셋을 다 지으면 다음에 명소!',
+    lm: () => '명소를 세우면 통행료가 크게 오르고 아무도 못 빼앗아요', take: () => '산 값의 두 배를 주면 이 땅을 내 것으로 만들 수 있어요', toll: () => '갖고 있는 카드를 쓰면 통행료를 줄일 수 있어요', sell: () => '돈이 모자라요. 팔 땅을 고르거나 <b>알아서 팔기</b>를 누르세요', pick: () => '노랗게 빛나는 칸 가운데 하나를 누르세요'
+  };
+  // 방금 일어난 일을 풀어 주는 한 줄
+  const NEWS = {
+    pay: e => e.x === '통행료' ? '남의 땅에 서면 통행료를 내요. 건물이 많을수록 비싸요' : '', gain: e => e.x === '월급' ? '출발 칸을 지나면 월급을 받아요' : '', lm: () => '명소가 선 땅은 아무도 빼앗을 수 없어요', take: () => '통행료를 낸 뒤 두 배 값을 주면 땅을 사 올 수 있어요', again: () => '같은 눈 두 개가 나오면 한 번 더 굴려요',
+    isle: () => '무인도에서는 더블이 나오거나 세 번 기다려야 나가요', fest: () => '축제가 열린 땅은 통행료가 배로 올라요', sell: () => '통행료가 모자라면 땅을 팔아서 내요', bust: () => '낼 돈도 팔 땅도 없으면 파산이에요', warn: () => '한 곳만 더 모으면 독점 승리예요. 그 땅을 먼저 사거나 막으세요!', infl: () => '뒤로 갈수록 통행료가 올라서 승부가 빨라져요', card: () => '카드에 적힌 대로 바로 일어나요', keep: () => '챙긴 카드는 필요할 때 쓸 수 있어요', lock: () => '딱 멈춘 땅은 자물쇠가 걸려 다시는 안 바뀌어요', steal: () => '상대가 있는 칸에 서면 보물을 빼앗아요'
+  };
   function askShow() {
     if (!Q || !Q.b || !root || !root.isConnected) return; const box = root.querySelector('.ld-ask'), a = myAsk(), list = a && (a.list || null); let h = '';
     Q.tl.forEach((e, i) => { e.classList.toggle('dim', !!list && !list.includes(i)); e.classList.toggle('hot', !!list && list.includes(i)); e.classList.toggle('sel', !!list && Q.sel === i); e.removeAttribute('data-n'); });
-    if (!a) { const w = Q.st.ask; h = Q.over || Q.run || Q.q.length || !w ? '' : `<p class="ld-w">${isCpu(Q.pl[w.p]) ? esc(josa(name(w.p), '이', '가')) : esc(name(w.p)) + '님이'} 고르는 중…</p>`; h = `<div class="ld-log">${Q.log.map(x => `<p${x[0] === '▸' ? ' class="t"' : ''}>${esc(x)}</p>`).join('')}</div>` + h; }
-    else if (a.k === 'roll') { const p = Q.st.P[a.p]; for (let k = 2; k <= 12; k++) Q.tl[(p.pos + k) % N].dataset.n = k;
-      h = `<div class="ld-roll"><div class="ld-gz" aria-hidden="true">${['2~4', '5~7', '7~9', '10~12'].map(x => `<span>${x}</span>`).join('')}<i></i></div><div class="row2"><button class="pa${Q.par === 1 ? ' on' : ''}" data-ld="par:1" ${p.par ? '' : 'disabled'}>홀</button><button class="btn go" data-ld="roll">굴리기!</button><button class="pa${Q.par === 2 ? ' on' : ''}" data-ld="par:2" ${p.par ? '' : 'disabled'}>짝</button></div><small>노란 표시가 원하는 칸에 왔을 때 누르세요 · 홀짝 ${p.par}번 남음</small></div>`; }
+    if (!a) { const w = Q.st.ask; h = Q.over || Q.run || Q.q.length || !w ? '' : `<p class="ld-w">${isCpu(Q.pl[w.p]) ? esc(josa(name(w.p), '이', '가')) : esc(name(w.p)) + '님이'} 고르는 중…</p>`; }
+    else if (a.k === 'roll') { const p = Q.st.P[a.p]; for (let k = 2; k <= 12; k++) Q.tl[(p.pos + k) % N].dataset.n = k; Q.b.querySelector('.ld-dice').classList.remove('on'); at(`<span class="ld-big">${face(a.p)}</span><b>내 차례!</b>`);
+      h = `<div class="ld-roll"><div class="ld-gz" aria-hidden="true">${['2~4', '5~7', '7~9', '10~12'].map(x => `<span>${x}</span>`).join('')}<i></i></div><div class="row2"><button class="pa${Q.par === 1 ? ' on' : ''}" data-ld="par:1" ${p.par ? '' : 'disabled'}>홀</button><button class="btn go" data-ld="roll">굴리기!</button><button class="pa${Q.par === 2 ? ' on' : ''}" data-ld="par:2" ${p.par ? '' : 'disabled'}>짝</button></div></div>`; }
     else if (a.k === 'isle') { const p = Q.st.P[a.p]; h = `<h3>🏝️ 무인도 탈출</h3><p>더블이 나오면 공짜로 나가요 (${p.isl}번 남음)</p><div class="btns3">${btn(0, '더블에 도전')}${btn(1, `배 부르기 ${fm(a.fee)}`, 'ghost', p.m < a.fee)}${p.h.boat ? btn(2, '🚤 구명보트', 'ghost') : ''}</div>`; }
     else if (a.k === 'fly') h = `<h3>✈️ 어디로 갈까요?</h3><p>${Q.sel == null ? '가고 싶은 칸을 누르세요' : `<b>${city(Q.sel)}</b>${info1(Q.sel)}`}</p><div class="btns3">${btn(Q.sel == null ? -1 : Q.sel, '여기로 출발!', '', Q.sel == null)}${btn(PASS, '주사위 굴리기', 'ghost')}</div>`;
     else if (a.k === 'buy' || a.k === 'add') h = deed(a);
-    else if (a.k === 'lm') h = `<div class="ld-deed">${ART.pic(Q.o.map, a.i)}<div><h3>${city(a.i)} 명소</h3><p>통행료 ${fm(W.toll(Q.st, a.i))} → <b>${fm(Math.round(W.toll(Q.st, a.i) * W.baseToll(a.i, 7, 1) / W.baseToll(a.i, 7, 0)))}</b><br>아무도 빼앗을 수 없어요</p></div></div><div class="btns3">${btn(1, `명소 세우기 ${fm(a.n)}`)}${btn(PASS, '다음에', 'ghost')}</div>`;
-    else if (a.k === 'take') h = `<div class="ld-deed">${ART.pic(Q.o.map, a.i)}<div><h3>${city(a.i)} 사 올까요?</h3><p>통행료 ${fm(W.toll(Q.st, a.i))}<br>가진 돈 ${fm(Q.st.P[a.p].m)}</p></div></div><div class="btns3">${btn(1, `사 오기 ${fm(a.n)}`)}${btn(PASS, '그냥 가기', 'ghost')}</div>`;
+    else if (a.k === 'lm') h = `<div class="ld-deed">${pic(a.i)}<div><h3>${city(a.i)} 명소</h3><p>통행료 ${fm(W.toll(Q.st, a.i))} → <b>${fm(Math.round(W.toll(Q.st, a.i) * W.baseToll(a.i, 7, 1) / W.baseToll(a.i, 7, 0)))}</b><br>아무도 빼앗을 수 없어요</p></div></div><div class="btns3">${btn(1, `명소 세우기 ${fm(a.n)}`)}${btn(PASS, '다음에', 'ghost')}</div>`;
+    else if (a.k === 'take') h = `<div class="ld-deed">${pic(a.i)}<div><h3>${city(a.i)} 사 올까요?</h3><p>통행료 ${fm(W.toll(Q.st, a.i))}<br>가진 돈 ${fm(Q.st.P[a.p].m)}</p></div></div><div class="btns3">${btn(1, `사 오기 ${fm(a.n)}`)}${btn(PASS, '그냥 가기', 'ghost')}</div>`;
     else if (a.k === 'toll') { const p = Q.st.P[a.p]; h = `<h3>통행료 ${fm(a.n)}원</h3><p>${city(a.i)} · 카드를 쓸까요?</p><div class="btns3">${p.h.angel ? btn(1, '😇 안 내기') : ''}${p.h.half ? btn(2, `✂️ 반만 내기 ${fm(Math.ceil(a.n / 2))}`) : ''}${btn(0, '다 내기', 'ghost')}</div>`; }
     else if (a.k === 'sell') h = `<h3>💸 돈이 ${fm(a.need)}원 모자라요</h3><p>${Q.sel == null ? '팔 땅을 누르세요' : `<b>${city(Q.sel)}</b> · ${fm(W.sellVal(Q.st, Q.sel))}원을 받아요`}</p><div class="btns3">${btn(Q.sel == null ? -1 : Q.sel, '팔기', '', Q.sel == null)}<button class="btn ghost" data-ld="auto">알아서 팔기</button></div>`;
     else if (a.k === 'pick') { const w = WHY[a.why]; h = `<h3>${w[0]}</h3><p>${Q.sel == null ? w[1] : `<b>${city(Q.sel)}</b>${info1(Q.sel)}`}</p><div class="btns3">${btn(Q.sel == null ? -1 : Q.sel, w[2], '', Q.sel == null)}${a.no ? btn(PASS, '안 하기', 'ghost') : ''}</div>`; }
-    const ch = html(box, h); box.classList.toggle('on', !!a); Q.b.classList.toggle('asking', !!a && a.k !== 'roll'); if (a) { if (a.k !== 'roll') say(''); else say('내 차례예요!', 0); }
+    if (a) tip(TIP[a.k](a)); const ch = html(box, h); box.classList.toggle('on', !!a); Q.b.classList.toggle('asking', !!a && a.k !== 'roll'); if (a) { if (a.k !== 'roll') say(''); else say(''); }
     if (ch && a && a.k === 'roll') Q.gz = box.querySelector('.ld-gz i').animate([{ left: '0%' }, { left: '100%' }], { duration: 1050, direction: 'alternate', iterations: Infinity, easing: 'linear' });
   }
   const info1 = i => { const t = Q.st.T[i], D = TILES[i]; return !Q.st.R.money ? (Q.st.chest[i] ? ` · 💎 ${Q.st.chest[i]}개` : '') : t.own >= 0 ? ` · ${esc(short(t.own))} · 통행료 ${fm(W.toll(Q.st, i))}` : D.p ? ` · 주인 없음 · ${fm(D.p)}` : ''; };
@@ -231,7 +249,7 @@
     const st = Q.st, p = st.P[a.p], i = a.i, D = TILES[i], base = a.k === 'buy' ? D.p : 0, t = st.T[i], open = D.k === 'city' ? W.openBits(st, a.p, i) : [], tour = D.k === 'tour';
     if (Q.mask == null) { Q.mask = 0; for (const b of open) if (p.m - base - W.cost(st, a.p, i, Q.mask | b) >= (a.k === 'buy' ? 60 : 30)) Q.mask |= b; if (a.k === 'add' && !Q.mask) Q.mask = open.find(b => W.cost(st, a.p, i, b) <= p.m) || 0; }
     const c = base + W.cost(st, a.p, i, Q.mask), T2 = st.T.map((x, j) => j === i ? Object.assign({}, x, { own: a.p, b: t.b | Q.mask }) : x), tl = W.toll(Object.assign({}, st, { T: T2 }), i);
-    return `<div class="ld-deed">${ART.pic(Q.o.map, i)}<div><h3 style="--g:${ART.GC[D.g] || '#12b5a5'}">${city(i)}</h3><p>통행료 <b>${fm(tl)}</b>원${tour ? '<br>관광지를 모을수록 올라요' : ''}<br><small>가진 돈 ${fm(p.m)}</small></p></div></div>${tour ? '' : `<div class="ld-bl">${W.BLD.map(([b, n]) => { const has = t.b & b, ok = open.includes(b), on = Q.mask & b, v = W.cost(st, a.p, i, b); return `<button class="${has ? 'has' : on ? 'on' : ''}" data-ld="bit:${b}" ${!ok || !on && c + v > p.m ? 'disabled' : ''}>${ART.house(b, col(a.p))}<span>${n}<small>${has ? '지었어요' : !ok ? '한 바퀴 뒤' : fm(v)}</small></span></button>`; }).join('')}</div>`}<div class="btns3">${btn(Q.mask, `${a.k === 'buy' ? '사기' : '짓기'} ${fm(c)}`, '', c > p.m || a.k === 'add' && !Q.mask)}${btn(PASS, '넘기기', 'ghost')}</div>`;
+    return `<div class="ld-deed">${pic(i)}<div><h3 style="--g:${ART.GC[D.g] || '#12b5a5'}">${city(i)}</h3><p>통행료 <b>${fm(tl)}</b>원${tour ? '<br>관광지를 모을수록 올라요' : ''}<br><small>가진 돈 ${fm(p.m)}</small></p></div></div>${tour ? '' : `<div class="ld-bl">${W.BLD.map(([b, n]) => { const has = t.b & b, ok = open.includes(b), on = Q.mask & b, v = W.cost(st, a.p, i, b); return `<button class="${has ? 'has' : on ? 'on' : ''}" data-ld="bit:${b}" ${!ok || !on && c + v > p.m ? 'disabled' : ''}>${ART.house(b, col(a.p))}<span>${n}<small>${has ? '지었어요' : !ok ? '한 바퀴 뒤' : fm(v)}</small></span></button>`; }).join('')}</div>`}<div class="btns3">${btn(Q.mask, `${a.k === 'buy' ? '사기' : '짓기'} ${fm(c)}`, '', c > p.m || a.k === 'add' && !Q.mask)}${btn(PASS, '넘기기', 'ghost')}</div>`;
   }
 
   // ---------- 끝내기 ----------
@@ -245,9 +263,9 @@
         if (won && o.stage >= 0) { const old = M.d.stars[o.stage] || 0; if (!old) M.count('stage'); if (Q.stars > old) { M.d.stars[o.stage] = Q.stars; Q.delta += (Q.stars - old) * 10000; Q.bonus.push(`새 별 ${Q.stars - old}개 +${M.won((Q.stars - old) * 10000)}`); } }
         if (won && o.daily) { const f = M.d.att.last !== M.today(), r = M.attend(); if (f) { Q.delta += r; Q.bonus.push(`🏆 ${M.d.att.run}일째 트로피 +${M.won(r)}`); M.count('daily'); } }
       }
-      ['buy', 'lm', 'take', 'toll', 'fest', 'card', 'double', 'lap'].forEach(k => M.count(k, n[k] || 0)); M.count('big', n.big || 0, true); M.count('games'); if (won) { M.count('wins'); if (['color', 'line', 'tour'].includes(st.how)) M.count('w' + st.how); if (Q.m === 'boss') M.count('boss'); }
+      ['buy', 'lm', 'take', 'toll', 'fest', 'card', 'double', 'lap'].forEach(k => M.count(k, n[k] || 0)); M.count('big', n.big || 0, true); M.count('games'); if (won) { M.count('wins'); if (['color', 'tour'].includes(st.how)) M.count('w' + st.how); if (Q.m === 'boss') M.count('boss'); }
       if (st.R.gold) M.count('gold', sc); if (st.R.paint) M.count('paint', sc); if (M.best(st.R.money ? 'asset' : Q.m, st.R.money ? n.asset || 0 : sc)) Q.bonus.push('🎉 내 최고 기록!');
-      const fresh = (n.new || []).filter(x => M.collect(o.map, x)); if (fresh.length) Q.bonus.push(`📖 새 명소: ${fresh.map(city).join(', ')}`);
+      const fresh = (n.new || []).filter(x => M.collect(o.map, st.src[x])); if (fresh.length) Q.bonus.push(`📖 새 명소: ${fresh.map(city).join(', ')}`);
       M.score((won ? 1000 : 300) + (st.R.money ? Math.round((n.asset || 0) / 5) : sc * 10)); if (Q.delta) M.pay(Q.delta); M.save();
     }
     M.bgm(false); A.pushPresence(); A.render(); const q = Q; Q.t = setTimeout(() => { if (Q === q) { q.shown = true; A.render(); } }, 500);
@@ -258,8 +276,8 @@
   function render() {
     const app = A.app; root = app.querySelector('.ld');
     if (!root || root.dataset.gid !== Q.gid) {
-      app.innerHTML = `<div class="qz ld ldm-${Q.m} n${Q.pl.length}" data-gid="${esc(Q.gid)}" style="--hue:${COL[Q.m]}"><div class="top slim"><button class="home" id="home" aria-label="대기실로"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linejoin="round"><path d="M3 11 12 3l9 8v10h-6v-6H9v6H3z"/></svg></button><span class="ld-tt">${MODES[Q.m].i} ${title()}</span><i class="tg-gap"></i><button class="sndbtn" data-ld="sheet:how" aria-label="놀이 방법">❔</button><button class="sndbtn" data-ld="sheet:set" aria-label="설정">⚙️</button>${A.sndBtn()}</div><div class="ld-w2"><div class="ld-ps"></div><div class="ld-bd"><div class="ld-b"></div></div></div></div>`;
-      root = app.firstElementChild; board(); run();
+      app.innerHTML = `<div class="qz ld ldm-${Q.m} n${Q.pl.length}" data-gid="${esc(Q.gid)}" style="--hue:${COL[Q.m]}"><div class="top slim"><button class="home" id="home" aria-label="대기실로"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linejoin="round"><path d="M3 11 12 3l9 8v10h-6v-6H9v6H3z"/></svg></button><span class="ld-tt">${MODES[Q.m].i} ${title()}</span><i class="tg-gap"></i><button class="sndbtn" data-ld="sheet:set" aria-label="설정">⚙️</button>${A.sndBtn()}</div><div class="ld-w2"><div class="ld-ps"></div><div class="ld-bd"><div class="ld-b"></div></div></div><div class="ld-tip"></div></div>`;
+      root = app.firstElementChild; strip(); board(); run();
     }
     const snd = root.querySelector('#sndToggle'); if (snd) text(snd, sfx() && sfx().isMuted() ? '🔇' : '🔊');
     const res = Q.shown && !S().lsheet && !Q.peek; for (let e = root.nextSibling, n; e; e = n) { n = e.nextSibling; if (!(res && e === Q.resEl)) e.remove(); }
@@ -269,26 +287,39 @@
   function result() {
     const st = Q.st, i = me(), won = st.win.includes(i), kind = i < 0 ? null : st.winTeam === -1 ? 'draw' : won ? 'win' : 'lose'; if (kind && !Q.sfx) { Q.sfx = true; A.playResultFX(kind, A.myChar()); }
     const order = Q.pl.map((_, k) => k).sort((a, b) => (st.win.includes(b) - st.win.includes(a)) || (st.P[b].out || 999) - (st.P[a].out || 999) || W.score(st, b) - W.score(st, a)), co = Q.stars != null;
-    const why = { color: '색깔 세 가지를 모두 모았어요!', line: '한 줄을 모두 차지했어요!', tour: '관광지 네 곳을 모두 차지했어요!', bust: '다른 편이 모두 파산했어요!', limit: `${st.rounds}바퀴가 끝났어요` }[st.how];
-    const list = order.map((k, x) => { const s = W.score(st, k), lms = st.T.filter(t => t.own === k && t.lm).length; return `<div class="rank" style="--pc:${col(k)}"><b>${st.win.includes(k) ? '👑' : x + 1}</b><span class="qz-face">${face(k)}</span><span>${esc(name(k))}${k === i ? ' (나)' : ''}</span><small>${st.P[k].out ? `${st.P[k].out}바퀴에 파산` : st.R.money ? `재산 ${fm(s)}원${lms ? ` · 명소 ${lms}` : ''}` : Q.m === 'gold' ? `보물 ${s}개` : `${s}점`}</small></div>`; }).join('');
+    const why = { color: '색깔 독점에 성공했어요!', tour: '관광지 세 곳을 모두 차지했어요!', bust: '다른 편이 모두 파산했어요!', limit: `${st.rounds}턴이 끝났어요` }[st.how];
+    const list = order.map((k, x) => { const s = W.score(st, k), lms = st.T.filter(t => t.own === k && t.lm).length; return `<div class="rank" style="--pc:${col(k)}"><b>${st.win.includes(k) ? '👑' : x + 1}</b><span class="qz-face">${face(k)}</span><span>${esc(name(k))}${k === i ? ' (나)' : ''}</span><small>${st.P[k].out ? `${st.P[k].out}턴에 파산` : st.R.money ? `재산 ${fm(s)}원${lms ? ` · 명소 ${lms}` : ''}` : Q.m === 'gold' ? `보물 ${s}개` : `${s}점`}</small></div>`; }).join('');
     const head = co ? `<div class="qz-win"><span class="qz-face">${A.faceOf(null, won ? 5 : 2)}</span><h2>${won ? (Q.o.stage >= 0 ? `${Q.o.stage + 1}단계 성공!` : '도전 성공!') : '아쉬워요!'}</h2><p class="qz-stars">${[1, 2, 3].map(k => `<i class="${k <= Q.stars ? 'on' : ''}" style="--i:${k}">★</i>`).join('')}</p></div>` : A.banner(kind || 'draw');
     const h = `<div class="modal qz-modal qz-res ld-res"><div class="res">${head}${Q.delta ? `<p class="amt ${Q.delta > 0 ? 'plus' : 'minus'}">${A.wonStr(Q.delta)}</p>` : ''}<p class="sub">${why}</p>${Q.bonus.map(b => `<p class="qz-bonus">${b}</p>`).join('')}<div class="qz-ranks">${list}</div><div class="qz-act"><button class="hint" data-ld="peek:1">판 보기</button><button class="hint" data-ld="sheet:rec">내 기록</button></div>${O().host ? '' : '<p class="sub">방장이 다시 시작하면 바로 이어져요.</p>'}<div class="btns"><button class="btn ghost" id="home">대기실</button>${O().host ? `<button class="btn" id="hostGo">${Q.o.stage >= 0 && won ? '다음 단계' : co && !won ? '다시 도전' : '한 판 더'}</button>` : ''}</div></div></div>`;
     if (Q.resEl && Q.resEl.isConnected && Q.resHtml === h) return; if (Q.resEl) Q.resEl.remove(); A.app.insertAdjacentHTML('beforeend', h); Q.resEl = A.app.lastElementChild; Q.resHtml = h;
   }
 
   // ---------- 창 ----------
-  const MONO = `<div class="tp-obs"><b>👑</b><span><strong>독점 승리 세 가지</strong>① 같은 색 땅 묶음 셋 ② 한쪽 줄 전부 ③ 관광지 네 곳 전부</span></div>`, MORE = `<div class="tp-obs"><b>🎯</b><span><strong>주사위 막대</strong>원하는 눈금 칸에서 멈추면 그 눈금이 더 잘 나와요. 홀짝은 한 판에 두 번만 쓸 수 있어요.</span></div><div class="tp-obs"><b>🗺️</b><span><strong>모서리 칸</strong>출발: 월급 30만원 · 무인도: 세 번 쉬기 · 축제: 내 땅 통행료 두 배 · 공항: 다음 차례에 어디든</span></div>`;
+  const sample = (i, own, b, lm) => `<span class="ld-smp${own ? ' own' : ''}" style="--o:${own || '#fff'};--g:${ART.GC[TILES[i].g] || '#12b5a5'}"><em>${lm ? '★' : ''}${W.MAPS.world.names[DEMO[i]]}</em>${b && !lm ? `<i>${[1, 2, 4].filter(x => b & x).map(x => ART.house(x, own)).join('')}</i>` : ART.pic('world', DEMO[i])}<small>${fm(!own ? TILES[i].p : TILES[i].g ? W.baseToll(i, b, lm) : W.SIGHTS[3])}</small></span>`;
+  const DEMO = { 1: 1, 3: 3, 11: 19, 16: 27, 17: 26, 19: 30 }, ME = '#2f6fed', FOE = '#e8590c', sp = (k, t) => `<span class="ld-smp">${ART.pic('world', 0, k)}<em>${t}</em></span>`;
+  function manual() {
+    const X = window.Manual, k = Q ? Q.m : opt().m, m = MODES[k], R = W.RULES[k], die = '<span class="ld-gz ld-gzs"><span>2~4</span><span>5~7</span><span>7~9</span><span>10~12</span><i style="left:40%"></i></span>';
+    const roll = [die, '굴리기를 누르면 말이 가요', '노란 막대가 원하는 눈금에 왔을 때 누르면 그 눈금이 더 잘 나와요. 같은 눈 두 개(더블)면 한 번 더 해요.'], tabs = [];
+    if (R.money) {
+      const own = m.how.length ? `<div class="ld-mode">${m.i} <b>${m.n}</b>${X.list(m.how)}</div>` : '';
+      tabs.push({ t: '하는 법', h: own + X.steps([roll, [sample(17) + '<em>→</em>' + sample(17, ME, 1), '빈 땅에 서면 살 수 있어요', '땅을 사면 내 색으로 바뀌어요. 별장·빌딩·호텔을 함께 지으면 통행료가 올라요.'], [sample(17, FOE, 3), '남의 땅에 서면 통행료를 내요', '땅 아래에 적힌 숫자가 통행료예요. 돈이 넉넉하면 그 땅을 사 올 수도 있어요.'], [sample(17, ME, 7) + '<em>→</em>' + sample(17, ME, 7, 1), '다 지은 내 땅에 또 오면 명소!', '명소는 통행료가 아주 비싸고 아무도 빼앗지 못해요.']]) });
+      tabs.push({ t: '이기는 법', h: R.boss ? X.list(['대왕의 돈이 다 떨어지면 바로 이겨요.', '20턴이 끝나면 우리 재산을 모두 합쳐 대왕과 견줘요.', '재산 = 가진 돈 + 땅과 건물에 쓴 돈']) : X.steps([[['#f06595', '#f06595', '#4059d6', '#4059d6', '#a47148', '#a47148'].map(c => `<u class="ld-sw" style="background:${c}"></u>`).join(''), '색깔 독점', `칸 위쪽 띠가 같은 색인 땅은 둘씩이에요. ${R.team ? '짝꿍과 합쳐 네' : '세'} 가지 색을 모두 모으면 바로 승리!`], R.team ? null : [sample(3, ME) + sample(11, ME) + sample(16, ME), '관광지 독점', '🏖️ 관광지 세 곳을 모두 가지면 바로 승리!'], ['<span style="font-size:32px">💸</span>', '모두 파산', '통행료를 못 내면 파산이에요. 혼자 남으면 승리!'], ['<span style="font-size:32px">💰</span>', '턴이 끝나면 재산 1등', '재산은 가진 돈에 땅과 건물에 쓴 돈을 더한 거예요.']].filter(Boolean)) });
+    } else tabs.push({ t: '하는 법', h: X.steps([roll].concat(m.how.map((x, i) => [i || k !== 'gold' ? '' : `<span class="ld-smp">${ART.chest(3)}</span>`, x, '']))) });
+    tabs.push({ t: '특별한 칸', h: X.table([[sp('start', '출발'), '출발', R.money ? '지나가면 월급 20만원. 딱 서면 내 땅 하나에 건물을 지어요' : R.gold ? '지나가면 보물 2개' : '한 바퀴의 시작이에요'], [sp('isle', '무인도'), '무인도', R.money ? '더블이 나오거나 세 번 기다리면 나가요' : '한 번 쉬어 가요'], [sp('fest', '축제'), '축제 광장', R.money ? '내 땅 하나를 골라 통행료를 2배로 올려요' : R.gold ? '보물 2개를 받아요' : '한 줄을 모두 내 색으로 칠해요'], [sp('port', '공항'), '공항', '다음 차례에 가고 싶은 칸으로 바로 가요'], [sp('card', '카드'), '행운 카드', '카드를 한 장 뽑아요']]) });
+    const C = R.money ? Object.keys(W.CARDS).map(c => W.CARDS[c]) : (R.gold ? ['again', 'port', 'magnet', 'pick'] : ['again', 'port', 'bomb', 'wash']).map(c => W.FUN[c]); tabs.push({ t: '카드', h: X.table(C.map(c => [`<span style="font-size:26px">${c[1]}</span>`, c[0], c[2]])) });
+    return X.html({ goal: m.goal, tabs });
+  }
   const SHEETS = {
     mode: () => M.sheet('무엇을 할까요?', `<div class="qz-modes ld-modes">${Object.keys(MODES).map(k => `<button class="${opt().m === k ? 'on' : ''}" data-ld="mode:${k}"><b>${MODES[k].i}</b><span>${MODES[k].n}</span><small>${MODES[k].d}</small></button>`).join('')}</div>`),
-    how: () => { const k = Q ? Q.m : opt().m, R = W.RULES[k]; return M.sheet(`${MODES[k].i} ${MODES[k].n}`, `<div class="ld-how"><ol class="tp-how">${MODES[k].how.map(x => `<li>${x}</li>`).join('')}</ol>${R.money && !R.boss ? MONO : ''}${MORE.slice(0, R.money ? undefined : MORE.indexOf('<div class="tp-obs"><b>🗺️'))}</div><button class="btn" data-ld="sheet:">알겠어요</button>`); },
+    how: () => M.sheet('📖 설명서', `${manual()}<button class="btn" data-ld="sheet:">${Q ? '이어서 하기' : '알겠어요'}</button>`),
     info: () => { // 땅 정보
-      const i = Q && Q.info; if (!Q || i == null) return ''; const D = TILES[i], t = Q.v.T[i], land = D.g || D.k === 'tour', st = seen(), DESC = { start: '지나갈 때마다 월급을 받아요. 딱 멈추면 내 땅에 건물을 지을 수 있어요.', isle: '더블이 나오거나 세 번 기다려야 나가요.', fest: '내 땅 하나에서 축제를 열어 통행료를 올려요. 같은 땅에서 또 열면 더 올라요.', port: '다음 차례에 원하는 칸으로 바로 가요.', card: '행운 카드를 한 장 뽑아요.', tax: '재산의 5%를 세금으로 내요.' };
-      const line = (n, v, on) => `<div class="${on ? 'on' : ''}"><span>${n}</span><b>${fm(v)}원</b></div>`, k = Q.st.infl * (Q.st.R.x || 1); if (!land || !Q.st.R.money) return M.sheet(city(i), `<div class="ld-info">${ART.pic(Q.o.map, i, kindAt(i))}<p>${land ? (t.own >= 0 ? `${esc(name(t.own))}${t.lock ? ' · 자물쇠로 잠겼어요' : ''}` : '아직 비어 있어요') : Q.st.R.money ? DESC[D.k] : { start: '지나가면 한 바퀴!', isle: '한 번 쉬어 가요.', fest: '좋은 일이 생겨요.', port: DESC.port }[D.k] || '깜짝 카드를 뽑아요.'}</p></div>`);
-      return M.sheet(city(i), `<div class="ld-info">${ART.pic(Q.o.map, i)}<p style="--g:${ART.GC[D.g] || '#12b5a5'}"><i></i>${t.own >= 0 ? `주인 <b style="color:${col(t.own)}">${esc(name(t.own))}</b><br>지금 통행료 <b>${fm(W.toll(st, i))}원</b>` : `땅값 <b>${fm(D.p)}원</b>`}${D.g ? `<br><small>같은 색: ${W.GROUPS[D.g].map(city).join(', ')}</small>` : '<br><small>모을수록 통행료가 올라요. 네 곳이면 승리!</small>'}</p></div>${D.g ? `<div class="ld-tb">${line('땅만', W.baseToll(i, 0) * k, t.own >= 0 && !t.b)}${line('+ 별장', W.baseToll(i, 1) * k)}${line('+ 빌딩', W.baseToll(i, 3) * k)}${line('+ 호텔', W.baseToll(i, 7) * k, t.b === 7 && !t.lm)}${line('명소', W.baseToll(i, 7, 1) * k, t.lm)}</div><p class="sub">같은 색을 다 모으면 통행료가 두 배예요.</p>` : `<div class="ld-tb">${[12, 28, 60].map((v, n) => line(`${n + 1}곳`, v * k)).join('')}</div>`}`);
+      const i = Q && Q.info; if (!Q || i == null) return ''; const D = TILES[i], t = Q.v.T[i], land = D.g || D.k === 'tour', st = seen(), DESC = { start: '지나갈 때마다 월급을 받아요. 딱 멈추면 내 땅에 건물을 지을 수 있어요.', isle: '더블이 나오거나 세 번 기다려야 나가요.', fest: '내 땅 하나에서 축제를 열어 통행료를 올려요. 같은 땅에서 또 열면 더 올라요.', port: '다음 차례에 원하는 칸으로 바로 가요.', card: '행운 카드를 한 장 뽑아요.' };
+      const line = (n, v, on) => `<div class="${on ? 'on' : ''}"><span>${n}</span><b>${fm(v)}원</b></div>`, k = Q.st.infl * (Q.st.R.x || 1); if (!land || !Q.st.R.money) return M.sheet(city(i), `<div class="ld-info">${pic(i)}<p>${land ? (t.own >= 0 ? `${esc(name(t.own))}${t.lock ? ' · 자물쇠로 잠겼어요' : ''}` : '아직 비어 있어요') : Q.st.R.money ? DESC[D.k] : { start: '지나가면 한 바퀴!', isle: '한 번 쉬어 가요.', fest: '좋은 일이 생겨요.', port: DESC.port }[D.k] || '깜짝 카드를 뽑아요.'}</p></div>`);
+      return M.sheet(city(i), `<div class="ld-info">${pic(i)}<p style="--g:${ART.GC[D.g] || '#12b5a5'}"><i></i>${t.own >= 0 ? `주인 <b style="color:${col(t.own)}">${esc(name(t.own))}</b><br>지금 통행료 <b>${fm(W.toll(st, i))}원</b>` : `땅값 <b>${fm(D.p)}원</b>`}${D.g ? `<br><small>같은 색: ${W.GROUPS[D.g].map(city).join(', ')}</small>` : `<br><small>모을수록 통행료가 올라요.${Q.st.R.team || Q.st.R.boss ? '' : ' 세 곳이면 승리!'}</small>`}</p></div>${D.g ? `<div class="ld-tb">${line('땅만', W.baseToll(i, 0) * k, t.own >= 0 && !t.b)}${line('+ 별장', W.baseToll(i, 1) * k)}${line('+ 빌딩', W.baseToll(i, 3) * k)}${line('+ 호텔', W.baseToll(i, 7) * k, t.b === 7 && !t.lm)}${line('명소', W.baseToll(i, 7, 1) * k, t.lm)}</div><p class="sub">같은 색을 다 모으면 통행료가 두 배예요.</p>` : `<div class="ld-tb">${W.SIGHTS.slice(1).map((v, n) => line(`${n + 1}곳`, v * k)).join('')}</div>`}`);
     },
     who: () => { // 사람 정보: 특기, 땅, 독점까지 남은 칸
-      const i = Q && Q.who; if (!Q || i == null) return ''; const s = W.SKILLS[Q.o.seats[i].skill], own = Q.v.T.map((t, j) => j).filter(j => Q.v.T[j].own === i), g = W.progress(seen(), Q.o.seats[i].team), rm = Q.st.R, ln = Math.min(...g.lines.map(l => l.length));
-      return M.sheet(esc(name(i)), `<div class="ld-info"><span class="ld-big">${face(i)}</span><p>${rm.money ? `가진 돈 <b>${fm(Q.v.P[i].m)}원</b><br>${s ? `${s[1]} <b>${s[0]}</b><br><small>${s[2]}</small>` : ''}` : `<b>${unit()} ${val(Q.v, i)}</b>`}</p></div>${rm.money && !rm.boss ? `<div class="ld-tb"><div class="${g.full.length > 1 ? 'on' : ''}"><span>모은 색깔</span><b>${g.full.length} / 3</b></div><div class="${ln < 3 ? 'on' : ''}"><span>한 줄까지 남은 땅</span><b>${ln}곳</b></div><div class="${g.tour.length < 2 ? 'on' : ''}"><span>관광지</span><b>${4 - g.tour.length} / 4</b></div></div>` : ''}<div class="ld-own">${own.map(j => `<span style="--g:${ART.GC[TILES[j].g] || '#12b5a5'}">${ART.pic(Q.o.map, j)}${city(j)}${Q.v.T[j].lm ? ' ⭐' : ''}</span>`).join('') || '<p class="sub">아직 땅이 없어요</p>'}</div>`);
+      const i = Q && Q.who; if (!Q || i == null) return ''; const s = W.SKILLS[Q.o.seats[i].skill], own = Q.v.T.map((t, j) => j).filter(j => Q.v.T[j].own === i), g = W.progress(seen(), Q.o.seats[i].team), rm = Q.st.R;
+      return M.sheet(esc(name(i)), `<div class="ld-info"><span class="ld-big">${face(i)}</span><p>${rm.money ? `가진 돈 <b>${fm(Q.v.P[i].m)}원</b><br>${s ? `${s[1]} <b>${s[0]}</b><br><small>${s[2]}</small>` : ''}` : `<b>${unit()} ${val(Q.v, i)}</b>`}</p></div>${rm.money && !rm.boss ? `<div class="ld-tb"><div class="${g.full.length >= g.need - 1 ? 'on' : ''}"><span>모은 색깔</span><b>${g.full.length} / ${g.need}</b></div>${rm.team ? '' : `<div class="${g.tour.length < 2 ? 'on' : ''}"><span>관광지</span><b>${3 - g.tour.length} / 3</b></div>`}</div>` : ''}<div class="ld-own">${own.map(j => `<span style="--g:${ART.GC[TILES[j].g] || '#12b5a5'}">${pic(j)}${city(j)}${Q.v.T[j].lm ? ' ⭐' : ''}</span>`).join('') || '<p class="sub">아직 땅이 없어요</p>'}</div>`);
     }
   };
   let shut = '';
