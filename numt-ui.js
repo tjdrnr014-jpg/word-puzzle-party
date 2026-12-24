@@ -70,7 +70,15 @@
     if (k === 'ntdraw') { if (T.post({ k: 'd' })) T.sfx()?.cardDeal(); return true; } if (k === 'ntput') { const e = edit(), tb = e.table.map(s => s.slice()), mv = tb.filter(s => { const o = baseTable(); return s.some(t => baseTable().flat().includes(t)) && !o.some(x => x.every(t => s.includes(t))); }).length, n = placed().length, why = N.legal(Q().cfg, st(), T.seat(), tb); if (why) { A.toast(why, 'warn'); T.sfx()?.wrong(); return true; } if (T.post({ k: 'p', table: tb })) { M.count('tiles', n); M.count('bigmax', n, true); if (n >= 5) M.count('bigt'); if (mv) M.count('remix'); } return true; } return false;
   }
   const best = () => N.best(Q().cfg, st(), T.seat());
+  // 지금 할 일 한 줄
+  function tip() {
+    const ed = canEdit(), I = info(); if (puz()) return Q().busy ? '잘했어요! 다음 문제로 가요' : E.sel.length ? '옮길 묶음이나 ＋ 칸을 누르세요' : I.bad ? '<b>빨간 묶음</b>은 아직 안 맞아요. 세 장 이상으로 맞춰 주세요' : '손의 타일을 모두 내세요. 판의 묶음을 쪼개도 돼요';
+    const s = st(); if (s.wait) return '[다음 판]을 누르면 이어서 해요'; if (!ed) return '지금은 남의 차례예요. 내 타일로 <b>만들 묶음</b>을 찾아 두세요'; if (E.sel.length) return '옮길 묶음이나 <b>＋ 칸</b>을 누르세요'; if (I.bad) return '<b>빨간 묶음</b>은 아직 안 맞아요. 세 장 이상으로 맞춰 주세요';
+    if (I.p.length) return !opened() && I.v < Q().cfg.r.open ? `첫 등록까지 <b>${Q().cfg.r.open - I.v}점</b>이 더 필요해요` : `좋아요! <b>[${I.p.length}장 내려놓기]</b>를 누르세요`;
+    return !opened() ? `내 타일로 합이 <b>${Q().cfg.r.open}점</b>을 넘는 묶음을 만드세요. 없으면 한 장 가져와요` : '이어지는 숫자나 같은 숫자를 <b>세 장</b> 모아 내세요. 판의 묶음에 붙여도 돼요';
+  }
   T = null; window.TABLE_VIEW.numt = {
+    pic: tile, tip,
     init(x) { T = x; A = x.A; M = x.M; }, begin() { E = null; drag = null; }, drop() { E = null; if (drag && drag.ghost) drag.ghost.remove(); drag = null; }, mount, sync, foot, act, txt: (s, i) => Q().cfg.r.rounds ? `${s.total[i]}점 · ${s.hands[i].length}장` : `${s.hands[i].length}장${s.opened[i] ? '' : ' 🔒'}`,
     status(s) { return s.wait ? '점수를 더하는 중' : Q().cfg.r.rounds ? `${s.round + 1}/3판 · ${T.myTurn() ? '내 차례예요' : T.nameOf(T.slot(s.turn)) + ' 차례'}` : ''; },
     changed(was, s) { if (drag && drag.ghost) drag.ghost.remove(); drag = null; const l = s.last; if (!l) { if (s.round !== was.round) T.sfx()?.dealBurst(6); return; } if (l[1] === 'p') { T.sfx()?.clack(); setTimeout(() => T.sfx()?.clack(), 120); if (l[2] >= 4) T.pop(`${T.nameOf(T.slot(l[0]))} ${l[2]}장!`); if (!was.opened[l[0]] && s.opened[l[0]]) T.pop('첫 등록!'); if (s.hands[l[0]].length === 1) A.toast(`${T.nameOf(T.slot(l[0]))} 한 장 남았어요!`, 'warn'); } else if (l[1] === 'd') T.sfx()?.cardDeal(); if (s.over || s.wait) T.sfx()?.bingoPop(); },
@@ -78,6 +86,7 @@
     nice: (s, i) => N.handSum(s.hands[i]) === 0 && T.range(s.hands.length).filter(k => k !== i).every(k => s.hands[k].length > 3), hold: 1300, headline: s => Q().cfg.r.co ? s.win.length ? '모두 비웠어요!' : `${s.hands.flat().length}장 남았어요` : Q().cfg.r.rounds ? `${s.total[Math.max(0, T.seat())]}점` : s.win.length ? `${T.nameOf(T.slot(s.win[0]))} 털기 성공` : '',
     // ---------- 한 번에 털기 ----------
     solo: {
+      tip,
       begin(q) { E = null; const n = q.o.daily || q.o.stage >= 0 ? 3 : 5; q.pz = Array.from({ length: n }, (_, i) => N.puzzle(q.seed + i * 101, Math.min(10, q.lv + (i > n / 2 ? 1 : 0)))); q.pi = 0; q.score = 0; q.miss = 0; }, mount, sync,
       tick() { if (Q().waitGo === undefined && Date.now() >= Q().t0) { Q().waitGo = 1; T.draw(); } }, status: () => `${Math.min(Q().pi + 1, Q().pz.length)} / ${Q().pz.length} · 손의 타일을 모두 내세요`, txt: v => `${v} / ${Q().pz.length}`, headline: () => Q().good ? `${Q().pn}문제를 풀었어요!` : '아쉬워요', stars: () => Q().help ? Q().help > 2 ? 1 : 2 : 3,
       foot: () => `<div class="qz-helps"><button data-b="ntsort"><b>⇄ ${['색 순서', '숫자 순서', '묶음 찾기'][M.d.ntsort || 0]}</b></button><button data-b="ntreset" ${E && E.moved ? '' : 'disabled'}><b>↩️ 처음부터</b></button><button data-b="ntshow" ${canEdit() ? '' : 'disabled'}><b>👀 답 보기</b><small>별이 줄어요</small></button></div>`,

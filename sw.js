@@ -42,6 +42,7 @@ const CORE = [
   './party-ui.js',
   './table.css',
   './manual.js',
+  './guide.js',
   './manual.css',
   './club-ui.js',
   './club.css',

@@ -75,6 +75,7 @@
   function foot() { if (Q.over) return Q.shown && Q.hide ? '<div class="qz-helps"><button data-b="back"><b>결과 보기</b></button></div>' : ''; if (seat() < 0) return '<p class="sub light">구경하는 중이에요.</p>'; return solo() ? VIEW[Q.g].solo.foot() : VIEW[Q.g].foot(Q.st); }
   const helpBtn = (t = '💡 힌트') => many() && !Q.co ? '' : `<button data-b="tbhint" ${solo() || myTurn() ? '' : 'disabled'}><b>${t}</b><small>${X.costOf('hint') ? X.costOf('hint').toLocaleString() + '원' : `표 ${M.d.tk.hint}장`}</small></button>`, quitBtn = () => '<button data-b="sheet:quit"><b>🏳️ 기권</b></button>';
   function board(stage) { const V = solo() ? VIEW[Q.g].solo : VIEW[Q.g]; if (!Q.view || Q.view.stage !== stage || Q.view.v !== V) { stage.innerHTML = `<div class="tb ${Q.g} pf-${M.d.use.felt} pb-${M.d.use.back} ts-${M.d.use.tile} ds-${M.d.use.die}${M.d.four ? ' four' : ''}"></div>`; Q.view = { stage, v: V, T: stage.firstElementChild }; V.mount(Q.view.T, stage); } V.sync(Q.view.T, stage); }
+  const tip = () => { if (Q.over || Q.st && Q.st.over) return ''; if (seat() < 0) return '구경하는 중이에요'; if (solo()) return Q.done ? '다 풀었어요! 다른 사람을 기다려요' : Q.fail ? '아쉬워요. 다른 사람을 기다려요' : VIEW[Q.g].solo.tip(); return VIEW[Q.g].tip(Q.st); };
   const call = () => solo() || Q.over || !limit() ? '' : '<i class="cb-gap" id="tbGap"></i>';
   function live($) {
     const e = $.querySelector('#cbTime'), x = A.fmt(Math.max(0, now() - Q.t0)); if (e && e.textContent !== x) e.textContent = x; const g = document.getElementById('tbGap'); if (g) g.style.setProperty('--p', limit() ? (left() / limit()).toFixed(3) : 1);
@@ -90,7 +91,7 @@
   function share() { const l = rows().sort((a, b) => b.v - a.v); X.shareCanvas(g => { g.textAlign = 'center'; g.font = '190px sans-serif'; g.fillText(Q.D.i, 450, 470); l.forEach((r, i) => { g.fillStyle = 'rgba(255,255,255,.16)'; g.beginPath(); g.roundRect(90, 560 + i * 92, 720, 78, 22); g.fill(); g.fillStyle = r.me ? '#ffe066' : '#fff'; g.font = '40px Jua, sans-serif'; g.textAlign = 'left'; g.fillText(X.nameOf(r.slot), 120, 613 + i * 92, 330); g.textAlign = 'right'; g.fillText(r.txt, 780, 613 + i * 92, 330); }); g.textAlign = 'center'; }, 1010); }
 
   window.ClubTable = {
-    has, KINDS: TM.KINDS, MODES: TM.MODES, META: TM.G, VER: g => g === 'numt' ? N.VER * 100 + 1 : P.VER * 100 + 1, launch, clean, begin, drop, presence, merge, tick, live, rows, turn, record, status, headline, board, foot, act, tapCell() {}, share, call,
+    has, KINDS: TM.KINDS, MODES: TM.MODES, META: TM.G, VER: g => g === 'numt' ? N.VER * 100 + 1 : P.VER * 100 + 1, launch, clean, begin, drop, presence, merge, tick, live, rows, turn, record, status, headline, board, foot, act, tapCell() {}, share, call, tip,
     pause(d) { Q.turnAt += d; Q.t0 += d; if (Q.botAt) Q.botAt += d; if (Q.flipAt) Q.flipAt += d; if (Q.endAt) Q.endAt += d; if (Q.capAt) Q.capAt += d; },
     init(x) { X = x; A = x.A; M = x.M; const T = Object.assign(Object.create(x), { VIEW, post, myTurn, many, seat, slot, cpu, range, pace, left, limit, waiting, calling, soloEnd, helpBtn, quitBtn, core, esc: s => A.esc(s) }); T.beep = beep; Object.values(VIEW).forEach(v => { if (v.init) v.init(T); }); }
   };

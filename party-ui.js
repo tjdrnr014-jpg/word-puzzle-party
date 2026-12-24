@@ -9,6 +9,12 @@
   const ICON = ['', '', '', '', '', '', '🎯', '4️⃣', '🏠', '📏', '📐', '🛥️'], HELP = ['1만 더해요', '2만 더해요', '3만 더해요', '4만 더해요', '5만 더해요', '6만 더해요', '모두 더해요', '같은 눈 넷: 모두 더하기', '셋+둘: 모두 더하기', '이어지는 넷: 15점', '이어지는 다섯: 30점', '모두 같으면: 50점'];
   const dt = () => cfg().r.t;
   V.dice2 = {
+    tip(s) {
+      const t = dt(), my = T.myTurn(), q = Q(); if (t === 'bluff') return s.show ? '세어 본 결과예요. [다음 판]을 누르세요' : !my ? s.bid ? `<b>${s.bid.f}</b>이 정말 ${s.bid.q}개 넘게 있을까요? 1도 함께 세요` : '내 주사위를 보고 무엇을 부를지 생각해 두세요' : s.bid ? `앞사람보다 <b>더 크게</b> 부르거나, 못 믿겠으면 <b>[뻥이야!]</b>` : '모두의 주사위를 합쳐 몇 개일지 <b>짐작해서</b> 부르세요. 1은 어떤 눈도 돼요';
+      if (!my) return '지금은 남의 차례예요. 점수를 견주어 보세요'; if (!s.roll && !s.pot) return '<b>[굴리기]</b>를 누르세요';
+      if (t === 'pig') return `1이 나오면 이번에 쌓은 <b>${s.pot}점</b>을 잃어요. 더 굴릴까요, 챙길까요?`; if (t === 'ten') return !s.roll ? '남은 주사위를 더 굴리세요' : q.hold ? '골랐으면 <b>더 굴리거나</b> 점수를 <b>챙기세요</b>' : '점수가 되는 눈을 누르세요. <b>1과 5</b>, 같은 눈 셋이 점수예요';
+      if (q.pickc >= 0) return `<b>${P.CATS[q.pickc]}</b> 칸에 적으려면 아래 [적기]를 누르세요`; if (s.roll > 2) return '세 번 다 굴렸어요. <b>파란 칸</b>을 하나 골라 적으세요'; return q.hold ? '노란 주사위는 남기고 나머지를 다시 굴려요' : '남길 주사위를 <b>눌러서 잠그고</b> 다시 굴리세요. 바로 적어도 돼요';
+    },
     init, begin(q) { q.hold = 0; q.pickc = -1; q.spin = []; q.bq = 1; q.bf = 2; q.rollAt = 0; },
     mount(el) { el.innerHTML = '<div class="dc-top"></div><div class="dc-mid"></div><div class="dc-tray"></div>'; el._n = 0; },
     sync(el) {
@@ -63,6 +69,12 @@
   const RN = ['2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K', 'A'], SN = ['스페이드', '다이아', '하트', '클로버'], suit = s => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${SP[s]}" fill="currentColor"/></svg>`, PIC = { 9: '🤵', 10: '👸', 11: '🤴' }, TAG = c => c === 53 ? '+7' : c === 52 ? '+5' : { 0: '+2', 12: '+3', 1: '🛡️', 9: '⏭️', 10: '🔄', 11: '🔁', 5: '🎨' }[c >> 2] || '';
   const card = (c, cls = '', at = '') => c < 0 ? `<i class="pk back ${cls}" ${at}></i>` : `<i class="pk ${c > 51 ? 'jk' + (c === 52 ? ' bw' : '') : `s${c & 3}${PIC[c >> 2] ? ' pic' : ''}`} ${cls}" ${at} aria-label="${c > 51 ? (c === 52 ? '흑백 조커' : '색깔 조커') : `${SN[c & 3]} ${RN[c >> 2]}`}">${c > 51 ? '<b>JOKER</b><em>🤡</em>' : `<b>${RN[c >> 2]}</b><u>${suit(c & 3)}</u><em>${PIC[c >> 2] || suit(c & 3)}</em>`}${TAG(c) ? `<s>${TAG(c)}</s>` : ''}</i>`;
   V.onec = {
+    pic: card, tip(s) {
+      const me = T.seat(), my = T.myTurn(), q = Q(); if (s.wait) return '[다음 판]을 누르면 이어서 해요'; if (s.call) return s.call.i === me ? '한 장 남았어요! <b>[원카드!]</b>를 빨리 누르세요' : us(s.call.i) ? '우리 편이 한 장 남았어요!' : `한 장 남은 사람이 있어요. <b>먼저 외치면</b> 두 장을 받게 해요`; if (q.ask) return '바꿀 <b>무늬</b>를 고르세요. 많이 가진 무늬가 좋아요';
+      if (s.out.includes(me)) return '다 털었어요! 남은 사람들을 구경하세요'; if (s.bust.includes(me)) return '카드가 너무 많아서 파산했어요'; if (!my) return s.pend ? `💣 공격 <b>${s.pend}장</b>이 쌓였어요` : '지금은 남의 차례예요. 다음에 낼 카드를 골라 두세요'; if (q.sel.length) return '같은 숫자를 더 고르거나 <b>[내기]</b>를 누르세요';
+      const can = s.hands[me].some(c => CORE.onec.can(cfg(), s, c)); if (s.pend) return can ? `공격이에요! <b>노란 테두리</b> 카드로 막거나 넘기세요` : `막을 카드가 없어요. <b>${s.pend}장</b>을 받으세요`;
+      return !can ? '낼 카드가 없어요. 한 장 <b>가져오세요</b>' : s.suit < 0 ? '아무 카드나 낼 수 있어요' : `<b>${SN[s.suit]}</b>${s.top < 52 ? `${P.is7(s.top) ? ' 무늬나 숫자 7' : ` 무늬나 숫자 ${RN[P.rk(s.top)]}`}` : ' 무늬'} 카드를 내세요`;
+    },
     init, begin(q) { q.sel = []; q.ask = null; },
     mount(el) {
       el.innerHTML = '<div class="oc-fans"></div><div class="oc-mid"></div><div class="oc-hand"></div><div class="oc-ov"></div>'; el._f = '';
@@ -112,11 +124,15 @@
   const AT = { 1: [[50, 50]], 2: [[50, 27], [50, 73]], 3: [[50, 20], [28, 66], [72, 66]], 4: [[29, 27], [71, 27], [29, 73], [71, 73]], 5: [[27, 22], [73, 22], [50, 50], [27, 78], [73, 78]] }, fcard = c => c.f > 7 ? `<div class="bc sp"><svg viewBox="0 0 24 24">${SPECIAL[c.f]}</svg></div>` : `<div class="bc n${c.n} fr${c.f}">${AT[c.n].map(([x, y]) => `<svg viewBox="0 0 24 24" style="left:${x}%;top:${y}%">${FRUIT[c.f]}</svg>`).join('')}</div>`;
   const BELL = '<svg viewBox="0 0 100 78" aria-hidden="true"><defs><linearGradient id="blg" x1="0" x2="1" y2="1"><stop stop-color="#fff3bf"/><stop offset=".4" stop-color="#ffd43b"/><stop offset="1" stop-color="#e67700"/></linearGradient></defs><ellipse cx="50" cy="70" rx="46" ry="8" fill="rgba(0,0,0,.3)"/><path d="M12 60a38 38 0 0 1 76 0Z" fill="url(#blg)" stroke="#b35c00" stroke-width="2"/><path d="M24 50a28 28 0 0 1 16-20" stroke="#fff" stroke-width="6" stroke-linecap="round" fill="none" opacity=".85"/><rect x="4" y="58" width="92" height="12" rx="6" fill="#343a40"/><g class="kn"><rect x="45" y="12" width="10" height="12" fill="#ced4da"/><ellipse cx="50" cy="12" rx="13" ry="6.500" fill="#f8f9fa" stroke="#868e96"/></g></svg>';
   V.bell = {
+    pic: fcard, tip(s) {
+      if (s.last && s.last.k === 'r') return s.last.ok ? '맞았어요! 종을 가장 빨리 친 사람이 카드를 가져가요' : '잘못 쳤어요. <b>2점</b>을 잃어요'; const r = cfg().r; if (!s.n) return '카드가 저절로 뒤집혀요. 준비하세요!';
+      return r.trap ? '같은 과일이 <b>딱 5개</b>나 ⭐이면 종! 🍄이 보이면 참아요' : { five: '같은 과일이 <b>딱 5개</b>가 되면 종을 치세요. 넘으면 안 돼요', ten: '과일을 모두 더해서 <b>딱 10개</b>면 종을 치세요', pair: '<b>똑같은 카드</b>가 두 장 보이면 종을 치세요', only: '과일이 <b>모두 같거나 모두 다르면</b> 종을 치세요' }[r.t];
+    },
     init, begin(q) { q.seen = 0; q.plan = null; q.pressed = ''; q.capAt = 0; q.flipAt = 0; q.doneN = ''; },
     gap() { const q = Q(), s = st(), base = 2450 - q.lv * 75; return Math.max(850, base * (cfg().r.gap || 1) * (q.D.calm || M.d.calm && !T.many() ? 1.35 : 1) * (1 - .22 * s.n / s.len)); },
     mount(el) { el.innerHTML = `<div class="bl-g"></div><button class="bl-b" aria-label="종 치기">${BELL}</button><p class="bl-pot"></p>`; el.querySelector('.bl-b').addEventListener('pointerdown', e => { e.preventDefault(); this.ring(); }); el._n = 0; },
     sync(el, stage) {
-      const s = st(), n = cfg().n, W = Math.min(stage.clientWidth, 620), H = stage.clientHeight, pos = { 2: [[50, 17], [50, 83]], 3: [[20, 24], [80, 24], [50, 84]], 4: [[21, 20], [79, 20], [79, 80], [21, 80]], 5: [[18, 18], [50, 14], [82, 18], [77, 82], [23, 82]], 6: [[17, 17], [50, 14], [83, 17], [83, 83], [50, 86], [17, 83]] }[n], me = Math.max(0, T.seat()), base = pos.length - (n === 3 ? 1 : n === 2 ? 1 : 2), cw = Math.min(W * (n > 4 ? .235 : .29), H * .245); el.style.setProperty('--cw', cw + 'px'); el.classList.toggle('n4', n > 3); const at = i => pos[((i - me) + base + n * 2) % n];
+      const s = st(), n = cfg().n, W = Math.min(stage.clientWidth, 620), H = stage.clientHeight, pos = { 2: [[50, 17], [50, 83]], 3: [[20, 24], [80, 24], [50, 84]], 4: [[21, 20], [79, 20], [79, 80], [21, 80]], 5: [[18, 18], [50, 14], [82, 18], [77, 82], [23, 82]], 6: [[17, 17], [50, 14], [83, 17], [83, 83], [50, 86], [17, 83]] }[n], me = Math.max(0, T.seat()), base = pos.length - (n === 3 ? 1 : n === 2 ? 1 : 2), cw = Math.min(W * (n > 4 ? .235 : .29), H * .245); el.style.setProperty('--cw', cw + 'px'); el.classList.toggle('n4', n > 3); el.style.setProperty('--bh', H * .37 + 'px'); const at = i => pos[((i - me) + base + n * 2) % n];
       const h = T.range(n).map(i => { const c = s.tops[i], [x, y] = at(i); return `<div class="bl-s${s.last && s.last.k === 'f' && s.last.i === i ? ' new' : ''}${us(i) ? ' us' : ''}" style="left:${x}%;top:${y}%;--pc:${A.colorOf(T.slot(i))}" data-i="${i}">${c ? fcard(c) : '<div class="bc no"></div>'}<span>${i === T.seat() ? '나' : nm(i)} <b>${s.score[i]}</b></span></div>`; }).join(''), g = el.querySelector('.bl-g'); if (g._h !== h) { const fresh = el._n !== s.n; el._n = s.n; g._h = h; g.innerHTML = h; if (fresh) { const c = g.querySelector('.new .bc'); c?.animate([{ transform: 'rotateY(90deg) scale(1.1)' }, { transform: 'none' }], { duration: 160, easing: 'ease-out' }); } }
       set(el, '.bl-pot', s.over ? '<span>끝!</span>' : `<span>쌓인 카드<b>${s.pot}장</b></span><span>남은 카드<b>${s.len - s.n}장</b></span>`);
     },
@@ -140,9 +156,10 @@
   // ==================== 비밀 숫자 ====================
   const lab = v => v === 12 ? '-' : v, ct = (x, o = {}) => `<${o.b ? 'button' : 'i'} class="ct k${P.cc(x.t)}${x.o ? ' op' : ''}${o.see ? ' see' : ''}${o.c || ''}" ${o.b ? `data-b="${o.b}" aria-label="숨긴 타일"` : ''}><b>${x.o || o.see ? lab(P.cv(x.t)) : '?'}</b>${o.n ? `<small>${o.n}</small>` : ''}</${o.b ? 'button' : 'i'}>`, PEG = ['#fa5252', '#fcc419', '#40c057', '#228be6', '#ae3ec9', '#ff922b', '#212529'], PN = ['빨강', '노랑', '초록', '파랑', '보라', '주황', '검정'];
   V.code = {
+    tip(s) { if (T.seat() >= 0 && s.dead.includes(T.seat())) return '내 타일이 모두 열렸어요. 남은 사람들을 구경하세요'; if (!T.myTurn()) return '남이 틀린 숫자도 <b>단서</b>예요. 잘 봐 두세요'; const g = Q().tg, x = g && s.hands[g[0]][g[1]]; if (x && !x.o) return '이 타일의 <b>숫자</b>를 고르세요. 흐린 숫자는 답이 아니에요'; return s.hit ? '맞혔어요! <b>? 타일</b>을 더 고르거나 [멈추기]를 누르세요' : '상대의 <b>? 타일</b>을 하나 누르세요. 왼쪽일수록 작은 숫자예요'; },
     init, begin(q) { q.tg = null; }, mount(el) { el.innerHTML = '<div class="cd-rows"></div>'; },
     sync(el, stage) {
-      const s = st(), q = Q(), my = T.myTurn(), W = Math.min(stage.clientWidth, 620), H = stage.clientHeight, me = T.seat(), l = s.last, big = Math.max(...s.hands.map(h => h.length)) + .4, w = Math.min(54, (W - 26) / big - 5, (H - 50) / cfg().n / 1.9); el.style.setProperty('--ct', Math.max(19, w) + 'px'); const order = T.range(cfg().n).map(k => (Math.max(0, me) + k + 1) % cfg().n);
+      const s = st(), q = Q(), my = T.myTurn(), W = Math.min(stage.clientWidth, 620), H = stage.clientHeight, me = T.seat(), l = s.last, big = Math.max(...s.hands.map(h => h.length)) + .4, tight = H / cfg().n < 105, w = Math.min(54, (W - (tight ? 110 : 26)) / big - 5, (H / cfg().n - (tight ? 26 : 54)) / 1.45); el.classList.toggle('tight', tight); el.style.setProperty('--ct', Math.max(19, w) + 'px'); const order = T.range(cfg().n).map(k => (Math.max(0, me) + k + 1) % cfg().n);
       set(el, '.cd-rows', order.map(i => { const mine = i === me, h = s.hands[i], foe = me >= 0 && !us(i), wrong = t => s.no.filter(x => x[0] === t).map(x => lab(x[1])).join(' '); return `<section class="${i === s.turn && !s.over ? 'cur' : ''}${CORE.code.hid(h) ? '' : ' out'}"><header>${mine ? '내 타일' : nm(i)}${!mine && us(i) ? ' 🤝' : ''}<small>${CORE.code.hid(h) ? `숨긴 타일 ${CORE.code.hid(h)}개` : '모두 열렸어요'}</small>${i === s.turn && s.drawn != null && !s.over ? `<span>뽑은 타일 ${ct({ t: s.drawn, o: false }, { see: mine })}</span>` : ''}</header><p>${h.map((x, p) => ct(x, { see: mine || s.over, b: foe && !x.o && my ? `cdt:${i}:${p}` : '', c: (q.tg && q.tg[0] === i && q.tg[1] === p ? ' sel' : '') + (l && l.k === 'g' && l.w === i && l.p === p ? l.ok ? ' yes' : ' nope' : '') + (l && l.open === x.t ? ' nope' : ''), n: x.o ? '' : wrong(x.t) })).join('')}</p></section>`; }).join(''));
     },
     foot(s) {
@@ -160,6 +177,7 @@
     solo: {
       begin(q) { q.sec = CORE.code.secret(q.m, q.seed, q.lv); q.max = CORE.code.tries(q.m, q.lv); q.hist = []; q.inp = []; q.colors = q.lv < 4 ? 5 : q.lv < 8 ? 6 : 7; q.score = 0; },
       mount(el) { el.innerHTML = '<div class="cd-solo"></div>'; }, peg: (v, c = '') => `<i class="pg ${c}" style="--c:${PEG[v]}"></i>`, cell(v) { return Q().m === 'ball' ? `<b class="nb">${v == null ? '' : v}</b>` : v == null ? '<i class="pg no"></i>' : this.peg(v); },
+      tip() { const q = Q(), ball = q.m === 'ball', h = q.hist[q.hist.length - 1]; if (q.inp.length >= q.sec.length) return '<b>[확인]</b>을 눌러 물어보세요'; if (!h) return ball ? `서로 다른 숫자 <b>${q.sec.length}개</b>를 고르세요. 처음은 아무거나 좋아요` : `색 구슬 <b>${q.sec.length}개</b>를 고르세요. 같은 색도 돼요`; return ball ? '<b>S</b>는 자리까지 맞음, <b>B</b>는 숫자만 맞음이에요' : '<b>●</b>는 자리까지 맞음, <b>○</b>는 색만 맞음이에요'; },
       sync(el) {
         const q = Q(), n = q.sec.length, ball = q.m === 'ball', fin = q.done || q.fail || q.over, res = h => ball ? h.a || h.b ? `${h.a ? `<em class="s">${h.a}S</em>` : ''}${h.b ? `<em class="b">${h.b}B</em>` : ''}` : '<em class="o">아웃</em>' : `<span class="ks">${'●'.repeat(h.a)}${'○'.repeat(h.b)}${'·'.repeat(n - h.a - h.b)}</span>`;
         set(el, '.cd-solo', `${fin && q.shown !== undefined ? `<div class="cd-sec">정답 ${q.sec.map(v => this.cell(v)).join('')}</div>` : ''}<div class="cd-hist n${q.max}">${T.range(q.max).map(i => { const h = q.hist[i], cur = i === q.hist.length && !fin; return `<p class="${cur ? 'cur' : ''}${h && h.a === n ? ' win' : ''}"><small>${i + 1}</small>${T.range(n).map(k => this.cell(h ? h.g[k] : cur ? q.inp[k] : null)).join('')}<span>${h ? res(h) : ''}</span></p>`; }).join('')}</div>`);
