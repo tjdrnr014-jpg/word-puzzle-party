@@ -74,11 +74,23 @@
   const SPOT = { // 특별한 칸
     start: P('M8 54V20H12V54Z', '#8a5a2b') + P('M12 12H56L48 24L56 36H12Z', '#fa5252') + P('M20 28V20L30 24Z', '#fff') + no(R(32, 22, 12, 4, '#fff')), isle: SEA + no(P('M8 54Q20 40 34 42Q50 42 56 54Z', '#ffe8a3')) + palm(34, 46, 1.25) + P('M12 44L20 50L14 53Z', '#c98d4b'),
     fest: P('M10 54L32 14L54 54Z', '#fff') + P('M10 54L32 14L22 54ZM32 14L42 54H54Z', '#f06595') + P('M26 54L32 36L38 54Z', '#5f3dc4') + L('M32 14V6') + P('M32 5L44 9L32 13Z', '#ffd43b') + star(10, 18, 6, '#ffe066') + star(54, 22, 5, '#74c0fc'), port: P('M6 34L20 30L10 14H17L34 27L50 22Q60 21 60 27Q58 32 48 34L22 42Q12 44 6 34Z', '#fff') + P('M34 32L46 50H39L24 38Z', '#339af0') + no(X(4, i => C(46 - i * 6, 27.500 + i * 1.700, 1.600, '#339af0'))) + L('M8 54H56', '#adb5bd', 3),
+    bonus: C(32, 34, 23, '#f59f00') + C(32, 31, 23, '#ffd43b') + no(C(32, 31, 17, '#ffe98a')) + star(32, 31, 12, '#f59f00'),
     card: `<g transform="rotate(-12 32 32)">${R(12, 10, 28, 40, '#ffd43b', 4)}</g><g transform="rotate(8 32 32)">${R(22, 12, 28, 40, '#fff', 4)}<text x="36" y="42" font-size="28" text-anchor="middle" fill="#e8590c" stroke="none" font-family="Jua,sans-serif">?</text></g>`, tax: R(12, 10, 40, 46, '#fff', 3) + L('M20 20H44M20 28H44M20 36H34', '#adb5bd', 3) + C(44, 46, 11, '#ffd43b') + `<text x="44" y="51" font-size="14" text-anchor="middle" fill="${INK}" stroke="none" font-family="Jua,sans-serif">세</text>`
   };
   const pic = (map, i, k) => svg(SPOT[k] || ART[map][i] || '', '0 0 64 64');
   // 건물 세 가지. 주인 색 지붕
   const HOUSE = { 1: c => P('M3 28V17H21V28Z', '#fff') + P('M1 18L12 8L23 18Z', c) + R(9.500, 21, 5, 7, '#8a5a2b'), 2: c => R(4, 7, 16, 21, '#fff', 1) + R(3, 4, 18, 4, c, 1) + no(X(6, i => R(6.500 + i % 2 * 6.500, 11 + Math.floor(i / 2) * 5.500, 4.500, 3.500, '#74c0fc'))), 4: c => R(6, 6, 12, 22, c, 1) + R(2, 15, 20, 13, '#fff', 1) + no(X(3, i => R(4.500 + i * 5.500, 18, 3.500, 3.500, '#ffd43b')) + X(2, i => R(8.200 + i * 4.600, 9, 3, 3, '#fff'))) + R(9.500, 23, 5, 5, '#8a5a2b') + L('M12 6V1', INK, 1.5) };
+  // 판 위에 서는 입체 건물. 왼쪽 벽은 조금 어둡게, 지붕은 주인 색
+  const dk = c => `color-mix(in srgb,${c} 74%,#101a44)`, lt = c => `color-mix(in srgb,${c} 78%,#fff)`;
+  const cube = (x, y, w, h, l, r, t) => P(`M${x} ${y}L${x - w} ${y - w / 2}V${y - w / 2 - h}L${x} ${y - h}Z`, l) + P(`M${x} ${y}L${x + w} ${y - w / 2}V${y - w / 2 - h}L${x} ${y - h}Z`, r) + P(`M${x} ${y - h}L${x + w} ${y - w / 2 - h}L${x} ${y - w - h}L${x - w} ${y - w / 2 - h}Z`, t), rows = (x, y, w, h, n, c) => L(X(n, i => { const t = h * (i + .75) / (n + .3); return `M${x - w * .8} ${y - w * .4 - t}L${x - w * .2} ${y - w * .1 - t}M${x + w * .2} ${y - w * .1 - t}L${x + w * .8} ${y - w * .4 - t}`; }), c, 1.7);
+  const ISO = {
+    1: c => cube(14, 33, 10, 8, '#d9cdb4', '#fff8e6', '#fff') + P('M2 20L14 27V9Z', dk(c)) + P('M26 20L14 27V9Z', c) + P('M17.500 31.200V25.500L20.500 24V29.700Z', '#8a5a3a') + P('M6 27.500V24.500L9.500 26.200V29.200Z', '#7cc4f5'),
+    2: c => cube(14, 33, 10, 20, '#a9bbe0', '#e8effc', lt(c)) + rows(14, 33, 10, 20, 4, '#4d83c4') + cube(14, 10, 5, 4, dk(c), c, lt(c)),
+    4: c => cube(14, 33, 11, 14, dk(c), c, '#fff') + rows(14, 33, 11, 14, 2, '#ffe98a') + cube(14, 16, 7, 10, '#e4d3a4', '#fff6da', lt(c)) + rows(14, 16, 7, 10, 2, '#e0a030') + L('M14 1V-7', '#8a94b5', 1.5) + P('M14 -7L22 -4L14 -1Z', '#ffd43b')
+  };
+  const iso = (b, c) => `<svg class="ld-iso" viewBox="0 -8 28 42" aria-hidden="true">${no(ISO[b](c))}</svg>`;
+  // 도우미: 모자를 쓴 꼬마 지구
+  const GUIDE = `<svg viewBox="0 0 64 64" aria-hidden="true">${no(E(32, 60, 18, 3, '#0003') + C(32, 38, 21, '#4dabf7') + P('M16 30Q22 20 32 22Q34 30 26 32Q24 40 17 40Q11 36 16 30ZM40 34Q50 28 52 38Q50 50 41 52Q36 44 40 34Z', '#69db7c') + E(25, 40, 3, 4.500, INK) + E(39, 40, 3, 4.500, INK) + C(26, 38.500, 1.200, '#fff') + C(40, 38.500, 1.200, '#fff') + E(19, 46, 3.500, 2, '#ff8fa3') + E(45, 46, 3.500, 2, '#ff8fa3'))}${L('M28 47Q32 52 36 47', INK, 2.5)}${P('M14 21Q32 11 50 21L47 25Q32 17 17 25Z', '#e03131')}${P('M20 18Q22 4 32 4Q42 4 44 18Q32 12 20 18Z', '#fa5252')}${C(32, 11, 4, '#ffd43b')}</svg>`;
   const house = (b, c) => svg(HOUSE[b](c), '0 -1 24 30', 'bd');
   const chest = n => svg(P('M6 30Q6 14 32 14Q58 14 58 30Z', n > 2 ? '#fab005' : '#c98d4b') + R(6, 30, 52, 24, n > 2 ? '#ffd43b' : '#d9a566', 3) + R(27, 26, 10, 13, '#fff', 2) + C(32, 32, 2.500, INK) + (n > 2 ? star(12, 12, 6, '#fff') : ''));
   // 주사위: 여섯 면을 CSS 로 세운다
@@ -92,5 +104,5 @@
   const boardOf = (id, map) => { if (id && id !== 'tour' && BOARDS[id]) return BOARDS[id]; const t = TOUR[map]; return typeof t === 'string' ? BOARDS[t] : t; };
   const GC = { A: '#a47148', B: '#38b6ff', C: '#f06595', D: '#ff922b', E: '#f03e3e', F: '#f2c200', G: '#2fb344', H: '#4059d6' };
   const ICON = svg(P('M4 38L32 24L60 38L32 54Z', '#69db7c') + P('M4 38V43L32 59V54ZM60 38V43L32 59V54Z', '#2f9e44') + R(21, 20, 13, 21, '#fff', 1) + R(20, 16, 15, 5, '#fa5252', 1) + no(R(24, 25, 3, 3, '#74c0fc') + R(29, 25, 3, 3, '#74c0fc') + R(24, 31, 3, 3, '#74c0fc') + R(29, 31, 3, 3, '#74c0fc')) + `<g transform="rotate(12 47 22)">${R(38, 13, 18, 18, '#fff', 4)}${no(C(43, 18, 2, '#fa5252') + C(51, 26, 2, '#fa5252') + C(47, 22, 2, '#fa5252'))}</g>`);
-  window.LandArt = { pic, house, chest, die, DICE, BOARDS, boardOf, GC, ICON: ICON.replace('<svg ', '<svg width="32" height="32" '), INK };
+  window.LandArt = { pic, house, iso, GUIDE, chest, die, DICE, BOARDS, boardOf, GC, ICON: ICON.replace('<svg ', '<svg width="32" height="32" '), INK };
 })();
