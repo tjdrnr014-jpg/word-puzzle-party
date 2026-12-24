@@ -1,5 +1,5 @@
 // 간단한 서비스 워커: PWA 설치(바탕화면 아이콘) 및 기본 캐시 지원
-const CACHE = 'np-party-v32';
+const CACHE = 'np-party-v33';
 const CORE = [
   './',
   './index.html',
@@ -41,6 +41,8 @@ const CORE = [
   './numt-ui.js',
   './party-ui.js',
   './table.css',
+  './manual.js',
+  './manual.css',
   './club-ui.js',
   './club.css',
   './whack.js',
