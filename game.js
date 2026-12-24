@@ -90,27 +90,59 @@ function isGameActive() {
   if (S.screen === 'club' && O && O.club && !O.club.over) return true;
   return false;
 }
-// 뒤로가기 가드: 처음 한 번만 기록을 하나 더 쌓아 두고, 뒤로가기를 누르면 다시 쌓으면서 직전 화면으로 이동한다
-let backGuard = false;
-function syncBackGuard() {
-  if (backGuard) return;
-  backGuard = true;
-  try { history.replaceState({ np: 0 }, ''); history.pushState({ np: 1 }, ''); } catch {}
+// 뒤로가기: 화면을 누를 때 방문 기록을 BACK_MAX 칸까지 미리 쌓아 두고, 뒤로가기 한 번에 한 칸씩 쓰면서 직전 화면으로 간다.
+// 사람이 누르지 않았는데 쌓은 기록은 브라우저가 뒤로가기 때 건너뛸 수 있어서(페이지를 벗어남) 꼭 누른 순간에 쌓는다
+const BACK_MAX = 12;
+let backPos = history.state && history.state.np > 0 ? history.state.np : 0, backUrl = location.pathname + location.search + location.hash, backSkip = false;
+function setUrl(url) { // 지금 주소를 바꾼다 (기록의 칸 번호는 그대로)
+  backUrl = url;
+  try { history.replaceState({ np: backPos }, '', url); } catch {}
 }
+function fillBack(e) {
+  if (backSkip || e && (e.altKey || e.button > 2 || /^(Alt|Escape|BrowserBack|GoBack)$/.test(e.key))) return; // 뒤로가기 자체로 쓰는 키·단추는 빼고
+  try { while (backPos < BACK_MAX) { history.pushState({ np: backPos + 1 }, '', backUrl); backPos++; } } catch {}
+}
+['pointerup', 'click', 'keydown'].forEach(ev => addEventListener(ev, fillBack, true));
+window.addEventListener('popstate', e => {
+  const np = e.state && Number.isInteger(e.state.np) ? e.state.np : null;
+  if (np == null && location.hash && backPos > 0) { backPos++; setUrl(location.href); return; } // 주소를 직접 고친 때
+  const fwd = np > backPos;
+  backPos = np || 0;
+  setUrl(backUrl);
+  if (backSkip) { backSkip = false; return; }
+  if (fwd) return;
+  if (goBack()) { if (!backPos) fillBack(); return; } // 누르지 않고 뒤로가기만 계속해서 기록을 다 썼을 때
+  // 첫 화면에서는 남은 기록을 비워 두어, 한 번 더 누르면 정말 나가게 한다
+  toast('한 번 더 누르면 게임에서 나가요');
+  if (backPos) { backSkip = true; history.go(-backPos); }
+});
+// 지금 보이는 창(설명서, 놀이 방법 고르기 등)을 닫는다. 다른 게임에 남은 창 표시는 세지 않는다
+function closeGameSheet() {
+  if (!O || (S.screen === 'home' || S.screen === 'create' || S.screen === 'look')) return false;
+  const ui = O.kind === 'quiz' ? QuizUI : O.kind === 'trip' ? TripUI : O.kind === 'whack' ? WhackUI : O.kind === 'bishi' ? BishiUI : O.kind === 'land' ? LandUI : ClubUI.isClub(O.kind) ? ClubUI : null;
+  return !!ui && ui.closeSheet();
+}
+// 직전 화면으로. 맨 위에 떠 있는 창부터 하나씩 닫고, 첫 화면이라 더 갈 곳이 없으면 false
 function goBack() {
-  if (!S.profModal && !S.exitModal && (window.QuizUI?.closeSheet() || window.TripUI?.closeSheet() || window.ClubUI?.closeSheet() || window.WhackUI?.closeSheet() || window.BishiUI?.closeSheet() || window.LandUI?.closeSheet())) { render(); return; }
+  if (O && O.open) { O.open = O.typing = false; renderChat(); return true; }
   if (S.profModal || S.installModal || S.bankModal || S.speedModal) {
-    S.profModal = S.installModal = S.bankModal = S.speedModal = false; S.bankPw = false; render(); return;
+    S.profModal = S.installModal = S.bankModal = S.speedModal = false; S.bankPw = false; render(); return true;
   }
-  if (S.exitModal) { S.exitModal = false; render(); return; }
+  if (S.exitModal) { S.exitModal = false; render(); return true; }
+  if (closeGameSheet()) { render(); return true; }
   if (S.screen === 'mg' || S.screen === 'whack' || S.screen === 'bishi' || S.screen === 'land' || S.screen === 'quiz' || S.screen === 'trip' || S.screen === 'club') {
-    if (isGameActive()) { S.exitModal = 'end'; render(); return; }
-    exitToLobby(); return;
+    if (isGameActive()) { S.exitModal = 'end'; render(); return true; }
+    exitToLobby(); return true;
   }
-  if (S.screen === 'lobby') { leaveRoom(); return; }
-  if (S.screen === 'create') { S.err = ''; S.screen = 'home'; render(); return; }
-  if (S.screen === 'look') { saveNick(); closeLook(O ? 'lobby' : 'home'); return; }
-  // 첫 화면에서는 페이지를 벗어나지 않고 그대로 둔다
+  if (S.screen === 'lobby') {
+    if (S.pickGame) { S.pickGame = false; render(); return true; }
+    leaveRoom(); return true;
+  }
+  if (S.screen === 'create') { S.err = ''; S.screen = 'home'; render(); return true; }
+  if (S.screen === 'look') { saveNick(); closeLook(O ? 'lobby' : 'home'); return true; }
+  if (S.homeMenu) { S.homeMenu = false; render(); return true; }
+  if (S.joinCode) { S.joinCode = ''; S.err = ''; render(); return true; }
+  return false;
 }
 function exitToLobby() {
   S.exitModal = false;
@@ -246,7 +278,7 @@ async function enterRoom(code, create, kind, rname) {
   S.err = '방에 들어가는 중…'; render();
   let room;
   try { room = await roomNS.join('np-' + code); } catch (e) { S.err = '방에 들어가지 못했어요. 잠시 뒤 다시 해 주세요.'; render(); return; }
-  if (STANDALONE) try { history.replaceState(null, '', '#' + code); } catch {}
+  if (STANDALONE) setUrl('#' + code);
   O = { room, code, st: 0, slot: -1, host: create, name: nick || '플레이어', peers: [], ready: false, chat: [], mine: [], seen: {}, open: false, unread: 0,
     kind: kindOf(kind), joinAt: Date.now(), typing: false, rname: String(rname || '').slice(0, 20), mg: null, quiz: null, trip: null, club: null, whack: null, bishi: null, land: null, round: 0, skip: '', metaStr: '' };
   EMO.forEach((e, i) => { if (e.c === myChar()) new Image().src = `img/emo/${e.c}-${e.k}.webp`; }); // 내 이모티콘 미리 받아 두기
@@ -271,7 +303,7 @@ function leaveRoom() {
   }
   dropGames();
   if (O && O.room) O.room.leave().catch(() => {});
-  if (STANDALONE) try { history.replaceState(null, '', location.pathname); } catch {}
+  if (STANDALONE) setUrl(location.pathname);
   O = null; S.screen = 'home'; render(); renderChat();
 }
 // 방장(또는 먼저 온 사람)의 상태에서 방의 게임 종류와 이름을 배운다
@@ -530,7 +562,6 @@ function render() {
   renderProfileModal();
   renderBankModal();
   renderSpeedModal();
-  syncBackGuard();
   document.body.classList.toggle('looking', S.screen === 'look');
   // 설치한 앱에서는 세계 땅부자만 가로로 돌릴 수 있게 하고, 다른 화면은 세로로 잡아 둔다 (브라우저에서는 조용히 넘어간다)
   const turnable = S.screen === 'land'; if (S.turnable !== turnable) { S.turnable = turnable; try { const o = window.screen.orientation; if (turnable) o.unlock(); else o.lock('portrait')?.catch?.(() => {}); } catch { } }
@@ -1156,11 +1187,6 @@ app.addEventListener('click', e => {
     if (isGameActive()) { S.exitModal = true; render(); return; }
     exitToLobby();
   }
-});
-// 브라우저/스마트폰 뒤로가기 버튼 → 게임 중이면 나가기 확인 팝업
-window.addEventListener('popstate', () => {
-  try { history.pushState({ np: 1 }, ''); } catch {} // 페이지를 벗어나지 않도록 기록을 다시 쌓고
-  goBack();                                         // 직전 화면으로 이동한다
 });
 // 입력 칸을 누르면 키보드가 올라온 뒤 그 칸이 보이게 스크롤한다
 app.addEventListener('focusin', e => {
