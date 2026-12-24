@@ -36,7 +36,7 @@ function freshState() {
     nick: store.get('nick', ''), char: (c => Number.isInteger(c) && c >= 0 && c < 4 ? c : null)(store.get('char', null)), needChar: false, code: '', err: '',
     exitModal: false, installModal: false, profModal: false, profMsg: '',
     cpuAdd: 0, stakes: store.get('stakes', {}),
-    homeMenu: false, bankModal: false, bankPw: false, bankMsg: '', speedModal: false
+    homeMenu: false, friend: '', bankModal: false, bankPw: false, bankMsg: '', speedModal: false
   };
 }
 
@@ -129,6 +129,7 @@ function goBack() {
     S.profModal = S.installModal = S.bankModal = S.speedModal = false; S.bankPw = false; render(); return true;
   }
   if (S.exitModal) { S.exitModal = false; render(); return true; }
+  if (S.friend) { S.friend = ''; render(); return true; }
   if (closeGameSheet()) { render(); return true; }
   if (S.screen === 'mg' || S.screen === 'whack' || S.screen === 'bishi' || S.screen === 'land' || S.screen === 'quiz' || S.screen === 'trip' || S.screen === 'club') {
     if (isGameActive()) { S.exitModal = 'end'; render(); return true; }
@@ -273,6 +274,7 @@ async function enterRoom(code, create, kind, rname) {
   if (S.char == null) { openLook(true); return; }
   code = code.toLowerCase().replace(/[^a-z0-9]/g, '');
   if (code.length < 4) { S.err = '방 코드 4자리를 넣어 주세요.'; render(); return; }
+  if (code === '0000') { S.err = '방 코드가 맞지 않아요.'; render(); return; } // 접속자 현황을 담는 자리 (friends.js)
   if (!create && S.joinCode && S.joinCode !== '*' && code !== S.joinCode) { S.err = '방 코드가 맞지 않아요.'; render(); return; }
   if (!create && !kind && S.rooms) { const r = S.rooms.find(r => r.code === code); if (r) { kind = r.k; rname = r.nm; } }
   S.err = '방에 들어가는 중…'; render();
@@ -562,6 +564,7 @@ function render() {
   renderProfileModal();
   renderBankModal();
   renderSpeedModal();
+  FriendsUI.sheet();
   document.body.classList.toggle('looking', S.screen === 'look');
   // 설치한 앱에서는 세계 땅부자만 가로로 돌릴 수 있게 하고, 다른 화면은 세로로 잡아 둔다 (브라우저에서는 조용히 넘어간다)
   const turnable = S.screen === 'land'; if (S.turnable !== turnable) { S.turnable = turnable; try { const o = window.screen.orientation; if (turnable) o.unlock(); else o.lock('portrait')?.catch?.(() => {}); } catch { } }
@@ -699,6 +702,7 @@ function renderHome() {
       <div class="nx-side"><button class="nx-pill hi" id="openLook">🎨 꾸미기</button><button class="nx-pill" data-next="expr">😆 표정</button><button class="nx-pill" data-next="pose">🕺 자세</button></div>
       <label class="nx-name"><input id="nick" maxlength="8" placeholder="이름 적기" value="${esc(S.nick)}" autocomplete="off"><i>✏️</i></label>
     </section>
+    ${FriendsUI.strip()}
     <section class="card nx-games"><h2>게임 고르고 바로 방 만들기</h2><div>${Object.keys(MG.games).map(k => `<button data-game="${k}" ${off ? 'disabled' : ''}>${gameIcon(k)}<small>${shortName(k)}</small></button>`).join('')}</div></section>
     <section class="card rooms"><h2>열린 방 <small>${rooms.length ? rooms.length + '개' : ''}</small></h2>
       <div class="rlist">${S.joinCode === '*' ? `<div class="room open"><div class="rhead plain"><span class="rt"><b>코드로 들어가기</b><small>친구에게 받은 방 코드 4자리</small></span></div>${codeRow}</div>` : S.err ? `<p class="err">${esc(S.err)}</p>` : ''}
@@ -1105,6 +1109,8 @@ app.addEventListener('click', e => {
     return;
   }
   if (id === 'installClose') { sfx()?.btn(); S.installModal = false; render(); return; }
+  if (t.dataset.friend) { sfx()?.btn(); saveNick(); S.friend = t.dataset.friend; render(); return; }
+  if (id === 'friendClose') { sfx()?.btn(); S.friend = ''; render(); return; }
   if (id === 'openProfile') { sfx()?.btn(); S.profModal = true; S.profMsg = ''; render(); return; }
   if (id === 'profClose') { sfx()?.btn(); S.profModal = false; render(); return; }
   if (t.dataset.returnBadge && econ()) {
@@ -1222,7 +1228,7 @@ window.NP_BUSY = () => !S || !!O || S.screen !== 'home' || document.activeElemen
 
 function boot(data) {
   S = Object.assign(freshState(), data && data.screen ? data : {});
-  S.screen = 'home'; S.err = ''; S.joinCode = ''; S.rooms = null; S.roomsErr = '';
+  S.screen = 'home'; S.err = ''; S.joinCode = ''; S.friend = ''; S.rooms = null; S.roomsErr = '';
   const hm = STANDALONE && /^#([a-z0-9]{4})$/i.exec(location.hash);
   if (hm) { S.code = hm[1].toLowerCase(); S.joinCode = '*'; }
   if (!LookUI.has()) { LookUI.open('home', true); S.screen = 'look'; } // 처음 온 사람은 캐릭터부터 만든다
@@ -1232,6 +1238,7 @@ function boot(data) {
     if (S.screen === 'home') render();
     setTimeout(watchList, 5000);
   });
+  FriendsUI.init({ app, esc, store, econ, render, S: () => S });
   if (window.NP_LOBBY) watchList();
   else S.roomsErr = '방 목록은 볼 수 없어요. 코드로 들어가 주세요.';
   render();
