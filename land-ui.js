@@ -98,7 +98,7 @@
   }
 
   // ---------- 판 그리기 ----------
-  // 마름모 판. 칸 자리는 land-scene.js 가 셈하고, 여기서는 화면 크기에 맞춰 늘린다. A, B 는 칸 하나의 가로와 세로 반쪽
+  // 정사각형 판. 칸 자리는 land-scene.js 가 셈하고, 여기서는 화면 크기에 맞춰 늘린다. U 는 칸 하나의 크기, A 와 B 는 그 반
   const wide = () => { const b = root.querySelector('.ld-w2'); return b.clientWidth > b.clientHeight * 1.1; }, CORNER = { start: 1, isle: 1, fest: 1, port: 1 };
   const RIM = { sea: ['#6f9bea', '#2c4fa6', '#3b64c4', '#a9c8ff'], korea: ['#c08a5a', '#7a4a2c', '#955f39', '#ecc79a'], space: ['#8b7cf0', '#3a2d8c', '#4f40ae', '#c9beff'] }, rimOf = T => { const k = !M.d.board || M.d.board === 'tour' ? { world: 'sea' }[Q.o.map] || Q.o.map : M.d.board; return RIM[k] || [`color-mix(in srgb,${T[5]} 62%,#fff)`, `color-mix(in srgb,${T[5]} 86%,#000)`, T[5], `color-mix(in srgb,${T[5]} 30%,#fff)`]; };
   function board() {
@@ -108,20 +108,21 @@
     Q.b = b; Q.sz = ''; size(); paint(); askShow();
   }
   function size() {
-    const h = root.querySelector('.ld-bd'), all = root.querySelector('.ld-w2'), w0 = h.clientWidth, h0 = h.clientHeight; if (!w0 || !h0) return; Q.sz = w0 + 'x' + h0; Q.wide = wide(); root.classList.toggle('wide', Q.wide); const n = SC.L * 2; let A, B;
-    if (Q.wide) { B = (h0 - 26) / (n + 2.4); A = Math.min(B / .54, (w0 - 10) / (n + 1)); B = Math.min(B, A * .72); } else { A = (w0 - 8) / (n + .8); B = Math.min(A * .92, (h0 - 34) / (n + 2.2)); A = Math.min(A, B / .54); }
-    const free = Math.max(0, h0 - (n + 2.2) * B - 22), cx = w0 / 2, cy = 22 + SC.L * B + B * .4 + free * (Q.wide ? .5 : .42), px = v => v.toFixed(1) + 'px', off = h.getBoundingClientRect(), of2 = all.getBoundingClientRect(), side = Math.hypot(A, B); Q.A = A; Q.B = B; Q.free = free; Q.cy = cy;
-    Q.b.style.cssText = `left:${px(cx)};top:${px(cy)};--A:${px(A)};--B:${px(B)};--u:${px(A * 2)};--iw:${px(A * 7 * 2)};--ih:${px(B * 7 * 2)}`; Q.b.classList.toggle('slant', side > 46); root.style.setProperty('--cy', px(cy + off.top - of2.top)); root.style.setProperty('--cx', px(cx + off.left - of2.left)); root.style.setProperty('--hw', px(A * 7));
-    root.querySelector('.ld-view').innerHTML = SC.view(Q.o.map, of2.width, of2.height, cx + off.left - of2.left, cy + off.top - of2.top, A, B); Q.b.querySelector('.ld-ground').innerHTML = SC.base(Q.o.map, A, B, Q.rim);
-    const cap = Math.max(10, Math.min(24, side * (side > 46 ? .3 : .45)));
+    const h = root.querySelector('.ld-bd'), all = root.querySelector('.ld-w2'), w0 = h.clientWidth, h0 = h.clientHeight; if (!w0 || !h0) return; Q.sz = w0 + 'x' + h0; Q.wide = wide(); root.classList.toggle('wide', Q.wide);
+    // 정사각형 판을 화면이 허락하는 만큼 크게. 가로 화면에서는 양옆에 사람 카드 자리를 남긴다
+    const n = SC.L + SC.RIM * 2, U = Q.wide ? Math.min((h0 - 6) / (n + .32), (w0 - 2 * 140) / n) : Math.min((w0 - 4) / n, (h0 - 6) / (n + .32)), px = v => v.toFixed(1) + 'px', cx = w0 / 2, cy = Math.max(n * U / 2 + 2, h0 / 2 - U * .12), off = h.getBoundingClientRect(), of2 = all.getBoundingClientRect(); Q.U = U; Q.A = Q.B = U / 2; Q.cy = cy;
+    Q.b.style.cssText = `left:${px(cx)};top:${px(cy)};--A:${px(U / 2)};--B:${px(U / 2)};--iw:${px(U * 6.8)};--ih:${px(U * 6.8)}`; [['--cy', cy + off.top - of2.top], ['--cx', cx + off.left - of2.left], ['--hw', U * 3.4], ['--pw', Math.max(136, Math.min(260, (w0 - n * U) / 2 - 4))]].forEach(([k, v]) => root.style.setProperty(k, px(v)));
+    // 큰 화면에서는 단추, 창, 사람 카드도 판에 맞춰 키운다 (채팅 단추는 게임 밖에 있어 문서에 적어 둔다)
+    const k = Math.max(1, Math.min(1.6, U / 56)); root.style.setProperty('--k', k.toFixed(3)); document.documentElement.style.setProperty('--ldk', Q.wide ? k.toFixed(3) : '1');
+    root.querySelector('.ld-view').innerHTML = SC.view(Q.o.map, of2.width, of2.height, cx + off.left - of2.left, cy + off.top - of2.top, U); Q.b.querySelector('.ld-ground').innerHTML = SC.base(Q.o.map, U, Q.rim);
+    const cap = Math.min(26, U * .36), move = (e, q) => { e.style.left = px(q[0] * U); e.style.top = px(q[1] * U); };
     Q.tl.forEach((e, i) => {
-      const [x, y] = SC.mid(i, A, B), D = TILES[i], c = !(i % 8), s = i >> 3, a = SC.low(i, c ? .5 : .37, A, B), b = SC.low(i, -.36, A, B), len = Math.max(3, tag(i).length), lb = Q.nm[i], nm = lb.children[0], pr = lb.children[1]; [e, lb].forEach(q => { q.style.left = px(x); q.style.top = px(y); }); e.style.zIndex = 500 + Math.round(y); html(e.children[0], SC.tile(i, A, B));
-      nm.style.left = px(a[0]); nm.style.top = px(a[1]); nm.style.fontSize = px(c ? Math.min(cap * 1.12, A * 2.3 / len) : side > 46 ? Math.min(cap, side * .98 / len) : Math.min(cap, A * 2.75 / len)); nm.style.transform = `translate(-50%,-50%)${side > 46 && !c ? ` matrix(${A / side},${(s % 2 ? -1 : 1) * B / side},${(s % 2 ? 1 : -1) * A / side},${B / side},0,0)` : ''}`;
-      [e.children[1], e.children[2], e.children[3], pr].forEach(q => { q.style.left = px(c ? 0 : b[0]); q.style.top = px(c ? 0 : b[1]); }); pr.style.fontSize = px(Math.min(17, cap * .92));
+      const [x, y] = SC.mid(i, U), P = SC.spots(i), lb = Q.nm[i], nm = lb.children[0], pr = lb.children[1], w = tag(i), two = w.includes(' ') ? w.split(' ') : P.w < 1 && w.length > 3 ? [w.slice(0, Math.ceil(w.length / 2)), w.slice(Math.ceil(w.length / 2))] : [w]; [e, lb].forEach(q => { q.style.left = px(x); q.style.top = px(y); }); e.style.zIndex = 500 + Math.round(y); html(e.children[0], SC.tile(i, U));
+      html(nm, two.join('<br>')); { const c = !(i % 8), v = !c && (i >> 3) % 2, up = c || two.length < 2 ? 0 : v ? .07 : .13; move(nm, [P.nm[0], P.nm[1] - up]); nm.style.setProperty('--dy', px(U * (up + (v ? .15 : 0)))); e.style.setProperty('--nx', px(v ? U * ((i >> 3) === 1 ? .66 : -.66) : 0)); e.style.setProperty('--ny', px(v ? 0 : U * -.6)); } nm.style.fontSize = px(Math.min(cap * (two.length > 1 ? .8 : 1), P.w * U / Math.max(...two.map(t => t.length)))); [e.children[1], e.children[2], e.children[3]].forEach(q => move(q, P.bd)); move(pr, P.pr); pr.style.fontSize = px(Math.min(20, U * .3));
     }); place();
   }
-  const spot = (i, k = 0, n = 1) => { const [x, y] = SC.mid(i, Q.A, Q.B), d = n > 1 ? (k - (n - 1) / 2) * Math.min(1, 2.4 / n) : 0; return [x + d * Q.A, y + Q.B * (.3 + (k % 2) * .25)]; };
-  function place() { if (!Q || !Q.tk || !Q.b) return; const v = Q.v; Q.tk.forEach((e, i) => { const p = v.P[i], mates = v.P.map((x, j) => j).filter(j => v.P[j].pos === p.pos && !v.P[j].out), [x, y] = spot(p.pos, mates.indexOf(i), mates.length); e.style.left = x + 'px'; e.style.top = y + 'px'; e.style.zIndex = 1101 + Math.round(y); e.hidden = !!p.out; e.classList.toggle('jail', p.isl > 0); e.classList.toggle('fly', !!p.fly); }); }
+  const spot = (i, k = 0, n = 1) => { const [x, y] = SC.mid(i, Q.U), d = n > 1 ? (k - (n - 1) / 2) * Math.min(.5, 1.1 / n) : 0; return [x + d * Q.U, y + Q.U * (.22 + (k % 2) * .12)]; };
+  function place() { if (!Q || !Q.tk || !Q.b) return; const v = Q.v; Q.tk.forEach((e, i) => { const p = v.P[i], mates = v.P.map((x, j) => j).filter(j => v.P[j].pos === p.pos && !v.P[j].out), [x, y] = spot(p.pos, mates.indexOf(i), mates.length); e.style.left = x + 'px'; e.style.top = y + 'px'; e.style.zIndex = 1400 + Math.round(y * .8); e.hidden = !!p.out; e.classList.toggle('jail', p.isl > 0); e.classList.toggle('fly', !!p.fly); }); }
   const html = (e, h) => { if (e && e._h !== h) { e._h = h; e.innerHTML = h; return true; } }, text = (e, t) => { if (e && e.textContent !== t) e.textContent = t; };
   // 지금 보이는 판(Q.v)으로 통행료를 셈한다
   const seen = () => Object.assign({}, Q.st, { T: Q.v.T, infl: Q.v.infl });
@@ -265,17 +266,16 @@
     else if (a.k === 'toll') { const p = Q.st.P[a.p]; h = win1(`통행료 ${fm(a.n)}`, `<div class="ld-pic">${pic(a.i)}<p>${city(a.i)}에 도착했어요<br>카드를 쓸까요?</p></div>`, `${p.h.angel ? btn(1, '😇 안 내기') : ''}${p.h.half ? btn(2, `✂️ 반만 내기 ${fm(Math.ceil(a.n / 2))}`) : ''}${btn(0, '다 내기', 'ghost')}`); }
     else if (a.k === 'sell') h = band(`💸 ${fm(a.need)}원 모자라요`, Q.sel == null ? '팔 땅을 누르세요' : `<b>${city(Q.sel)}</b> · ${fm(W.sellVal(Q.st, Q.sel))}원을 받아요`, `${btn(Q.sel == null ? -1 : Q.sel, '팔기', '', Q.sel == null)}<button class="btn ghost" data-ld="auto">알아서 팔기</button>`);
     else if (a.k === 'pick') { const w = WHY[a.why]; h = band(w[0], Q.sel == null ? w[1] : `<b>${city(Q.sel)}</b>${info1(Q.sel)}`, `${btn(Q.sel == null ? -1 : Q.sel, w[2], '', Q.sel == null)}${a.no ? btn(PASS, '취소', 'ghost') : ''}`); }
-    if (a) tip(TIP[a.k](a)); const ch = html(box, h); const kind = !a ? '' : a.k === 'roll' ? 'roll' : list ? 'band' : 'win'; box.className = 'ld-ask' + (a ? ' on ' + kind : ''); root.classList.toggle('asking', !!a); root.classList.toggle('picking', kind === 'band'); if (a) say(''); lift(box, kind);
+    if (a) tip(TIP[a.k](a)); const ch = html(box, h); const kind = !a ? '' : a.k === 'roll' ? 'roll' : list ? 'band' : 'win'; box.className = 'ld-ask' + (a ? ' on ' + kind : ''); root.classList.toggle('asking', !!a); root.classList.toggle('picking', kind === 'band'); if (a) say('');
     if (ch && a && a.k === 'roll') { Q.gz = box.querySelector('.ld-nd').animate([{ transform: 'rotate(-50deg)' }, { transform: 'rotate(50deg)' }], { duration: 1050, direction: 'alternate', iterations: Infinity, easing: 'linear' }); glowNum(); }
   }
   // 아치 눈금판: 반지름 100, 가운데 (120,132), 왼쪽 -50도부터 오른쪽 50도까지
   const ARC = (r, d) => { const t = (d - 90) * Math.PI / 180; return [(120 + r * Math.cos(t)).toFixed(1), (132 + r * Math.sin(t)).toFixed(1)]; }, GAUGE = `<svg class="ld-arc" viewBox="0 0 240 92" aria-hidden="true">${[0, 1, 2, 3].map(k => { const a = -50 + k * 25 + 1, b = a + 23; return `<path class="z${k}" d="M${ARC(96, a)}A96 96 0 0 1 ${ARC(96, b)}L${ARC(74, b)}A74 74 0 0 0 ${ARC(74, a)}Z"/>`; }).join('')}<g class="ld-nd"><path d="M120 30L127 43V60H113V43Z"/></g>${Array.from({ length: 11 }, (_, i) => { const [x, y] = ARC(113, -50 + i * 10); return `<text x="${x}" y="${y}" dy="6">${i + 2}</text>`; }).join('')}</svg>`;
   const power = () => { const t = (Q.gz && Q.gz.currentTime || 0) / 1050 % 2; return t > 1 ? 2 - t : t; };
   function glowNum() { const q = Q, box = root.querySelector('.ld-arc'); if (!box) return; const T = [...box.querySelectorAll('text')], Z = [...box.querySelectorAll('path[class]')]; let was = -1; const f = () => { if (Q !== q || !box.isConnected) return; const x = power(), k = Math.round(x * 10); if (k !== was) { was = k; T.forEach((e, i) => e.classList.toggle('on', i === k)); } const z = Math.min(3, Math.floor(x * 4)); Z.forEach((e, i) => e.classList.toggle('on', i === z)); requestAnimationFrame(f); }; f(); }
-  // 창과 띠. 세로 화면에서 고르는 띠는 판 아래 빈자리에 두고, 자리가 모자라면 판을 조금 올린다
+  // 창과 띠. 칸을 고르는 띠는 판 한가운데에 둔다
   const win1 = (t, body, foot, x) => `<h3>${t}${x ? `<button data-ld="mv:${PASS}" aria-label="넘기기">✕</button>` : ''}</h3><div class="ld-in">${body}<div class="btns3">${foot}</div></div>`, band = (t, d, foot) => `<h3>${t}</h3><p>${d}</p><div class="btns3">${foot}</div>`, rows = l => `<div class="ld-rows">${l.map(([a, b, on]) => `<div class="${on ? 'on' : ''}"><span>${a}</span><b>${b}</b></div>`).join('')}</div>`;
   const stand = (i, b, lm) => `<div class="ld-pic wd"><span class="ld-st" style="--c:${col(Math.max(0, me()))}">${lm || TILES[i].k === 'tour' ? pic(i) : `<i>${[1, 2, 4].filter(x => b & x).map(x => ART.iso(x, col(Math.max(0, me())))).join('') || pic(i)}</i>`}</span></div>`;
-  function lift(box, kind) { if (!Q.b) return; let y = 0; if (kind === 'band' && !Q.wide) { const h = root.querySelector('.ld-bd'), bot = Q.cy + (SC.L + 1.5) * Q.B, top = h.clientHeight - box.offsetHeight - 6; y = Math.max(-(Q.cy - 20 - SC.L * Q.B), Math.min(0, top - bot)); } Q.b.style.translate = `0 ${y.toFixed(0)}px`; }
   const info1 = i => { const t = Q.st.T[i], D = TILES[i]; return !Q.st.R.money ? (Q.st.chest[i] ? ` · 💎 ${Q.st.chest[i]}개` : '') : t.own >= 0 ? ` · ${esc(short(t.own))} · 통행료 ${fm(W.toll(Q.st, i))}` : D.p ? ` · 주인 없음 · ${fm(D.p)}` : ''; };
   function deed(a) { // 땅 사기·건물 짓기
     const st = Q.st, p = st.P[a.p], i = a.i, D = TILES[i], base = a.k === 'buy' ? D.p : 0, t = st.T[i], open = D.k === 'city' ? W.openBits(st, a.p, i) : [], tour = D.k === 'tour';
@@ -362,7 +362,7 @@
   }
 
   // ---------- 대기실 ----------
-  const minis = {}, mini = k => minis[k] || (minis[k] = `<i>${SC.view(k, 108, 58, 54, 27, 4.4, 2.35).replace('<svg ', '<svg preserveAspectRatio="xMidYMid slice" ')}<svg class="mb" viewBox="-54 -27 108 58">${SC.base(k, 4.4, 2.35, RIM[k === 'world' ? 'sea' : k]).replace(/id="ldp(\w*)"/g, 'id="ldq' + k + '$1"').replace(/url\(#ldp/g, 'url(#ldq' + k)}${TILES.map(t => { const m = SC.mid(t.i, 4.4, 2.35), c = ART.GC[t.g] || (t.k === 'tour' ? '#2cc9b8' : '#fff'), [u0, u1, v0, v1] = SC.rect(t.i), p = [[u0, v0], [u1, v0], [u1, v1], [u0, v1]].map(q => SC.at(q[0], q[1], 4.4, 2.35).map(x => x.toFixed(1)).join(' ')); return `<path d="M${p.join('L')}Z" fill="${c}" stroke="#ffffffb0" stroke-width=".4"/>`; }).join('')}</svg></i>`);
+  const minis = {}, mini = k => minis[k] || (minis[k] = `<i>${SC.view(k, 116, 62, 58, 27, 4.9).replace('<svg ', '<svg preserveAspectRatio="xMidYMid slice" ')}<svg class="mb" viewBox="-58 -27 116 62" preserveAspectRatio="xMidYMid slice">${SC.base(k, 4.9, RIM[k === 'world' ? 'sea' : k]).replace(/id="ldp(\w*)"/g, 'id="ldq' + k + '$1"').replace(/url\(#ldp/g, 'url(#ldq' + k)}${TILES.map(t => { const c = ART.GC[t.g] || (t.k === 'tour' ? '#2cc9b8' : '#fff'), [u0, u1, v0, v1] = SC.rect(t.i), p = [[u0, v0], [u1, v0], [u1, v1], [u0, v1]].map(q => SC.at(q[0], q[1], 4.9).map(x => x.toFixed(1)).join(' ')); return `<path d="M${p.join('L')}Z" fill="${c}" stroke="#ffffffb0" stroke-width=".4"/>`; }).join('')}</svg></i>`);
   function optionCard(host) {
     const q = opt(), m = MODES[q.m], dot = M.dots(), h = !host && O().peers.find(p => p.presence.h && !p.sameTab), c = h && h.presence.c && h.presence.c.q, gm = c && MODES[c.m], n = humans().length, sk = W.SKILLS[M.d.skill], min = n < 2 && q.m !== 'boss' ? 1 : 0, max = Math.max(min, 4 - n);
     const menu = [['map', '🗺️', '여행 지도'], ['daily', '📅', '오늘 도전'], ['skill', sk[1], '내 특기'], ['rec', '🏅', '내 기록'], ['deco', '🎲', '꾸미기'], ['set', '⚙️', '설정']], cpu = Math.max(min, Math.min(max, q.cpu));
