@@ -532,6 +532,8 @@ function render() {
   renderSpeedModal();
   syncBackGuard();
   document.body.classList.toggle('looking', S.screen === 'look');
+  // 설치한 앱에서는 세계 땅부자만 가로로 돌릴 수 있게 하고, 다른 화면은 세로로 잡아 둔다 (브라우저에서는 조용히 넘어간다)
+  const turnable = S.screen === 'land'; if (S.turnable !== turnable) { S.turnable = turnable; try { const o = window.screen.orientation; if (turnable) o.unlock(); else o.lock('portrait')?.catch?.(() => {}); } catch { } }
   document.body.classList.toggle('playing', S.screen === 'mg' || S.screen === 'quiz' || S.screen === 'trip' || S.screen === 'club' || S.screen === 'whack' || S.screen === 'bishi' || S.screen === 'land');
 }
 
