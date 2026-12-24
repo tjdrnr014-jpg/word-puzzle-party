@@ -75,7 +75,7 @@
     const ed = canEdit(), I = info(); if (puz()) return Q().busy ? '잘했어요! 다음 문제로 가요' : E.sel.length ? '옮길 묶음이나 ＋ 칸을 누르세요' : I.bad ? '<b>빨간 묶음</b>은 아직 안 맞아요. 세 장 이상으로 맞춰 주세요' : '손의 타일을 모두 내세요. 판의 묶음을 쪼개도 돼요';
     const s = st(); if (s.wait) return '[다음 판]을 누르면 이어서 해요'; if (!ed) return '지금은 남의 차례예요. 내 타일로 <b>만들 묶음</b>을 찾아 두세요'; if (E.sel.length) return '옮길 묶음이나 <b>＋ 칸</b>을 누르세요'; if (I.bad) return '<b>빨간 묶음</b>은 아직 안 맞아요. 세 장 이상으로 맞춰 주세요';
     if (I.p.length) return !opened() && I.v < Q().cfg.r.open ? `첫 등록까지 <b>${Q().cfg.r.open - I.v}점</b>이 더 필요해요` : `좋아요! <b>[${I.p.length}장 내려놓기]</b>를 누르세요`;
-    return !opened() ? `내 타일로 합이 <b>${Q().cfg.r.open}점</b>을 넘는 묶음을 만드세요. 없으면 한 장 가져와요` : '이어지는 숫자나 같은 숫자를 <b>세 장</b> 모아 내세요. 판의 묶음에 붙여도 돼요';
+    return !opened() ? `내 타일로 합이 <b>${Q().cfg.r.open}점 이상</b>인 묶음을 만드세요. 없으면 한 장 가져와요` : '이어지는 숫자나 같은 숫자를 <b>세 장</b> 모아 내세요. 판의 묶음에 붙여도 돼요';
   }
   T = null; window.TABLE_VIEW.numt = {
     pic: tile, tip,
