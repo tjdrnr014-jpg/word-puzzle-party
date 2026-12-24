@@ -145,3 +145,27 @@ body.looking #chat{display:none}
 .fxemo .av-svg{aspect-ratio:1;height:auto;filter:drop-shadow(0 6px 14px rgba(0,0,0,.25))}
 .emogrid .av-svg{aspect-ratio:1;height:auto;max-width:60px}
 .nx.lobby .gamerow{grid-template-columns:repeat(6,minmax(0,1fr))}.nx.lobby:has(.gamerow) .nx-scene{display:none}
+
+/* 접속자 현황 */
+.fr{flex:none;display:flex;align-items:center;gap:8px;background:rgba(255,255,255,.95);border-radius:16px;padding:4px 5px 4px 11px;box-shadow:0 4px 0 rgba(12,36,110,.35)}
+.fr h2{flex:none;margin:0;font:15px/1.1 "Jua";display:flex;flex-direction:column;align-items:center}
+.fr h2 b{font-weight:400;font-size:17px;color:#2b8a3e}
+.fr>div{flex:1;display:flex;gap:5px;overflow-x:auto;scrollbar-width:none}
+.fr>div::-webkit-scrollbar{display:none}
+.fr p{margin:0;padding:9px 4px;font-size:14px;color:var(--muted)}
+.fr-p{flex:none;display:flex;align-items:center;gap:5px;border-radius:13px;background:#e6e9f3;padding:3px 9px 3px 4px;text-align:left;min-height:40px}
+.fr-p i{position:relative;width:32px;height:32px;flex:none}
+.fr-p i .av-svg{border-radius:50%;background:#fff}
+.fr-p:not(.on) i .av-svg{filter:grayscale(1);opacity:.6}
+.fr-p i:after{content:"";position:absolute;right:-1px;bottom:-1px;width:11px;height:11px;border-radius:50%;border:2px solid #fff;background:#98a0b8}
+.fr-p.on i:after{background:#2fb344}
+.fr-p span{display:flex;flex-direction:column}
+.fr-p b{font:14.5px/1.15 "Jua";font-weight:400;white-space:nowrap}
+.fr-p small{font:12px/1.15 "Jua";color:var(--muted)}
+.fr-p.on{background:#e3f7e6}.fr-p.on small{color:#2b8a3e}
+.fr-card{max-width:340px}
+.fr-card h2{font-size:27px;margin-top:8px}
+.fr-stage.nx-me{position:relative;inset:auto;height:min(250px,38vh);border-radius:18px;padding:8px 0;overflow:hidden;isolation:isolate}
+.fr-st{text-align:center;margin:0 0 10px;font:15px "Jua";color:var(--muted)}.fr-st.on{color:#2b8a3e}
+/* 카카오톡 안 브라우저처럼 낮은 화면에서도 접속자 줄까지 스크롤 없이 들어가게 */
+@media(max-height:640px){.nx-stage{min-height:134px}.nx .card.rooms{min-height:80px}.nx-games .gico{width:34px;height:34px;font-size:20px}.fr{padding-top:3px;padding-bottom:3px}.fr-p{min-height:34px;padding-top:1px;padding-bottom:1px}.fr-p i{width:28px;height:28px}}
