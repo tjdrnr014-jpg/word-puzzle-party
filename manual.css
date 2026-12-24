@@ -1,0 +1,20 @@
+/* 게임 중 설명서와 한 줄 안내 (manual.js) */
+.mn-strip{display:flex;align-items:center;gap:9px;width:100%;max-width:620px;height:42px;margin:0 auto;padding:0 10px;box-sizing:border-box;color:#fff;font-family:"Jua"}
+.mn-b{flex:none;height:34px;padding:0 11px;border-radius:12px;background:#ffd43b;color:#18203f;font:15px "Jua";box-shadow:0 3px 0 #c99a00;white-space:nowrap}
+.mn-b:active{transform:translateY(2px);box-shadow:0 1px 0 #c99a00}
+.mn-strip p{flex:1;min-width:0;margin:0;min-height:34px;display:flex;align-items:center;padding:2px 11px;border-radius:12px;background:rgba(0,0,0,.34);font-size:14px;line-height:1.18;text-align:left;word-break:keep-all;box-sizing:border-box}
+.mn-strip p b{font-weight:400;color:#ffe066}.mn-strip.off{height:38px}
+.mn{display:flex;flex-direction:column;gap:9px;min-height:0;font-family:"Jua";color:#18203f;text-align:left}
+.mn-goal{display:flex;gap:9px;align-items:center;margin:0;padding:9px 12px;border-radius:14px;background:#fff3bf;font-size:16px;line-height:1.3;word-break:keep-all}.mn-goal b{flex:none;font-weight:400;color:#c2410c}
+.mn-tabs{display:flex;gap:5px}.mn-tabs button{flex:1;height:38px;border-radius:12px;background:#e4e8f8;color:#4a5580;font:15px "Jua";padding:0 4px;white-space:nowrap}.mn-tabs .on{background:#18203f;color:#fff}
+.mn-pg{display:none;height:min(48vh,430px);overflow:auto;overscroll-behavior:contain}.mn-pg.on{display:block}
+.mn-steps{list-style:none;counter-reset:mn;margin:0;padding:0;display:grid;gap:8px}
+.mn-steps li{counter-increment:mn;background:#fff;border-radius:16px;padding:10px;box-shadow:0 1px 0 rgba(24,32,63,.12)}
+.mn-steps li>p{display:grid;grid-template-columns:26px 1fr;column-gap:8px;margin:0;align-items:center}.mn-steps li>p::before{content:counter(mn);width:26px;height:26px;border-radius:50%;background:#2f5fe0;color:#fff;display:grid;place-items:center;font-size:15px}
+.mn b{font-weight:400}.mn-steps li b{font-size:17px;line-height:1.25;word-break:keep-all}.mn-steps li p>span{grid-column:2;font-size:14.5px;line-height:1.35;color:#5a6489;word-break:keep-all}
+.mn-pic{position:relative;display:flex;flex-wrap:wrap;gap:4px 5px;align-items:center;justify-content:center;min-height:50px;margin-bottom:9px;padding:9px 6px;border-radius:12px;background:radial-gradient(ellipse at 50% 35%,#2f9e63,#17603a);color:#fff;font-size:15px}
+.mn-pic em{font-style:normal;padding:0 4px;white-space:nowrap}.mn-pic .no{opacity:.5}
+.mn-table{display:grid;gap:6px}.mn-table>div{display:grid;grid-template-columns:86px 1fr;gap:10px;align-items:center;background:#fff;border-radius:14px;padding:7px 9px}
+.mn-table>div>i{display:flex;gap:2px;justify-content:center;align-items:center;font-style:normal;font-size:19px;white-space:nowrap}.mn-table p{margin:0}.mn-table b{display:block;font-size:16px;line-height:1.25}.mn-table p span{font-size:14px;line-height:1.3;color:#5a6489;word-break:keep-all}
+.mn-list{margin:0;padding:0;list-style:none;display:grid;gap:7px}.mn-list li{background:#fff;border-radius:14px;padding:9px 12px;font-size:15.5px;line-height:1.4;word-break:keep-all}
+@media(max-height:700px){.mn-strip{height:38px}.mn-b{height:31px;font-size:14px;padding:0 9px}.mn-strip p{font-size:13px;min-height:31px;padding:1px 9px}.mn-pg{height:44vh}}
