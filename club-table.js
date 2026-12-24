@@ -49,7 +49,7 @@
     const i = st.turn, bot = cpu(i) || X.gone(slot(i)) || Q.dead[slot(i)];
     if (i === seat() && !bot) { if (limit() && idle > limit()) { A.toast('시간이 다 됐어요', 'warn'); post(autoAct(i)); } return; }
     if (!L) return; if (!bot) { if (limit() && idle > limit() + 4000) post(autoAct(i)); return; }
-    if (!Q.botAt) Q.botAt = t + pace(({ numt: 1500, dice2: 1150, onec: 1050, code: 1700 }[Q.g] || 1000) * (.75 + Math.random() * .6)); if (t > Q.botAt) { Q.botAt = null; post(botAct(i, cpu(i) ? Q.lv : 5)) || post(autoAct(i)); }
+    if (!Q.botAt) Q.botAt = t + pace(({ numt: 1500, dice2: 1150, onec: 1050, code: 1700 }[Q.g] || 1000) * (.75 + Math.random() * .6)); if (t > Q.botAt) { Q.botAt = null; post(botAct(i, cpu(i) ? X.lvOf(slot(i)) : 5)) || post(autoAct(i)); }
   }
   function quit(s) { // 기권. 사람이 남아 있고 셋 이상이면 그 자리를 컴퓨터가 이어받는다
     Q.dead[s] = true; const alive = humans().filter(x => !Q.dead[x]); if (Q.over) return; if (Q.pl.length > 2 && alive.length) { A.toast(`${A.nameOf(s)}님이 기권해서 컴퓨터가 이어서 해요`); return; }

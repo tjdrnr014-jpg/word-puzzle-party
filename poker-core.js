@@ -3,7 +3,7 @@
 // 한 판은 [씨앗, 시작 칩, 수 목록]만 있으면 누구나 똑같이 다시 만들 수 있다. 수는 짧은 글자다.
 //   f 다이 · c 체크나 콜 · 글자+36진수 = 이번 바퀴에 낸 돈을 그만큼으로 올리기 (b 삥 d 따당 q 쿼터 h 하프 p 풀 a 올인 r 레이즈) · k자리x36진수 = 카드 고르기
 (function (root) {
-  const VER = 1;
+  const VER = 2;
   const RANKS = ['2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K', 'A'], SUITS = ['♠', '♦', '♥', '♣'];
   const CATS = ['하이카드', '원페어', '투페어', '트리플', '스트레이트', '플러시', '풀하우스', '포카드', '스트레이트 플러시', '파이브카드'];
   const rng = seed => () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
@@ -242,7 +242,7 @@
   function potential(l) { // 덜 채운 줄의 기대 점수
     const n = l.length; if (!n) return .6; if (n === 5) return lineScore(l) * 1.15; const k = {}, s = new Set(l.map(c => c & 3)).size; l.forEach(c => { k[c >> 2] = (k[c >> 2] || 0) + 1; }); const m = Object.values(k).sort((a, b) => b - a), r = l.map(c => c >> 2); let p = m[0] === 4 ? 50 : m[0] === 3 ? m[1] === 2 ? 25 : 14 : m[0] === 2 ? m[1] === 2 ? 9 : 4 : 1; if (s === 1) p = Math.max(p, [0, 1.6, 4, 8, 13][n]); const span = Math.max(...r) - Math.min(...r); if (m[0] === 1 && span <= 4 && n > 1) p = Math.max(p, [0, 0, 2.2, 4, 6][n]); return p;
   }
-  function gridBot(seed, lv) { const d = gridDeck(seed), b = Array(25).fill(-1), r = rng(seed * 7 + lv), log = []; d.forEach(c => { let best = null; for (let i = 0; i < 25; i++) if (b[i] < 0) { b[i] = c; const v = LINES.filter(l => l.includes(i)).reduce((s, l) => { const has = l.map(x => b[x]).filter(x => x >= 0); return s + potential(has) - potential(has.filter(x => x !== c)); }, 0) + (r() - .5) * (10 - lv) * .8; b[i] = -1; if (!best || v > best[0]) best = [v, i]; } b[best[1]] = c; log.push(gridScore(b)); }); return log; }
+  function gridBot(seed, lv, who = 0) { const d = gridDeck(seed), b = Array(25).fill(-1), r = rng(seed * 7 + lv + who * 131), log = []; d.forEach(c => { let best = null; for (let i = 0; i < 25; i++) if (b[i] < 0) { b[i] = c; const v = LINES.filter(l => l.includes(i)).reduce((s, l) => { const has = l.map(x => b[x]).filter(x => x >= 0); return s + potential(has) - potential(has.filter(x => x !== c)); }, 0) + (r() - .5) * (10 - lv) * .8; b[i] = -1; if (!best || v > best[0]) best = [v, i]; } b[best[1]] = c; log.push(gridScore(b)); }); return log; }
   // --- 이길 패 고르기: 패 네 벌 가운데 끝까지 갔을 때 이길 패를 고른다. 일찍 고를수록 점수가 크다 ---
   const RPT = [100, 60, 30, 10];
   function race(seed, k) { const r = rng(seed * 31 + k * 101), d = shuffle(range(52), r), n = 4, hands = range(n, i => d.slice(i * 2, i * 2 + 2)), board = d.slice(8, 13), odds = []; for (const b of [0, 3, 4]) { const win = Array(n).fill(0), rest = d.slice(8 + b), S = 260; for (let t = 0; t < S; t++) { const x = shuffle(rest.slice(), r).slice(0, 5 - b), B = board.slice(0, b).concat(x), v = hands.map(h => rate(h.concat(B), 'std')), m = Math.max(...v), w = v.filter(y => y === m).length; v.forEach((y, i) => { if (y === m) win[i] += 1 / w; }); } odds.push(win.map(x => Math.round(x / S * 100))); } const v = hands.map(h => rate(h.concat(board), 'std')), m = Math.max(...v); return { hands, board, odds, win: range(n).filter(i => v[i] === m), names: v.map(x => name(x, 'std')) }; }

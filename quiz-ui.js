@@ -100,7 +100,7 @@
     if (!M.d.seen[id]) { M.d.seen[id] = 1; if (!timed && !multi()) S().qsheet = 'how'; }
     M.count('games'); if (multi()) M.count('friend');
     clearInterval(Q.iv); Q.iv = setInterval(tick, 150); M.bgm(true);
-    merge(); A.pushPresence(); A.render();
+    merge(); A.pushPresence(); A.render(); window.CPU.tell(A.toast, Q.gid, Q.pl, A.nameOf);
   }
   // 혼자 하던 십자말과 블록판(여행 지도, 오늘의 퍼즐)은 저장해 두었다가 이어서 한다
   const keepable = () => Q.board && Q.m === 'cross' && (Q.o.stage >= 0 || Q.o.daily) && !multi();
@@ -413,14 +413,14 @@
     if (Q.m === 'land' && o.host) { // 혼자일 때 컴퓨터가 땅을 넓힌다
       const c = Q.pl.find(isCpu);
       if (c && !Q.cpuAt) Q.cpuAt = t + 9000;
-      if (c && t > Q.cpuAt) { const l = Q.words.map((_, i) => i).filter(i => !Q.solved.has(i) && (i !== Q.sel || Q.solved.size > Q.words.length - 2)); if (l.length) { claim(l[Math.floor(Math.random() * l.length)], c, t - Q.t0); sfx()?.unplace(); fillCrossed(); } Q.cpuAt = t + [0, 20000, 16000, 13000, 10000][Q.lv] * (.7 + Math.random() * .7); A.pushPresence(); draw(); }
+      if (c && t > Q.cpuAt) { const l = Q.words.map((_, i) => i).filter(i => !Q.solved.has(i) && (i !== Q.sel || Q.solved.size > Q.words.length - 2)); if (l.length) { claim(l[Math.floor(Math.random() * l.length)], c, t - Q.t0); sfx()?.unplace(); fillCrossed(); } Q.cpuAt = t + [0, 20000, 16000, 13000, 10000][window.CPU.four(Q.gid, c)] * (.7 + Math.random() * .7); A.pushPresence(); draw(); }
     }
     if (Q.m === 'chain' && dict) {
       const c = chainState(); if (c.n !== Q.turnN) { Q.turnN = c.n; Q.turnAt = t; Q.cpuAt = t + 1500 + Math.random() * 2500; draw(); if (c.turn === o.slot) { sfx()?.lift(); const i = document.getElementById('qzChain'); if (i) i.focus(); } }
       const over = t - Q.turnAt - turnMs(c.n);
       if (c.turn === o.slot && over > 0) { sfx()?.wrong(); A.buzz(60); Q.miss++; chainPost('-'); }
       else if (o.host && c.turn >= 0) {
-        if (isCpu(c.turn)) { if (t > Q.cpuAt) { const p = [0, .16, .1, .06, .03][Q.lv] + c.n * .004, w = Math.random() < p ? '' : dict.pick(c.prev, c.used); sfx()?.cardLand(); chainPost(w || '-', c.turn); } }
+        if (isCpu(c.turn)) { if (t > Q.cpuAt) { const p = [0, .16, .1, .06, .03][window.CPU.four(Q.gid, c.turn)] + c.n * .004, w = Math.random() < p ? '' : dict.pick(c.prev, c.used); sfx()?.cardLand(); chainPost(w || '-', c.turn); } }
         else if (c.turn !== o.slot && (over > 4000 || over > -turnMs(c.n) + 1500 && !humans().includes(c.turn))) chainPost('-', c.turn);
       }
     }

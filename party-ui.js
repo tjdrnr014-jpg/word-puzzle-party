@@ -2,6 +2,7 @@
 (function () {
   const P = window.PARTY, V = window.TABLE_VIEW, { CORE } = P; let T, A, M; const Q = () => T.Q, st = () => T.Q.st, cfg = () => T.Q.cfg, now = () => Date.now(), sum = window.NUMT.sum, bits = (m, n) => T.range(n).filter(i => m >> i & 1);
   const set = (el, s, h) => { const x = s ? el.querySelector(s) : el; if (x && x._h !== h) { x._h = h; x.innerHTML = h; } return x; }, nm = i => T.esc(T.nameOf(T.slot(i))), us = i => T.seat() >= 0 && P.side(cfg(), i) === P.side(cfg(), T.seat());
+  const lvAt = i => T.cpu(i) ? T.lvOf(T.slot(i)) : Q().lv; // 그 자리에 앉은 컴퓨터의 실력
   const init = x => { T = x; A = x.A; M = x.M; }, joinName = i => T.pop && nm(i);
 
   // ==================== 주사위 ====================
@@ -99,7 +100,7 @@
     },
     act(k, a) { const q = Q(); if (k === 'ocs') { if (a === 'x') { q.ask = null; q.sel = []; } else if (q.ask) this.go(q.ask, +a); } else if (k === 'ocgo') { if (q.sel.length) this.go(q.sel.slice()); } else if (k === 'ocsort') { M.d.ocsort = M.d.ocsort ? 0 : 1; M.save(); T.sfx()?.tick(); } else if (k === 'ocdraw') { if (T.myTurn()) T.post('d'); } else if (k === 'occall') { const c = st().call; if (!c) return true; const mine = c.i === T.seat(); if (T.post('u' + T.seat().toString(36))) M.count(mine ? 'call' : 'snatch'); } else return false; return true; },
     calls(t, idle, L) { // 한 장 남았을 때: 가장 먼저 외친 사람
-      const s = st(), q = Q(), w = s.call.i, key = q.log.length; if (!L) return; if (!q.cp || q.cp.key !== key) { const l = []; T.range(cfg().n).forEach(i => { if (!T.cpu(i) && !T.gone(T.slot(i)) || !T.cpu(i) && i === T.seat() || s.bust.includes(i) || s.out.includes(i)) return; if (i === w) l.push([900 + Math.random() * 1500, i]); else if (P.side(cfg(), i) !== P.side(cfg(), w)) l.push([2500 - q.lv * 95 + Math.random() * 2600, i]); }); q.cp = { key, l: l.sort((a, b) => a[0] - b[0])[0] }; }
+      const s = st(), q = Q(), w = s.call.i, key = q.log.length; if (!L) return; if (!q.cp || q.cp.key !== key) { const l = []; T.range(cfg().n).forEach(i => { if (!T.cpu(i) && !T.gone(T.slot(i)) || !T.cpu(i) && i === T.seat() || s.bust.includes(i) || s.out.includes(i)) return; if (i === w) l.push([900 + Math.random() * 1500, i]); else if (P.side(cfg(), i) !== P.side(cfg(), w)) l.push([2500 - lvAt(i) * 95 + Math.random() * 2600, i]); }); q.cp = { key, l: l.sort((a, b) => a[0] - b[0])[0] }; }
       if (q.cp.l && idle > q.cp.l[0]) T.post('u' + q.cp.l[1].toString(36)); else if (idle > 5200) T.post('x');
     },
     changed(was, s) {
@@ -140,7 +141,7 @@
       const q = Q(), s = st(); if (!q || q.over || s.over || T.seat() < 0 || !s.n || now() < q.turnAt) return; const key = s.n + ':' + s.moves; if (q.pressed === key || q.pressed.split(':')[0] === '' + s.n || s.last && s.last.k === 'r') return; q.pressed = key; const ms = Math.max(80, Math.round(now() - q.seen)); q.ringMs = [s.n, ms]; q.rings[T.mySlot()] = q.ringMs; T.beep('bell'); A.buzz(35); q.view && q.view.T.querySelector('.bl-b').animate([{ transform: 'translate(-50%,-50%)' }, { transform: 'translate(-50%,-42%) scale(1.12,.86)' }, { transform: 'translate(-50%,-50%)' }], { duration: 200 }); q.myMs = ms; A.pushPresence(); this.tick(now());
     },
     tick(t) { // 방장이 카드를 넘기고, 종을 친 사람들의 시간을 견준다
-      const q = Q(), s = st(); if (!T.lead() || s.over) return; if (!q.flipAt) q.flipAt = t + (s.n ? 1500 : 1100); const key = s.n + ':' + s.moves; if (!q.plan || q.plan.key !== key) { const good = s.n && CORE.bell.good(cfg(), s.tops); q.plan = { key, l: s.n && !(s.last && s.last.k === 'r') ? T.range(cfg().n).filter(i => T.cpu(i) || i !== T.seat() && T.gone(T.slot(i)) || q.dead[T.slot(i)]).map(i => good ? [CORE.bell.react(q.lv, Math.random()), i] : Math.random() < .016 - q.lv * .001 ? [700 + Math.random() * 500, i] : null).filter(Boolean) : [] }; }
+      const q = Q(), s = st(); if (!T.lead() || s.over) return; if (!q.flipAt) q.flipAt = t + (s.n ? 1500 : 1100); const key = s.n + ':' + s.moves; if (!q.plan || q.plan.key !== key) { const good = s.n && CORE.bell.good(cfg(), s.tops); q.plan = { key, l: s.n && !(s.last && s.last.k === 'r') ? T.range(cfg().n).filter(i => T.cpu(i) || i !== T.seat() && T.gone(T.slot(i)) || q.dead[T.slot(i)]).map(i => good ? [CORE.bell.react(lvAt(i), Math.random()), i] : Math.random() < .016 - lvAt(i) * .001 ? [700 + Math.random() * 500, i] : null).filter(Boolean) : [] }; }
       const c = q.plan.l.filter(x => x[0] <= t - q.seen); if (q.doneN !== s.n) q.pl.forEach((sl, i) => { const r = q.rings[sl]; if (r && r[0] === s.n) c.push([r[1], i]); });
       if (c.length) { if (!q.capAt) q.capAt = t + (T.many() ? 380 : 0); if (t < q.capAt) return; const w = c.sort((a, b) => a[0] - b[0])[0]; q.capAt = 0; q.doneN = s.n; q.flipAt = 0; T.post('r' + w[1].toString(36)); q.flipAt = now() + (st().last.ok ? 2100 : 1500); return; } if (t > q.flipAt) { T.post('f'); q.flipAt = now() + this.gap(); }
     },

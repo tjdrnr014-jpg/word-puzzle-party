@@ -296,8 +296,8 @@
   }
   function danger(st, s) { let m = 0; for (let k = 2; k <= 12; k++) { const i = (st.P[s].pos + k) % N, o = st.T[i].own; if (o >= 0 && !ally(st, o, s)) m = Math.max(m, toll(st, i, s) * (6 - Math.abs(7 - k)) / 6); } return m; }
   const ZP = ZONES.map(z => { const o = Array(13).fill(0); let n = 0; for (let a = 1; a <= 6; a++) for (let b = 1; b <= 6; b++) if (a + b >= z[0] && a + b <= z[1]) { o[a + b]++; n++; } return o.map(x => x / n); });
-  function cpu(st, r = Math.random) {
-    const a = st.ask, s = a.p, p = st.P[s], lv = st.o.lv, T = st.T, keep = [0, .15, .5, .8, .9][lv] * danger(st, s), best = (l, f) => l.reduce((x, y) => f(y) > f(x) ? y : x), wild = r() < [0, .45, .15, .04, 0][lv];
+  function cpu(st, lv = st.o.lv, r = Math.random) { // lv: 두는 컴퓨터의 실력 1~4
+    const a = st.ask, s = a.p, p = st.P[s], T = st.T, keep = [0, .15, .5, .8, .9][lv] * danger(st, s), best = (l, f) => l.reduce((x, y) => f(y) > f(x) ? y : x), wild = r() < [0, .45, .15, .04, 0][lv];
     if (a.k === 'roll') {
       if (lv === 1 || wild) return Math.floor(r() * 4); const w = Array.from({ length: 13 }, (_, k) => k < 2 ? 0 : worth(st, s, (p.pos + k) % N)); let bm = 0, bv = -1e9;
       for (let m = 0; m < (p.par ? 12 : 4); m++) { const z = ZP[m & 3], par = m >> 2; let v = 0, n = 0, all = 0, an = 0; for (let k = 2; k <= 12; k++) { if (par && k % 2 !== par % 2) continue; v += z[k] * w[k]; n += z[k]; const q = 6 - Math.abs(7 - k); all += q * w[k]; an += q; } v = .5 * v / (n || 1) + .5 * all / an - (par ? 14 : 0); if (v > bv) { bv = v; bm = m; } } return bm;

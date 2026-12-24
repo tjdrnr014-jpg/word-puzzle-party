@@ -78,19 +78,19 @@
     if (together(o) && !D.coop) Q.goal = m === 'survive' ? [20, 40, 60] : (D.e === 'order' ? [.35, .65, .95] : m === 'quick' ? [.4, .65, .9] : [.4, .75, 1.15]).map(x => Math.round(Q.par * x * (1 + .7 * (n - 1)) / 10) * 10);
     // 컴퓨터 상대: 언제 무엇을 때릴지 미리 정해져 있다
     Q.pl.filter(isCpu).forEach(s => {
-      const r = W.rng(seed ^ s * 977); r(); Q.cpuP[s] = 0; Q.logs[s] = new Map(); const add = (at, p, i, rt) => Q.ev.push({ at, s, p, i, rt }), me = Q.pl.indexOf(s);
-      if (m === 'survive') Q.cpuD = Object.assign(Q.cpuD || {}, { [s]: Math.round([0, 32, 45, 60, 78][lv] * (.7 + r() * .7)) * 1000 });
-      else if (m === 'mash') { let t = 300; while (t < Q.dur) { const l = Math.floor(t / 10500); if (t % 10500 < 8000) add(t, l === Q.laps - 1 ? 2 : 1); t += 1000 / ([0, 4.6, 5.6, 6.6, 7.8][lv] * (.8 + r() * .4)); } }
-      else if (m === 'memo') { let t = 0; const max = [0, 3, 5, 7, 9][lv] + Math.floor(r() * 3); for (let i = 1; i <= max; i++) { t += 1500 + (i + 1) * 1050; add(t, 1); } Q.cpuD = Object.assign(Q.cpuD || {}, { [s]: Math.min(Q.dur, t + 9000) }); }
-      else if (D.e === 'order') { let t = 1500; const p = m === 'math' ? 40 : 20, gap = p * 60000 / (ORDER_PAR[m][lv] * [0, .5, .62, .74, .86][lv]); while (t < Q.dur) { add(t, p); t += gap * (.6 + r() * .8); } }
-      else if (D.e === 'sched') Q.list.forEach((x, i) => { if (m === 'char' && x.w === me || m === 'color' && x.c !== Q.rule[Math.floor(x.t / W.RULE_MS)]) return; const rt = Math.round(W.cpuHit(seed, lv, s, i, x) * (m === 'quick' ? .72 : 1)); if (rt < 0 || x.t + rt > Q.dur) return; add(x.t + rt, m === 'quick' ? speedPt(rt) : K[x.k].it ? 5 : m === 'char' ? (x.k === 'g' ? 30 : 10) : Math.round(K[x.k].p * 1.25), i, rt); });
+      const sk = CPU.four(Q.gid, s), r = W.rng(seed ^ s * 977); r(); Q.cpuP[s] = 0; Q.logs[s] = new Map(); const add = (at, p, i, rt) => Q.ev.push({ at, s, p, i, rt }), me = Q.pl.indexOf(s);
+      if (m === 'survive') Q.cpuD = Object.assign(Q.cpuD || {}, { [s]: Math.round([0, 32, 45, 60, 78][sk] * (.7 + r() * .7)) * 1000 });
+      else if (m === 'mash') { let t = 300; while (t < Q.dur) { const l = Math.floor(t / 10500); if (t % 10500 < 8000) add(t, l === Q.laps - 1 ? 2 : 1); t += 1000 / ([0, 4.6, 5.6, 6.6, 7.8][sk] * (.8 + r() * .4)); } }
+      else if (m === 'memo') { let t = 0; const max = [0, 3, 5, 7, 9][sk] + Math.floor(r() * 3); for (let i = 1; i <= max; i++) { t += 1500 + (i + 1) * 1050; add(t, 1); } Q.cpuD = Object.assign(Q.cpuD || {}, { [s]: Math.min(Q.dur, t + 9000) }); }
+      else if (D.e === 'order') { let t = 1500; const p = m === 'math' ? 40 : 20, gap = p * 60000 / (ORDER_PAR[m][lv] * [0, .5, .62, .74, .86][sk]); while (t < Q.dur) { add(t, p); t += gap * (.6 + r() * .8); } }
+      else if (D.e === 'sched') Q.list.forEach((x, i) => { if (m === 'char' && x.w === me || m === 'color' && x.c !== Q.rule[Math.floor(x.t / W.RULE_MS)]) return; const rt = Math.round(W.cpuHit(seed, sk, s, i, x) * (m === 'quick' ? .72 : 1)); if (rt < 0 || x.t + rt > Q.dur) return; add(x.t + rt, m === 'quick' ? speedPt(rt) : K[x.k].it ? 5 : m === 'char' ? (x.k === 'g' ? 30 : 10) : Math.round(K[x.k].p * 1.25), i, rt); });
     });
     Q.ev.sort((a, b) => a.at - b.at);
     // 들고 온 도움: 혼자 하거나 여행일 때만
     const u = M.d.use; if (u && M.d.tk[u] > 0 && D.e === 'sched' && m !== 'quick' && !vs() && !party) { M.d.tk[u]--; if (!M.d.tk[u]) M.d.use = ''; M.save(); if (u === 'heart') Q.shield = 1; else if (u === 'time' && !D.coop && m !== 'survive') Q.dur += 5000; else if (u === 'fever' || u === 'time') Q.fever = 7000; A.toast(`${M.HELP[u][1]} ${M.HELP[u][0]}표를 썼어요`, 'plus'); }
     S().screen = 'whack'; S().wsheet = '';
     const news = o.stage >= 0 ? W.NEWS[o.stage] : ''; if (!M.d.seen['m-' + m] || news && !M.d.seen['k-' + news]) { M.d.seen['m-' + m] = 1; if (news) { M.d.seen['k-' + news] = 1; Q.news = news; } M.save(); if (multi()) { if (news) A.toast(`새로 나와요: ${K[news].n}`); } else S().wsheet = 'how'; }
-    clearInterval(Q.iv); Q.iv = setInterval(tick, 50); M.bgm(true); merge(); A.pushPresence(); A.render();
+    clearInterval(Q.iv); Q.iv = setInterval(tick, 50); M.bgm(true); merge(); A.pushPresence(); A.render(); CPU.tell(A.toast, Q.gid, Q.pl, A.nameOf);
   }
   function drop() { if (Q) { clearInterval(Q.iv); clearTimeout(Q.t); clearTimeout(Q.pt); M.bgm(false); } Q = null; if (O()) O().whack = null; }
 

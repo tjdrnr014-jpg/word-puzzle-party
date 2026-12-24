@@ -29,14 +29,14 @@
       if (q.m === 'word') { const k = Object.keys(B.WORDS); q.W = B.WORDS[k[Math.abs(s) % k.length]]; } if (q.m === 'calc') { const r = R.rng(s + 21); q.F = q.ord.map(v => B.formula(v, q.lv, r)); }
       if (q.m === 'boss') { q.calls = 30; const sum = q.pl.reduce((t, _, i) => { const c = mk(i)[0], on = c.map(v => v === B.FREE || q.ord.slice(0, 30).includes(v)); return t + B.lines(on).length; }, 0); q.hp = Math.max(2, Math.ceil(sum * [0, .7, .8, .9, 1][q.lv])); q.who = BOSS[Math.abs(s) % BOSS.length]; }
       else if (q.co) q.calls = Math.min(q.calls, q.best + [0, 6, 5, 4, 3][q.lv]);
-      q.bots = {}; q.pl.forEach((p, i) => { if (X.isCpu(p)) q.bots[p] = B.robot(s, i, mk(i), q.ord, q.goal, q.gap, q.lv, q.per); });
+      q.bots = {}; q.pl.forEach((p, i) => { if (X.isCpu(p)) q.bots[p] = B.robot(s, i, mk(i), q.ord, q.goal, q.gap, X.skOf(p), q.per); });
     } else if (q.m === 'land') {
       q.cards = [B.board25(s, 0)]; q.ord = R.shuffle(Array.from({ length: 25 }, (_, i) => i + 1), R.rng(s * 3 + 77)); q.calls = 25; q.gap = [0, 4300, 3500, 2800, 2200][q.lv]; q.took = {};
-      q.pl.forEach((p, i) => { if (!X.isCpu(p)) return; const r = R.rng(s + i * 53 + 1), t = q.took[p] = {}; for (let k = 0; k < 25; k++) { const ms = Math.round([0, 3300, 2500, 1900, 1400][q.lv] * (.6 + .9 * r())); if (r() < [0, .75, .85, .92, .97][q.lv] && ms < q.gap) t[k] = ms; } });
+      q.pl.forEach((p, i) => { if (!X.isCpu(p)) return; const r = R.rng(s + i * 53 + 1), t = q.took[p] = {}, k4 = X.skOf(p); for (let k = 0; k < 25; k++) { const ms = Math.round([0, 3300, 2500, 1900, 1400][k4] * (.6 + .9 * r())); if (r() < [0, .75, .85, .92, .97][k4] && ms < q.gap) t[k] = ms; } });
     } else if (q.m === 'pick') {
       q.cards = [B.board25(s, 0)]; q.gold = B.golds(s); q.on = Array(25).fill(false); q.n = 0; q.limit = 75000; q.bots = {};
       const bot = (seat, lv) => { const on = Array(25).fill(false), r = R.rng(s + seat * 71 + 2), log = [[0, 0]]; for (let k = 0; k < PICKS; k++) { const l = B.offer(s, k, on).map(i => ({ i, v: B.pickValue(on, q.gold, i) * (1 + (r() - .5) * [0, 2, 1.2, .6, .2][lv]) })).sort((a, b) => b.v - a.v); on[l[0].i] = true; log.push([(k + 1) * 3600 + r() * 1500, B.pickScore(on, q.gold)]); } return log; };
-      q.pl.forEach((p, i) => { if (X.isCpu(p)) q.bots[p] = bot(i, q.lv); }); if (q.co) q.want = Math.round(bot(9, q.lv).pop()[1] * [0, .7, .8, .9, 1][q.lv] / 10) * 10;
+      q.pl.forEach((p, i) => { if (X.isCpu(p)) q.bots[p] = bot(i, X.skOf(p)); }); if (q.co) q.want = Math.round(bot(9, q.lv).pop()[1] * [0, .7, .8, .9, 1][q.lv] / 10) * 10;
     } else { q.goalN = o.ln; q.boards = {}; q.pl.forEach((p, i) => { q.boards[p] = B.board25(s, i); }); q.log = []; q.t0 = now() + 20000; q.turnAt = 0; q.ready = false; }
   }
   const at = t => Math.floor((t - Q.t0) / Q.gap), idx = () => Math.min(Q.calls - 1, at(now())), called = () => new Set(Q.ord.slice(0, Math.max(0, (idx() + 1) * Q.per))), over = () => at(now()) >= Q.calls;
@@ -123,7 +123,7 @@
     if (Q.cnt) { Q.cnt = 0; X.sfx()?.btn(); Q.sel = -1; if (Q.m === 'call') Q.turnAt = t; X.draw(); }
     if (Q.m === 'call') {
       const s = turn(), away = !X.isCpu(s) && s !== X.mySlot() && !X.O().peers.some(p => p.presence.s === s && p.presence.gid === Q.gid); if (Q.away !== s + '' + away) { Q.away = s + '' + away; Q.awayAt = t; }
-      if (X.lead() && (X.isCpu(s) && t - Q.turnAt > 1500 || away && t - Q.awayAt > 12000)) { setCalls(Q.log.concat([[B.choose(Q.pl.map(p => Q.boards[p]), Q.pl.indexOf(s), said(), X.isCpu(s) ? Q.lv : 2), 0]])); A.pushPresence(); X.draw(); } return;
+      if (X.lead() && (X.isCpu(s) && t - Q.turnAt > 1500 || away && t - Q.awayAt > 12000)) { setCalls(Q.log.concat([[B.choose(Q.pl.map(p => Q.boards[p]), Q.pl.indexOf(s), said(), X.isCpu(s) ? X.skOf(s) : 2), 0]])); A.pushPresence(); X.draw(); } return;
     }
     if (Q.m === 'pick') { const rs = rows(), k = Math.floor((t - Q.t0) / 1000); if (Q.sec !== k) { Q.sec = k; X.draw(); } if (rs.every(r => r.d) || t - Q.t0 > Q.limit + 800) later(700, () => { const r = rows(); if (Q.want) { const v = Math.max(...r.filter(x => !X.isCpu(x.slot)).map(x => x.v)); team(v >= Q.want, v >= Q.want * 1.25 ? 3 : v >= Q.want * 1.1 ? 2 : 1); } else win(r, 1); }); return; }
     const i = idx(); if (Q.heard !== i) { Q.heard = i; announce(i); X.draw(); }

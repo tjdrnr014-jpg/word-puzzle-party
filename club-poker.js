@@ -146,11 +146,11 @@
     const L = limit(), w = t - Q.turnAt;
     if (st.phase === 'bet') {
       const s = st.turn; if (s === i) { if (Q.pre && w > 350) { const p = Q.pre, call = P.callOf(st, i); Q.pre = ''; if (p === 'fold') { post(call ? 'f' : 'c'); return; } if (p === 'check' && !call || p === 'call') { post('c'); return; } X.draw(); } if (L && w > L) { post(P.callOf(st, i) ? 'f' : 'c'); A.toast('시간이 다 됐어요', 'warn'); } return; }
-      if (!X.lead()) return; if (cpu(s)) { if (!Q.botAt) Q.botAt = t + (quick() ? 120 : fx(st.cur > st.sp[s] && st.cur - st.sp[s] > st.chips[s] * .4 ? 1500 : 650) + Math.random() * fx(700)); if (t > Q.botAt) post(P.bot(st, s, Q.lv)); }
+      if (!X.lead()) return; if (cpu(s)) { if (!Q.botAt) Q.botAt = t + (quick() ? 120 : fx(st.cur > st.sp[s] && st.cur - st.sp[s] > st.chips[s] * .4 ? 1500 : 650) + Math.random() * fx(700)); if (t > Q.botAt) post(P.bot(st, s, X.lvOf(slot(s)))); }
       else if (gone(s) && w > 700 || L && w > L + 4000) post(P.callOf(st, s) ? 'f' : 'c'); return;
     }
     if (Q.pre) Q.pre = ''; if (L && st.need.includes(i) && Q.pk !== pkId() && w > L) sendPick(P.botPick(st, i, 5));
-    if (X.lead()) { const s = st.need.find(k => cpu(k) ? w > (quick() ? 100 : fx(500 + 420 * k)) : gone(k) || L && w > L + 4000); if (s !== undefined) post(cpu(s) ? P.botPick(st, s, Q.lv) : P.botPick(st, s, 5)); }
+    if (X.lead()) { const s = st.need.find(k => cpu(k) ? w > (quick() ? 100 : fx(500 + 420 * k)) : gone(k) || L && w > L + 4000); if (s !== undefined) post(cpu(s) ? P.botPick(st, s, X.lvOf(slot(s))) : P.botPick(st, s, 5)); }
   }
   const quick = () => !Q.pl.some((_, i) => !cpu(i) && !Q.st.fold[i]); // 사람이 모두 다이하면 빨리 돌린다
   function sendPick(a) { Q.sel = []; Q.pkv = a; Q.pk = pkId(); X.sfx()?.flip(); if (X.lead()) post(a); else A.pushPresence(); X.draw(); }
@@ -291,7 +291,7 @@
     if (Q.pl.some((_, k) => cpu(k))) { const z = M.rated(M.foeRate(q.lv), Q.cash ? Q.net[i] > 0 ? 1 : Q.net[i] < 0 ? 0 : .5 : r === 0 ? 1 : r < l.length / 2 ? .5 : 0); if (z.up) q.bonus.push(`🎓 ${z.up}으로 올랐어요!`); q.rd = z.d; } if (q.good && q.lv >= 1 && !q.co && Q.pl.length > 2) M.count('foe' + q.lv);
   }
   const headline = () => table() ? Q.big ? `최고 패 ${Q.big.nm}` : `${Q.h + 1}판` : S.headline();
-  function status() { if (!table()) return S.status(); if (Q.over) return ''; const st = Q.st; if (Q.tour) return Q.o.stage >= 0 ? `${Q.h + 1}/${Q.o.hd}판 · 칩 1등이 되세요` : Q.m === 'surv' ? `상대 ${M.FOES[Q.lv - 1].join(' ')}` : `남은 사람 ${alive(Q.base).length}/${Q.pl.length}`; const s = st.street; return Q.g === 'holdem2' ? ['', '프리플랍', '플랍', '턴', '리버'][st.r.bombs ? s + 1 : st.board.length ? st.board.length - 1 : 1] || '' : `상대 실력 ${Q.lv}단계`; }
+  function status() { if (!table()) return S.status(); if (Q.over) return ''; const st = Q.st; if (Q.tour) return Q.o.stage >= 0 ? `${Q.h + 1}/${Q.o.hd}판 · 칩 1등이 되세요` : Q.m === 'surv' ? `상대 ${M.FOES[Q.lv - 1].join(' ')}` : `남은 사람 ${alive(Q.base).length}/${Q.pl.length}`; const s = st.street; return Q.g === 'holdem2' ? ['', '프리플랍', '플랍', '턴', '리버'][st.r.bombs ? s + 1 : st.board.length ? st.board.length - 1 : 1] || '' : Q.rnd ? '상대 ' + CPU.count(Q.gid, Q.pl) : `상대 실력 ${Q.lv}단계`; }
   function share() { const b = table() ? Q.big : S.big(); X.shareCanvas(g => { if (!b) return; const w = 150, y = 380; g.textAlign = 'center'; b.cards.slice(0, 5).forEach((c, k, a) => { const x = 450 - (a.length * (w + 12) - 12) / 2 + k * (w + 12), red = (c & 3) === 1 || (c & 3) === 2; g.fillStyle = '#fff'; g.beginPath(); g.roundRect(x, y, w, w * 1.4, 18); g.fill(); g.fillStyle = c > 51 ? '#7048e8' : red ? '#e03131' : '#18203f'; g.font = '64px Jua, sans-serif'; g.fillText(c > 51 ? '★' : P.RANKS[c >> 2], x + w / 2, y + 84); if (c < 52) { g.save(); g.translate(x + w / 2 - 38, y + 106); g.scale(3.2, 3.2); g.fill(new Path2D(SP[c & 3])); g.restore(); } }); g.fillStyle = '#ffe066'; g.font = '58px Jua, sans-serif'; g.fillText(b.nm, 450, 700, 820); }, 850); }
 
   window.ClubPoker = {

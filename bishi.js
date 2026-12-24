@@ -4,7 +4,7 @@
 // make 가 돌려주는 것: { v 점수(클수록 좋음), press(b), rel(b), tick(dt), draw(d), ai(j) }
 (function () {
   const root = typeof window !== 'undefined' ? window : globalThis;
-  const VER = 1, INK = '#2b2140', RYB = ['#ff4d5e', '#ffc91f', '#2f8dff'], NAMES = ['빨강', '노랑', '파랑'], LX = [66, 180, 294], LEVELS = [null, '쉬움', '보통', '어려움', '달인'];
+  const VER = 2, INK = '#2b2140', RYB = ['#ff4d5e', '#ffc91f', '#2f8dff'], NAMES = ['빨강', '노랑', '파랑'], LX = [66, 180, 294], LEVELS = [null, '쉬움', '보통', '어려움', '달인'];
   const rng = seed => () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
   const shuffle = (a, r) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), mix = (a, b, p) => a + (b - a) * p, PI = Math.PI, sin = Math.sin, abs = Math.abs;
@@ -250,7 +250,7 @@
   const GRADES = [['S', 1], ['A', .75], ['B', .5], ['C', .25], ['D', 0]], grade = x => x >= .97 ? 'S' : GRADES.find(g => x >= g[1])[0];
   const text = (id, v) => BY[id].f ? BY[id].f(v) : v.toLocaleString() + BY[id].u;
   // 컴퓨터 상대의 점수: 씨앗으로 정해져서 어느 기기에서나 같다
-  function cpu(seed, slot, r, id, lv) { const R = rng(seed ^ Math.imul(slot + 3, 7919) ^ Math.imul(r + 1, 104729)); R(); const [a, b] = range(id, lv), x = [0, .3, .45, .6, .76][lv] + (R() + R() - 1) * .42; return Math.max(0, Math.round(a + (b - a) * clamp(x, -.1, 1.15))); }
+  function cpu(seed, slot, r, id, lv, sk = lv) { const R = rng(seed ^ Math.imul(slot + 3, 7919) ^ Math.imul(r + 1, 104729)); R(); const [a, b] = range(id, lv), x = [0, .3, .45, .6, .76][sk] + (R() + R() - 1) * .42; return Math.max(0, Math.round(a + (b - a) * clamp(x, -.1, 1.15))); }
   // 게임 순서: 같은 갈래가 이어지지 않게 섞는다
   function order(seed, n) { const r = rng(seed ^ 0x2f1b); r(); const out = []; while (out.length < n) { let pool = shuffle(GAMES, r); while (pool.length) { const last = out.length ? BY[out[out.length - 1]].c : '', back = out.slice(-16); let i = pool.findIndex(g => g.c !== last && !back.includes(g.id)); if (i < 0) i = 0; out.push(pool.splice(i, 1)[0].id); } } return out.slice(0, n); }
   // 꼴찌가 고를 수 있는 셋

@@ -70,7 +70,7 @@
 .cb-foes{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}.cb-foes div{background:#e4e8f8;border-radius:13px;text-align:center;padding:9px 2px;opacity:.5;filter:grayscale(1)}.cb-foes .ok{background:#fff3bf;opacity:1;filter:none}.cb-foes b{display:block;font:30px/1.2 sans-serif}.cb-foes span{display:block;font:14px "Jua"}.cb-foes small{font-size:12px;color:var(--muted)}
 .cb-two{display:flex!important;padding-bottom:4px;justify-content:center;gap:3px}.cb-two i{width:27px;height:27px;border-radius:50%;display:grid;place-items:center;font:normal 17px/1 sans-serif;box-shadow:0 2px 2px #0005}.cb-dot{display:inline-block;width:23px;height:23px;border-radius:50%;background:#845ef7}
 .qz-shop .qz-sw[class*=cb-sk]{background:var(--bd);--bd:linear-gradient(135deg,#efc27c,#d99f52)}.qz-shop .qz-sw.oth2{--bd:linear-gradient(135deg,#35ab70,#1f7f50)}.qz-shop .qz-sw.bingo2{--bd:linear-gradient(#fff,#cfd6f5)}
-.lob-quiz .cb-lv span{min-width:0}
+.lob-quiz .cb-lv span{min-width:0}.cb-lv.one{grid-template-columns:1fr}
 @media(max-height:700px){.ball{width:56px;height:56px;font-size:26px}.cb-balls{min-height:58px}.cb-go{height:46px}.cb-go.shout{height:50px;font-size:24px}.cb-lv>button,.cb-lv span{height:38px}.cb-foot{gap:6px;padding-top:6px}}
 @media(prefers-reduced-motion:reduce){.cb *{animation:none!important}}
 @media(max-height:700px){.games .gcard em{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}.games .gcard{padding-top:7px;padding-bottom:7px;min-height:0}.games{gap:6px}}

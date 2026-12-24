@@ -7,10 +7,10 @@
     Q = q; const s = q.seed; Object.assign(q, { score: 0, step: 0, done: 0, peers: {}, bots: {}, gonAt: {}, best: null, wait: 0, sel: [] }); q.t0 = now() + (multi() ? 3200 : 0);
     if (q.m === 'grid') { q.deck = P.gridDeck(s); q.b = Array(25).fill(-1); } else if (q.m === 'race') { q.r = P.race(s, 0); q.k = 0; q.at = q.t0; q.pk = -1; } else if (q.m === 'quiz') { q.k = 0; q.q = P.quiz(s, 0, q.g === 'holdem2'); q.at = q.t0; q.pk = -1; q.right = 0; }
     else { q.ch = []; q.k = 0; q.sort = 0; fight(); }
-    q.pl.forEach((p, i) => { if (!X.isCpu(p)) return; const r = P.rng(s + i * 53 + 1), l = []; let v = 0, t = 0; // 컴퓨터의 점수는 [지난 시간, 점수] 목록으로 미리 정해 둔다
-      if (q.m === 'grid') P.gridBot(s, Math.max(1, q.lv - i)).forEach(x => { t += 2600 + r() * 2200; l.push([t, x]); });
-      else if (q.m === 'race') for (let k = 0; k < RN; k++) { const z = P.race(s, k), st = r() < .55 ? 0 : 1, o = z.odds[st], g = r() < .4 + .05 * q.lv ? o.indexOf(Math.max(...o)) : Math.floor(r() * 4); t += 7000 + r() * 4000; if (z.win.includes(g)) v += P.RPT[st]; l.push([t, v]); }
-      else for (let k = 0; k < QN; k++) { t += 6500 + r() * 4000; if (r() < .45 + .045 * q.lv) v += 55 + Math.floor(r() * (20 + 2.5 * q.lv)); l.push([t, v]); }
+    q.pl.forEach((p, i) => { if (!X.isCpu(p)) return; const r = P.rng(s + i * 53 + 1), l = [], lv = X.lvOf(p); let v = 0, t = 0; // 컴퓨터의 점수는 [지난 시간, 점수] 목록으로 미리 정해 둔다
+      if (q.m === 'grid') P.gridBot(s, Math.max(1, q.rnd ? lv - i * .5 : lv - i), q.rnd ? i : 0).forEach(x => { t += 2600 + r() * 2200; l.push([t, x]); });
+      else if (q.m === 'race') for (let k = 0; k < RN; k++) { const z = P.race(s, k), st = r() < .55 ? 0 : 1, o = z.odds[st], g = r() < .4 + .05 * lv ? o.indexOf(Math.max(...o)) : Math.floor(r() * 4); t += 7000 + r() * 4000; if (z.win.includes(g)) v += P.RPT[st]; l.push([t, v]); }
+      else for (let k = 0; k < QN; k++) { t += 6500 + r() * 4000; if (r() < .45 + .045 * lv) v += 55 + Math.floor(r() * (20 + 2.5 * lv)); l.push([t, v]); }
       q.bots[p] = l; });
   }
   const el = () => now() - Q.t0, left = () => Math.max(0, LIMIT[Q.m] - el()), ready = () => Q && !Q.over && Q.seat >= 0 && !Q.done && el() >= 0;

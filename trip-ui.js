@@ -77,7 +77,7 @@
     if (!M.d.seen['m-' + m] || news.length) { Q.news = news; M.d.seen['m-' + m] = 1; news.forEach(k => { M.d.seen[k] = 1; }); if (D.timed || multi()) news.forEach(k => A.toast(`${T.OBS[k][0]} ${T.OBS[k][2]}`)); else S().tsheet = 'how'; }
     M.count('games'); if (m === 'grab') M.count('grab');
     clearInterval(Q.iv); Q.iv = setInterval(tick, 150); M.bgm(true);
-    merge(); A.pushPresence(); A.render();
+    merge(); A.pushPresence(); A.render(); window.CPU.tell(A.toast, Q.gid, Q.pl, A.nameOf);
   }
   function drop() { if (Q) { clearInterval(Q.iv); clearTimeout(Q.t); if (Q.view) Q.view.destroy(); M.bgm(false); } Q = null; if (O()) O().trip = null; }
   // 여행 지도와 오늘의 판은 하던 데까지 저장해 두었다가 이어서 한다
@@ -231,10 +231,10 @@
     if (Q.over) { if (Q.o.party && Q.o.party.r < 4 && o.host && t - Q.overAt > 7000) launch({ m: 'party', lv: Q.lv, sh: -1, v: '', stage: -1, daily: 0, party: { r: Q.o.party.r + 1, tot: Q.tot, solo: Q.o.party.solo } }); live(); return; }
     const past = t - Q.t0;
     if (Q.m === 'time' && !Q.done && past >= Q.limit) { Q.done = Q.limit; Q.doneAt = t; sfx()?.bingoPop(); A.pushPresence(); draw(); }
-    if (Q.m === 'race' && Q.pl.some(isCpu) && !Q.cpuD) { const total = Q.core.tiles.length / Q.core.m, n = Math.min(total, Math.floor(past / ([0, 8500, 7000, 5800, 4800][Q.lv] * (Q.core.m === 2 ? .7 : 1)))); if (n !== Q.cpuN) { Q.cpuN = n; if (n === total) Q.cpuD = past; draw(); } }
+    if (Q.m === 'race' && Q.pl.some(isCpu) && !Q.cpuD) { const total = Q.core.tiles.length / Q.core.m, n = Math.min(total, Math.floor(past / ([0, 8500, 7000, 5800, 4800][window.CPU.four(Q.gid, Q.pl.find(isCpu))] * (Q.core.m === 2 ? .7 : 1)))); if (n !== Q.cpuN) { Q.cpuN = n; if (n === total) Q.cpuD = past; draw(); } }
     if (Q.m === 'grab' && o.host && Q.pl.includes(CPU)) {
       if (!Q.cpuAt) Q.cpuAt = t + 2500;
-      if (t > Q.cpuAt && past < Q.limit) { Q.cpuAt = t + [0, 2300, 1800, 1400, 1050][Q.lv] * (.7 + Math.random() * .7); const a = T.isFull(Q.core, Q.st, CPU) ? ACT.DUMP : T.cpuPick(Q.core, Q.st, CPU, Math.random); if (a === ACT.DUMP) Q.cpuAt += 3000; if (a >= 0) { post(a, CPU); draw(); } }
+      if (t > Q.cpuAt && past < Q.limit) { Q.cpuAt = t + [0, 2300, 1800, 1400, 1050][window.CPU.four(Q.gid, CPU)] * (.7 + Math.random() * .7); const a = T.isFull(Q.core, Q.st, CPU) ? ACT.DUMP : T.cpuPick(Q.core, Q.st, CPU, Math.random); if (a === ACT.DUMP) Q.cpuAt += 3000; if (a >= 0) { post(a, CPU); draw(); } }
     }
     if (Q.m === 'boss') {
       if (o.host && past >= Q.limit && !Q.lost && hpLeft() > 0) { Q.lost = true; A.pushPresence(); }

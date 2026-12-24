@@ -167,7 +167,21 @@
     bombMove(st, c) { return !isJ(c) && bombMonths(st, st.turn).includes(month(c)) ? MV_BOMB + month(c) : 0; },
     // 이 패를 내기 전에 흔들 수 있으면 흔들기 수, 아니면 0
     shakeMove(st, c) { return !isJ(c) && shakeMonths(st, st.turn).includes(month(c)) ? MV_SHAKE + month(c) : 0; },
-    cpu(st) {
+    // 컴퓨터: 고수(0)와 달인(1). 안 보이는 패를 여러 번 새로 섞어 끝까지 두어 보고, 돈을 가장 많이 버는 수를 고른다
+    cpu(st, top = 0) {
+      const l = cpuMoves(st), g = gostop.guess(st); if (l.length < 2) return l.length ? l[0] : g;
+      const p = st.turn, end = Date.now() + 400, N = top ? gostop.deals[1] : gostop.deals[0], worth = v => Math.sign(v) * Math.sqrt(Math.abs(v) / st.point);
+      let c = l.map(m => ({ m, v: m === g || unpick(m) && unpick(m)[0] === g ? N * .25 : 0 })); // 한눈에 좋아 보이는 수에 조금 더 준다
+      for (let k = 0; k < N && (k < 8 || Date.now() < end); k++) {
+        if (k === N >> 2 && c.length > 4) c = c.sort((x, y) => y.v - x.v).slice(0, 4); // 가망 없는 수는 일찍 버린다
+        const deal = redeal(st, p);
+        c.forEach(x => { const z = copy(deal); gsMove(z, x.m); for (let t = 0; !z.over && t < 200; t++) gsMove(z, gostop.guess(z)); x.v += worth(z.delta[p] - st.delta[p]); });
+      }
+      return c.sort((x, y) => y.v - x.v)[0].m;
+    },
+    deals: [40, 160], // 고수와 달인이 끝까지 두어 보는 횟수
+    // 한눈에 보고 두는 수: 위에서 끝까지 두어 볼 때 쓴다
+    guess(st) {
       const p = st.turn;
       if (st.wait) {
         const sc = gsScore(st.cap[p]).total;
@@ -211,6 +225,22 @@
     side: () => ''
   };
 
+  // 컴퓨터가 견주어 볼 수들
+  function cpuMoves(st) {
+    if (st.wait) return [101, 100];
+    if (st.ask) return st.ask.kind === 'kuk' ? [MV_KUK, MV_KUK + 1] : st.ask.opts.map(f => MV_FLIP + f);
+    const p = st.turn, l = [];
+    st.hands[p].forEach(c => { const o = gostop.choices(st, c); if (o.length) o.forEach(f => l.push(gostop.pickMove(c, f))); else l.push(c); });
+    bombMonths(st, p).forEach(m => l.push(MV_BOMB + m)); shakeMonths(st, p).forEach(m => l.push(MV_SHAKE + m)); if (st.bombs[p]) l.push(MV_PASS);
+    return l;
+  }
+  const copy = st => Object.assign({}, st, { hands: st.hands.map(h => h.slice()), floor: st.floor.slice(), cap: st.cap.map(c => c.slice()), go: st.go.slice(), goScore: st.goScore.slice(), shake: st.shake.slice(), shaken: st.shaken.map(s => s.slice()), bombed: st.bombed.slice(), bombs: st.bombs.slice(), delta: st.delta.slice(), ask: st.ask && Object.assign({}, st.ask, st.ask.t ? { t: Object.assign({}, st.ask.t, { got: st.ask.t.got.slice(), ev: st.ask.t.ev.slice() }) } : {}) });
+  // p가 볼 수 없는 패(남의 손패와 더미)를 새로 섞는다. 남의 패를 훔쳐보지 않는다
+  function redeal(st, p) {
+    const z = copy(st), hid = shuffle(st.act.filter(i => i !== p).flatMap(i => st.hands[i]).concat(st.pile.slice(st.pi)), Math.random); let k = 0;
+    st.act.forEach(i => { if (i !== p) { z.hands[i] = hid.slice(k, k + st.hands[i].length); k += st.hands[i].length; } });
+    z.pile = st.pile.slice(0, st.pi).concat(hid.slice(k)); return z;
+  }
   const take = (st, c) => { const k = st.floor.indexOf(c); if (k >= 0) st.floor.splice(k, 1); };
   function gsMove(st, m) {
     const p = st.turn;
