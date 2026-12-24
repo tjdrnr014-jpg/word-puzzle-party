@@ -2,32 +2,38 @@
 // 판은 씨앗 숫자와 '둔 수'(한 수에 한 글자)만으로 똑같이 다시 만들어진다. 규칙을 바꾸면 VER 를 올린다.
 // 돈의 단위는 모두 '만원'이다.
 (function (root) {
-  const VER = 1, N = 32, PASS = 63, CH = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ-_';
+  const VER = 2, N = 20, PASS = 63, CH = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ-_';
   const enc = m => CH[m], dec = c => CH.indexOf(c);
   const LEVELS = ['', '쉬움', '보통', '어려움', '고수'];
 
   // ---------- 판 ----------
-  // 모서리: 0 출발, 6 무인도, 16 축제 광장, 22 공항. 변마다 땅이 5·7·5·6곳 있다
-  const START = 0, ISLE = 6, FEST = 16, PORT = 22, TAX = 31;
-  const LAY = 'S AAtBB I CkCCtDkDD F EEtFF P GkGGtHkHx'.replace(/ /g, '');
-  const PRICE = [0, 10, 12, 20, 14, 16, 0, 18, 0, 18, 20, 20, 24, 0, 24, 26, 0, 28, 30, 20, 32, 34, 0, 36, 0, 36, 40, 20, 46, 0, 54, 0];
-  const SIDE = [[1, 5], [7, 15], [17, 21], [23, 31]];
+  // 한눈에 들어오게 20칸만 쓴다. 모서리: 0 출발, 4 무인도, 10 축제 광장, 14 공항. 변마다 3·5·3·5칸
+  const START = 0, ISLE = 4, FEST = 10, PORT = 14;
+  const LAY = 'S AAt I BBkCC F tDD P ktEkE'.replace(/ /g, '');
+  const PRICE = [0, 12, 14, 20, 0, 18, 20, 0, 24, 26, 0, 20, 32, 34, 0, 0, 20, 44, 0, 54];
+  const SIDE = [[1, 3], [5, 9], [11, 13], [15, 19]];
+  // 도시는 지도마다 19곳, 관광지는 4곳. 판마다 씨앗으로 골라 칸에 앉힌다 (숫자는 아래 이름 목록과 그림의 번호)
+  const CITY = [1, 2, 4, 5, 7, 9, 10, 12, 14, 15, 17, 18, 20, 21, 23, 25, 26, 28, 30], SIGHT = [3, 11, 19, 27];
   const MAPS = {
     world: { n: '세계 여행', i: '🌍', names: ',하노이,마닐라,발리,카이로,나이로비,,방콕,,델리,이스탄불,몰디브,아테네,,로마,바르셀로나,,리우,시드니,산토리니,베를린,암스테르담,,도쿄,,런던,파리,하와이,뉴욕,,서울,' },
     korea: { n: '우리나라 일주', i: '🐯', names: ',태안,목포,남이섬,강릉,속초,,안동,,전주,춘천,울릉도,수원,,공주,경주,,여수,포항,독도,울산,대전,,광주,,대구,인천,제주도,부산,,서울,' },
     space: { n: '우주 여행', i: '🪐', names: ',달,달 기지,우주 정거장,수성,금성,,화성,,포보스,화산별,별똥별 골짜기,목성,,이오,유로파,,토성,타이탄,오로라 구름,천왕성,해왕성,,명왕성,,혜성 마을,소행성 광산,무지개 은하,블랙홀,,은하 수도,' }
   };
   for (const k in MAPS) MAPS[k].names = MAPS[k].names.split(',');
-  const TILES = Array.from({ length: N }, (_, i) => { const c = LAY[i]; return { i, k: i === START ? 'start' : i === ISLE ? 'isle' : i === FEST ? 'fest' : i === PORT ? 'port' : c === 'x' ? 'tax' : c === 'k' ? 'card' : c === 't' ? 'tour' : 'city', g: /[A-H]/.test(c) && ![START, ISLE, FEST, PORT].includes(i) ? c : '', p: PRICE[i] }; });
+  const TILES = Array.from({ length: N }, (_, i) => { const c = LAY[i]; return { i, k: i === START ? 'start' : i === ISLE ? 'isle' : i === FEST ? 'fest' : i === PORT ? 'port' : c === 'k' ? 'card' : c === 't' ? 'tour' : 'city', g: /[A-H]/.test(c) && ![START, ISLE, FEST, PORT].includes(i) ? c : '', p: PRICE[i] }; });
   const GROUPS = {}; TILES.forEach(t => { if (t.g) (GROUPS[t.g] = GROUPS[t.g] || []).push(t.i); });
   const TOURS = TILES.filter(t => t.k === 'tour').map(t => t.i), LANDS = TILES.filter(t => t.g || t.k === 'tour').map(t => t.i), LINES = SIDE.map(([a, b]) => LANDS.filter(i => i >= a && i <= b));
+  function seatNames(seed) { // 칸마다 어느 도시·관광지가 앉는지
+    const o = { r: seed ^ 0x5bd1e995 }, skip = Math.floor(rnd(o) * 4), sight = SIGHT.filter((_, j) => j !== skip); let c = 0, t = 0;
+    return TILES.map(D => D.k === 'tour' ? sight[t++] : D.k === 'city' ? CITY[Math.min(18, c++ * 2 + (rnd(o) < .5 ? 0 : 1))] : -1);
+  }
   const BLD = [[1, '별장', .6, .7], [2, '빌딩', 1, 1.4], [4, '호텔', 1.6, 2.4]]; // [칸, 이름, 짓는 값, 더해지는 통행료]
 
   // ---------- 놀이 방법 ----------
   const RULES = {
-    classic: { rounds: 25, money: 300 }, quick: { rounds: 12, money: 250, deal: 3, x: 1.5 }, deal: { rounds: 20, money: 260, deal: 6, vil: 1 },
-    team: { rounds: 25, money: 300, team: 1 }, cards: { rounds: 20, money: 300, cards: 1 }, boss: { rounds: 25, money: 300, boss: 1 },
-    gold: { rounds: 12, money: 0, gold: 1 }, paint: { rounds: 10, money: 0, paint: 1 }
+    classic: { rounds: 20, money: 300 }, quick: { rounds: 10, money: 250, deal: 2, x: 1.5 }, deal: { rounds: 15, money: 260, deal: 4, vil: 1 },
+    team: { rounds: 20, money: 300, team: 1, need: 4 }, cards: { rounds: 15, money: 300, cards: 1 }, boss: { rounds: 20, money: 300, boss: 1 },
+    gold: { rounds: 10, money: 0, gold: 1 }, paint: { rounds: 8, money: 0, paint: 1 }
   };
   const SKILLS = {
     dice: ['주사위 달인', '🎲', '눈금 막대가 훨씬 잘 맞아요'], haggle: ['흥정꾼', '🤝', '남의 땅을 30% 싸게 사 와요'], build: ['건축가', '🏗️', '건물을 20% 싸게 지어요'], thrift: ['구두쇠', '🐷', '통행료를 20% 덜 내요'],
@@ -40,11 +46,11 @@
     shield: ['방패', '🛡️', '나쁜 카드를 한 번 막아 줘요', 7], angel: ['천사', '😇', '통행료를 한 번 안 내요', 5], half: ['반값', '✂️', '통행료를 한 번 반만 내요', 7], boat: ['구명보트', '🚤', '무인도에서 바로 나와요', 5],
     home: ['출발로!', '🏁', '출발 칸으로 가서 월급을 받아요', 6], plane: ['비행기 표', '✈️', '공항으로 가요. 다음 차례에 어디든 갈 수 있어요', 6], isle: ['표류', '🌊', '무인도로 떠내려가요', 5], fwd: ['순풍', '💨', '앞으로 세 칸 가요', 6], back: ['뒷걸음', '🦀', '뒤로 두 칸 가요', 6], tofest: ['축제 구경', '🎡', '축제가 열리는 곳으로 가요', 4],
     gift: ['용돈', '🧧', '30만원을 받아요', 8], birth: ['생일 잔치', '🎂', '모두에게서 15만원씩 받아요', 6], sick: ['감기', '🤧', '약값 15만원을 내요', 5], repair: ['수리비', '🔧', '건물 하나에 5만원씩 내요', 4],
-    quake: ['지진', '🌋', '상대 땅의 건물 하나를 무너뜨려요', 6], dark: ['정전', '🔌', '상대 땅 하나는 세 바퀴 동안 통행료가 없어요', 6], swap: ['땅 바꾸기', '🔄', '내 땅 하나와 상대 땅 하나를 바꿔요', 4], evict: ['땅 비우기', '📢', '상대 땅 하나를 주인 없는 땅으로 만들어요', 4],
+    quake: ['지진', '🌋', '상대 땅의 건물 하나를 무너뜨려요', 6], dark: ['정전', '🔌', '상대 땅 하나는 세 턴 동안 통행료가 없어요', 6], swap: ['땅 바꾸기', '🔄', '내 땅 하나와 상대 땅 하나를 바꿔요', 4], evict: ['땅 비우기', '📢', '상대 땅 하나를 주인 없는 땅으로 만들어요', 4],
     build: ['무료 공사', '🏗️', '내 땅 하나에 건물을 공짜로 지어요', 7], fest: ['깜짝 축제', '🎆', '내 땅 하나에서 축제를 열어요', 6]
   };
   // 보물 사냥과 색칠하기에서 나오는 카드
-  const FUN = { again: ['한 번 더', '🎲', '주사위를 한 번 더 굴려요'], port: ['순간 이동', '🌀', '공항으로 가요. 다음 차례에 어디든 갈 수 있어요'], magnet: ['자석', '🧲', '가까운 보물 상자를 끌어와요'], pick: ['소매치기', '🧤', '1등에게서 보물 3개를 가져와요'], bomb: ['물감 폭탄', '🎨', '지금 자리 앞뒤 세 칸을 칠해요'], wash: ['소나기', '🌧️', '1등의 색 네 칸을 지워요'] };
+  const FUN = { again: ['한 번 더', '🎲', '주사위를 한 번 더 굴려요'], port: ['순간 이동', '🌀', '공항으로 가요. 다음 차례에 어디든 갈 수 있어요'], magnet: ['자석', '🧲', '가까운 보물 상자를 끌어와요'], pick: ['소매치기', '🧤', '1등에게서 보물 3개를 가져와요'], bomb: ['물감 폭탄', '🎨', '지금 자리 앞뒤 두 칸을 칠해요'], wash: ['소나기', '🌧️', '1등의 색 네 칸을 지워요'] };
 
   // ---------- 상태 ----------
   function rnd(st) { st.r = st.r + 0x6D2B79F5 | 0; let t = Math.imul(st.r ^ st.r >>> 15, 1 | st.r); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }
@@ -52,9 +58,9 @@
   const mixed = (st, a) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = ri(st, i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
   // o: { m, lv, seed, seats: [{ team, skill, cpu, boss }], rounds? }
   // 욕심쟁이 대왕은 상대가 많을수록 세다: [처음 돈의 배수, 처음 땅 수, 월급]
-  const BOSS = [0, [1, 1, 30], [1.3, 2, 45], [1.6, 3, 60], [2, 4, 75]];
+  const BOSS = [0, [1, 1, 20], [1.3, 1, 30], [1.6, 2, 40], [2, 3, 50]];
   function create(o) {
-    const R = RULES[o.m], st = { o, R, r: o.seed | 0, round: 1, rounds: o.rounds || R.rounds, turn: -1, dbl: 0, ask: null, then: null, over: false, win: [], how: '', ev: [], n: o.seats.length, chest: {}, infl: 1, warned: {}, moves: 0 };
+    const R = RULES[o.m], st = { o, R, r: o.seed | 0, round: 1, rounds: o.rounds || R.rounds, turn: -1, dbl: 0, ask: null, then: null, over: false, win: [], how: '', ev: [], n: o.seats.length, chest: {}, src: seatNames(o.seed | 0), infl: 1, warned: {}, moves: 0 };
     rnd(st);
     st.P = o.seats.map(s => ({ m: Math.round(R.money * (s.boss ? BOSS[o.seats.length - 1][0] : 1)), pos: 0, lap: 0, isl: 0, fly: 0, out: 0, par: 2, tre: 0, team: s.team, skill: SKILLS[s.skill] ? s.skill : '', cpu: !!s.cpu, boss: !!s.boss, h: { shield: 0, angel: 0, half: 0, boat: 0 }, paid: 0, got: 0, lms: 0 }));
     st.P.forEach(p => { if (p.skill === 'guard') p.h.shield = p.h.half = 1; });
@@ -63,7 +69,7 @@
       const pool = mixed(st, LANDS.filter(i => TILES[i].k === 'city')), each = Math.min(R.deal || 0, Math.floor(pool.length / st.n)); let k = 0;
       st.P.forEach((p, s) => { for (let c = R.boss ? (p.boss ? BOSS[st.n - 1][1] : 0) : each; c > 0 && k < pool.length; k++) { const i = pool[k]; if (monoOf(st, s, i)) continue; const t = st.T[i]; t.own = s; t.inv = TILES[i].p; if (R.vil || p.boss) { t.b = 1; t.inv += cost(st, s, i, 1); } c--; } });
     }
-    if (R.gold) for (let i = 0; i < 6; i++) spawn(st);
+    if (R.gold) for (let i = 0; i < 5; i++) spawn(st);
     turn(st, 0); return st;
   }
   const monoOf = (st, s, i) => GROUPS[TILES[i].g].every(j => j === i || st.T[j].own >= 0 && ally(st, st.T[j].own, s));
@@ -76,11 +82,12 @@
   const owned = (st, s, f) => LANDS.filter(i => st.T[i].own >= 0 && (f ? st.T[i].own === s : ally(st, st.T[i].own, s)));
   const cost = (st, s, i, mask) => { const p = TILES[i].p, k = st.P[s] && st.P[s].skill === 'build' ? .8 : 1; return BLD.reduce((n, [b, , c]) => n + (mask & b ? Math.round(p * c * k) : 0), 0); };
   const lmCost = (st, s, i) => Math.round(TILES[i].p * 2 * (st.P[s].skill === 'build' ? .8 : 1)), takeCost = (st, s, i) => Math.round(st.T[i].inv * 2 * (st.P[s].skill === 'haggle' ? .7 : 1)), sellVal = (st, i) => Math.round(st.T[i].inv * .6);
+  const SIGHTS = [0, 14, 30, 70];
   const baseToll = (i, b, lm) => { const p = TILES[i].p; return Math.max(1, Math.round(lm ? p * 7.5 : BLD.reduce((n, [x, , , t]) => n + (b & x ? p * t : 0), p * .3))); };
   const mono = (st, i) => { const g = TILES[i].g, o = st.T[i].own; return !!g && o >= 0 && GROUPS[g].every(j => ally(st, st.T[j].own, o)); };
   function toll(st, i, s) { // s 가 냈을 때의 통행료 (s 를 안 주면 붙어 있는 값)
     const t = st.T[i]; if (t.own < 0 || t.off) return 0; let v;
-    if (TILES[i].k === 'tour') v = [0, 12, 28, 60, 60][TOURS.filter(j => st.T[j].own >= 0 && ally(st, st.T[j].own, t.own)).length]; else v = baseToll(i, t.b, t.lm) * (mono(st, i) ? 2 : 1);
+    if (TILES[i].k === 'tour') v = SIGHTS[TOURS.filter(j => st.T[j].own >= 0 && ally(st, st.T[j].own, t.own)).length]; else v = baseToll(i, t.b, t.lm) * (mono(st, i) ? 2 : 1);
     v *= t.fest * (st.R.x || 1) * st.infl; if (st.P[t.own].skill === 'rich') v *= 1.15; if (s != null && st.P[s].skill === 'thrift') v *= .8; return Math.max(1, Math.round(v));
   }
   const assets = (st, s) => st.P[s].out ? 0 : st.P[s].m + owned(st, s, 1).reduce((n, i) => n + st.T[i].inv, 0);
@@ -125,7 +132,7 @@
     if (st.R.paint) (fly ? [to] : path).forEach(j => { if (LANDS.includes(j) && paintOne(st, s, j)) paint.push(j); });
     if (pay) p.lap++; emit(st, 'move', { p: s, path, to, fly: fly ? 1 : 0, back: back ? 1 : 0, got, paint });
     if (got.length) for (let k = 0; k < got.length; k++) emit(st, 'spawn', { at: spawn(st) });
-    if (pay && st.R.money) { const v = Math.round((p.boss ? BOSS[st.n - 1][2] : 30) * (p.skill === 'pay' ? 1.6 : 1)); p.m += v; emit(st, 'gain', { p: s, n: v, x: '월급' }); }
+    if (pay && st.R.money) { const v = Math.round((p.boss ? BOSS[st.n - 1][2] : 20) * (p.skill === 'pay' ? 1.6 : 1)); p.m += v; emit(st, 'gain', { p: s, n: v, x: '월급' }); }
     if (pay && st.R.gold) { p.tre += 2; emit(st, 'gain', { p: s, n: 2, x: '한 바퀴' }); }
     then();
   }
@@ -151,7 +158,6 @@
     if (st.R.gold || st.R.paint) { funLand(st, s, D, t, done); return; }
     if (D.k === 'start') { const l = upList(st, s); if (!l.length) { done(); return; } askFor(st, 'pick', s, { why: 'start', list: l, no: 1 }, m => { if (m !== PASS) upgrade(st, s, m); done(); }); return; }
     if (D.k === 'fest') { const l = owned(st, s, 1); if (!l.length) { emit(st, 'say', { p: s, x: '아직 내 땅이 없어서 구경만 했어요', i: '🎡' }); done(); return; } askFor(st, 'pick', s, { why: 'fest', list: l, no: 1 }, m => { if (m !== PASS) festival(st, s, m); done(); }); return; }
-    if (D.k === 'tax') { const v = Math.max(5, Math.round(assets(st, s) * .05)); pay(st, s, -1, v, '세금', done); return; }
     if (D.k === 'card') { draw(st, s, done); return; }
     if (t.own < 0) { if (p.m < D.p) { emit(st, 'say', { p: s, x: '돈이 모자라서 못 사요', i: '💸' }); done(); return; } askFor(st, 'buy', s, { i }, m => { if (m !== PASS) { p.m -= D.p; t.own = s; t.inv = D.p; if (m) build(st, s, i, m, true); emit(st, 'buy', { p: s, i, b: m, n: t.inv }); owners(st, s); } done(); }); return; }
     if (t.own === s) { own(st, s, i, done); return; }
@@ -221,12 +227,12 @@
   function funLand(st, s, D, t, done) {
     const p = st.P[s];
     if (st.R.gold) st.P.forEach((q, j) => { if (j !== s && !ally(st, j, s) && q.pos === p.pos && q.tre) { const v = Math.min(3, q.tre); q.tre -= v; p.tre += v; emit(st, 'steal', { p: s, from: j, n: v }); } });
-    if (D.k === 'card' || D.k === 'tax') {
+    if (D.k === 'card') {
       const l = st.R.gold ? ['again', 'port', 'magnet', 'magnet', 'pick', 'pick'] : ['again', 'port', 'bomb', 'bomb', 'wash'], id = one(st, l), L = leader(st, s); emit(st, 'card', { p: s, id });
       if (id === 'again') st.dbl = 1; else if (id === 'port') { p.pos = PORT; p.fly = 1; st.dbl = 0; emit(st, 'move', { p: s, path: [PORT], to: PORT, fly: 1, got: [], paint: [] }); }
       else if (id === 'magnet') { let b = -1; for (let k = 1; k < N && b < 0; k++) { if (st.chest[(p.pos + k) % N]) b = (p.pos + k) % N; else if (st.chest[(p.pos + N - k) % N]) b = (p.pos + N - k) % N; } const v = st.chest[b]; delete st.chest[b]; p.tre += v; emit(st, 'pull', { p: s, i: b, n: v }); emit(st, 'spawn', { at: spawn(st) }); }
       else if (id === 'pick') { const v = L < 0 ? 0 : Math.min(3, st.P[L].tre); if (v) { st.P[L].tre -= v; p.tre += v; } emit(st, 'steal', { p: s, from: L, n: v }); }
-      else if (id === 'bomb') { const l2 = []; for (let k = -3; k <= 3; k++) { const j = (p.pos + k + N) % N; if (LANDS.includes(j) && paintOne(st, s, j)) l2.push(j); } emit(st, 'paint', { p: s, l: l2 }); }
+      else if (id === 'bomb') { const l2 = []; for (let k = -2; k <= 2; k++) { const j = (p.pos + k + N) % N; if (LANDS.includes(j) && paintOne(st, s, j)) l2.push(j); } emit(st, 'paint', { p: s, l: l2 }); }
       else if (id === 'wash') { const l2 = L < 0 ? [] : mixed(st, LANDS.filter(j => st.T[j].own === L && !st.T[j].lock)).slice(0, 4); l2.forEach(j => { st.T[j].own = -1; }); emit(st, 'wash', { p: s, l: l2 }); }
     } else if (st.R.paint && D.k === 'fest') { const l = LINES.reduce((a, b) => a.filter(j => st.T[j].own !== s && !st.T[j].lock).length >= b.filter(j => st.T[j].own !== s && !st.T[j].lock).length ? a : b).filter(j => paintOne(st, s, j)); emit(st, 'paint', { p: s, l, x: '축제! 한 줄을 모두 칠했어요' }); }
     else if (st.R.paint && LANDS.includes(D.i) && !t.lock) { paintOne(st, s, D.i, 1); emit(st, 'lock', { p: s, i: D.i }); }
@@ -239,13 +245,13 @@
   function progress(st, team) { // 편마다 독점까지 얼마나 남았나
     const has = i => st.T[i].own >= 0 && st.P[st.T[i].own].team === team, full = Object.keys(GROUPS).filter(g => GROUPS[g].every(has));
     const near = Object.keys(GROUPS).filter(g => !full.includes(g) && GROUPS[g].filter(i => !has(i)).length === 1);
-    return { full, tour: TOURS.filter(i => !has(i)), lines: LINES.map(l => l.filter(i => !has(i))), near };
+    return { full, tour: TOURS.filter(i => !has(i)), near, need: st.R.need || 3 }; // need: 독점에 필요한 색 수
   }
   function owners(st, s) { // 땅 주인이 바뀔 때마다: 독점 승리와 경고 (대왕과 겨룰 때는 독점 승리가 없다)
     if (st.over || st.R.boss) return; const team = st.P[s].team, g = progress(st, team); let how = '', l = [];
-    if (g.full.length >= 3) { how = 'color'; l = g.full.slice(0, 3).flatMap(k => GROUPS[k]); } else { const n = g.lines.findIndex(x => !x.length); if (n >= 0) { how = 'line'; l = LINES[n]; } else if (!g.tour.length) { how = 'tour'; l = TOURS; } }
+    if (g.full.length >= g.need) { how = 'color'; l = g.full.slice(0, g.need).flatMap(k => GROUPS[k]); } else if (!g.tour.length && !st.R.team) { how = 'tour'; l = TOURS; }
     if (how) { end(st, team, how, l); return; }
-    const warn = []; g.lines.forEach(x => { if (x.length === 1) warn.push(['line', x[0]]); }); if (g.tour.length === 1) warn.push(['tour', g.tour[0]]); if (g.full.length === 2) g.near.forEach(k => warn.push(['color', GROUPS[k].find(i => st.T[i].own < 0 || st.P[st.T[i].own].team !== team)]));
+    const warn = []; if (g.tour.length === 1 && !st.R.team) warn.push(['tour', g.tour[0]]); if (g.full.length === g.need - 1) g.near.forEach(k => warn.push(['color', GROUPS[k].find(i => st.T[i].own < 0 || st.P[st.T[i].own].team !== team)]));
     const key = team + ':' + warn.map(w => w.join()).join(';'); if (warn.length && st.warned[team] !== key) emit(st, 'warn', { p: s, l: [...new Set(warn.map(w => w[1]))], w: warn[0][0] }); st.warned[team] = warn.length ? key : '';
   }
   function checkWin(st) { if (st.over) return true; const live = [...new Set(st.P.filter(p => !p.out).map(p => p.team))]; if (live.length > 1) return false; end(st, live[0], 'bust', []); return true; }
@@ -272,14 +278,14 @@
     const D = TILES[i], t = st.T[i], p = st.P[s];
     if (st.R.gold) return (st.chest[i] || 0) * 3 + (D.k === 'card' ? 2 : D.k === 'port' ? 2 : D.k === 'isle' ? -4 : 0) + st.P.reduce((n, q, j) => n + (!ally(st, j, s) && q.pos === i ? Math.min(3, q.tre) * 2 : 0), 0);
     if (st.R.paint) return D.k === 'fest' ? 8 : D.k === 'port' ? 3 : D.k === 'isle' ? -3 : D.k === 'card' ? 3 : LANDS.includes(i) ? (t.lock ? 0 : t.own === s ? 2 : 3) : 0;
-    if (D.k === 'start') return 30; if (D.k === 'isle') return st.round > 12 ? 5 : -15; if (D.k === 'port') return 25; if (D.k === 'fest') return owned(st, s, 1).length ? 25 : 0; if (D.k === 'tax') return -assets(st, s) * .05; if (D.k === 'card') return 8;
+    if (D.k === 'start') return 30; if (D.k === 'isle') return st.round > 12 ? 5 : -15; if (D.k === 'port') return 25; if (D.k === 'fest') return owned(st, s, 1).length ? 25 : 0; if (D.k === 'card') return 8;
     if (t.own < 0) return p.m >= D.p ? D.p * .9 + 8 + need(st, s, i) + need(st, -1 - s, i) * .6 : 0; if (t.own === s) return D.k === 'tour' || t.lm ? 6 : t.b === 7 ? (p.m >= lmCost(st, s, i) ? D.p * 3 : 5) : D.p * .9; if (ally(st, t.own, s)) return 4;
     const v = toll(st, i, s); return -v * (v > p.m ? 2.5 : 1) + (!t.lm && D.k === 'city' && p.m - v > takeCost(st, s, i) ? D.p * .5 + need(st, s, i) : 0);
   }
   function need(st, s, i) {
     if (st.R.boss) return 0; // 이 땅이 독점에 얼마나 중요한가. s 가 음수면 상대 편들에게 중요한 정도
     const ts = s >= 0 ? [st.P[s].team] : teamsOf(st).filter(t => t !== st.P[-1 - s].team); let v = 0;
-    ts.forEach(team => { const g = progress(st, team); if (g.tour.includes(i)) v += [0, 400, 40, 10, 0][g.tour.length]; g.lines.forEach(l => { if (l.includes(i)) v += l.length === 1 ? 400 : l.length === 2 ? 45 : l.length === 3 ? 12 : 0; }); const k = TILES[i].g; if (k && g.near.includes(k)) v += g.full.length >= 2 ? 400 : 25 + g.full.length * 25; }); return v;
+    ts.forEach(team => { const g = progress(st, team); if (g.tour.includes(i) && !st.R.team) v += [0, 400, 40, 10][g.tour.length]; const k = TILES[i].g; if (k && g.near.includes(k)) v += g.full.length >= g.need - 1 ? 400 : 25 + g.full.length * 25; }); return v;
   }
   function danger(st, s) { let m = 0; for (let k = 2; k <= 12; k++) { const i = (st.P[s].pos + k) % N, o = st.T[i].own; if (o >= 0 && !ally(st, o, s)) m = Math.max(m, toll(st, i, s) * (6 - Math.abs(7 - k)) / 6); } return m; }
   const ZP = ZONES.map(z => { const o = Array(13).fill(0); let n = 0; for (let a = 1; a <= 6; a++) for (let b = 1; b <= 6; b++) if (a + b >= z[0] && a + b <= z[1]) { o[a + b]++; n++; } return o.map(x => x / n); });
@@ -299,7 +305,7 @@
     if (a.k === 'take') { const imp = need(st, s, a.i) + need(st, -1 - s, a.i); if (imp >= 300) return 1; if (lv === 1) return PASS; return p.m - a.n >= keep + 40 && (imp > 20 || lv > 2 && p.m > a.n * 2.2) && !wild ? 1 : PASS; }
     if (a.k === 'toll') return p.h.angel && a.n > 30 ? 1 : p.h.half && a.n > 20 ? 2 : p.m < a.n ? (p.h.angel ? 1 : 2) : 0;
     if (a.k === 'sell') { const ok = a.list.filter(i => sellVal(st, i) >= a.need); return ok.length ? best(ok, i => -T[i].inv - need(st, -1 - s, i) * .2) : best(a.list, i => sellVal(st, i) - (T[i].lm ? 200 : 0)); }
-    if (a.k === 'pick') { const w = a.why, val = i => toll(st, i) || baseToll(i, T[i].b, T[i].lm); return best(a.list, i => (wild ? r() * 300 : 0) + (w === 'give' ? -T[i].inv - need(st, -1 - s, i) * 2 : w === 'fest' ? val(i) : w === 'start' || w === 'build' ? TILES[i].p * (T[i].b === 7 ? 4 : bits(T[i].b) + 1) : w === 'dark' ? val(i) * (((i - p.pos + N) % N) < 14 ? 2 : 1) : w === 'quake' ? val(i) : T[i].inv + need(st, s, i) * 2)); }
+    if (a.k === 'pick') { const w = a.why, val = i => toll(st, i) || baseToll(i, T[i].b, T[i].lm); return best(a.list, i => (wild ? r() * 300 : 0) + (w === 'give' ? -T[i].inv - need(st, -1 - s, i) * 2 : w === 'fest' ? val(i) : w === 'start' || w === 'build' ? TILES[i].p * (T[i].b === 7 ? 4 : bits(T[i].b) + 1) : w === 'dark' ? val(i) * (((i - p.pos + N) % N) < 13 ? 2 : 1) : w === 'quake' ? val(i) : T[i].inv + need(st, s, i) * 2)); }
     return 0;
   }
 
@@ -311,5 +317,5 @@
     if (st.winTeam !== team) return 0; if (st.how !== 'limit') return st.round <= st.rounds * .6 ? 3 : st.round <= st.rounds * .85 ? 2 : 1;
     const v = t => teamScore(st, t) / (st.o.avg ? st.P.filter(p => p.team === t).length : 1), r = v(team) / Math.max(1, ...teamsOf(st).filter(t => t !== team).map(v)); return r >= 1.8 ? 3 : r >= 1.35 ? 2 : 1;
   }
-  root.LAND = { VER, N, PASS, enc, dec, LEVELS, MAPS, TILES, GROUPS, TOURS, LINES, LANDS, BLD, RULES, SKILLS, HELD, CARDS, FUN, ZONES, create, apply, legal, cpu, toll, baseToll, cost, lmCost, takeCost, sellVal, openBits, assets, score, teamScore, progress, ally, mono, bits, snap, stage, stars, worth };
+  root.LAND = { VER, N, PASS, enc, dec, LEVELS, MAPS, TILES, GROUPS, TOURS, LINES, LANDS, BLD, RULES, SKILLS, CITY, SIGHTS, HELD, CARDS, FUN, ZONES, create, apply, legal, cpu, toll, baseToll, cost, lmCost, takeCost, sellVal, openBits, assets, score, teamScore, progress, ally, mono, bits, snap, stage, stars, worth };
 })(typeof window === 'undefined' ? globalThis : window);

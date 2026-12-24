@@ -5,7 +5,7 @@
   let A, D;
   const today = () => { const d = new Date(); return Math.floor((d - d.getTimezoneOffset() * 6e4) / 864e5); }, thisWeek = () => Math.floor((today() + 3) / 7); // 월요일에 바뀐다
   const won = n => Math.round(n).toLocaleString('ko-KR') + '원', int = v => Math.max(0, Math.floor(+v) || 0), sum = a => a.reduce((x, y) => x + y, 0);
-  const BLANK = { att: { last: 0, run: 0, days: [] }, stars: {}, mis: { d: 0, c: {}, got: [] }, best: {}, n: {}, dex: {}, wk: { w: 0, s: 0 }, fr: {}, title: '', skill: 'pay', dice: ['white'], die: 'white', boards: ['tour', 'sea'], board: 'tour', fast: 0, voice: 1, bgm: 0, seen: {} };
+  const BLANK = { att: { last: 0, run: 0, days: [] }, stars: {}, mis: { d: 0, c: {}, got: [] }, best: {}, n: {}, dex: {}, wk: { w: 0, s: 0 }, fr: {}, title: '', skill: 'pay', dice: ['white'], die: 'white', boards: ['tour', 'sea'], board: 'tour', fast: 0, voice: 1, bgm: 0, tip: 1, seen: {} };
   const save = () => A.store.set('landm', D);
 
   // ---------- 미션 ----------
@@ -21,13 +21,13 @@
     if (full() > before) A.toast('🎯 미션을 해냈어요! 내 기록에서 상금을 받으세요', 'plus'); checkBadges(); save();
   }
   // 명소 도감: 내가 세운 명소를 지도마다 모은다
-  const cityIds = W.TILES.filter(t => t.k === 'city').map(t => t.i), allLm = cityIds.length * 3;
+  const cityIds = W.CITY, allLm = cityIds.length * 3;
   const collect = (map, i) => { const k = map + i, first = !D.dex[k]; D.dex[k] = int(D.dex[k]) + 1; save(); return first; };
 
   // ---------- 배지 ----------
   const st = () => Object.values(D.stars), got = () => Object.keys(D.dex).length;
   const BADGES = [['🎲', '첫 여행', '한 판 하기', () => [D.n.games, 1]], ['🥇', '첫 승리', '한 번 이기기', () => [D.n.wins, 1]], ['🏆', '승부사', '30번 이기기', () => [D.n.wins, 30]], ['🏠', '집 부자', '땅 100곳 사기', () => [D.n.buy, 100]], ['🗼', '명소 건축가', '명소 20개', () => [D.n.lm, 20]], ['📖', '명소 수집가', '도감 30곳', () => [got(), 30]], ['🌏', '명소 박사', '도감 모두', () => [got(), allLm]],
-    ['💰', '통행료 부자', '통행료 1억원', () => [D.n.toll, 10000]], ['💎', '큰 손님', '한 번에 500만원 받기', () => [D.n.big, 500]], ['🌈', '색깔 독점', '색깔 독점 승리', () => [D.n.wcolor, 1]], ['📏', '줄 독점', '한 줄 독점 승리', () => [D.n.wline, 1]], ['🏖️', '관광 독점', '관광지 독점 승리', () => [D.n.wtour, 1]], ['🎆', '축제 왕', '축제 30번', () => [D.n.fest, 30]], ['🤝', '흥정의 달인', '땅 30곳 사 오기', () => [D.n.take, 30]],
+    ['💰', '통행료 부자', '통행료 1억원', () => [D.n.toll, 10000]], ['💎', '큰 손님', '한 번에 500만원 받기', () => [D.n.big, 500]], ['🌈', '색깔 독점', '색깔 독점 승리', () => [D.n.wcolor, 1]], ['🏁', '세계 일주', '판 30바퀴 돌기', () => [D.n.lap, 30]], ['🏖️', '관광 독점', '관광지 독점 승리', () => [D.n.wtour, 1]], ['🎆', '축제 왕', '축제 30번', () => [D.n.fest, 30]], ['🤝', '흥정의 달인', '땅 30곳 사 오기', () => [D.n.take, 30]],
     ['😈', '대왕을 이겼다', '욕심쟁이 대왕 3번 이기기', () => [D.n.boss, 3]], ['🧭', '보물 사냥꾼', '보물 200개', () => [D.n.gold, 200]], ['🎨', '색칠 대장', '색칠 200칸', () => [D.n.paint, 200]], ['🗺️', '여행가', '여행 10단계', () => [st().length, 10]], ['⭐', '별 바구니', '별 60개', () => [sum(st()), 60]], ['📅', '개근상', '7일 이어서 출석', () => [D.n.runmax, 7]], ['👑', '세계 땅부자', '재산 3,000만원 넘기기', () => [D.best.asset, 3000]]];
   let had = null;
   function checkBadges() {
@@ -92,12 +92,12 @@
   }
   function setSheet() {
     const pick = (k, l) => `<div class="qz-seg">${l.map((n, i) => `<button class="${D[k] === i ? 'on' : ''}" data-ld="set:${k}:${i}">${n}</button>`).join('')}</div>`;
-    return sheet('세계 땅부자 설정', `<div class="qz-set"><label>움직이는 빠르기</label>${pick('fast', ['보통', '빠르게', '아주 빠르게'])}<label>말로 알려 주기</label>${pick('voice', ['끄기', '켜기'])}<label>놀이 중 배경음악</label>${pick('bgm', ['끄기', '켜기'])}</div>`);
+    return sheet('세계 땅부자 설정', `<div class="qz-set"><label>움직이는 빠르기</label>${pick('fast', ['보통', '빠르게', '아주 빠르게'])}<label>판 아래 한 줄 설명</label>${pick('tip', ['끄기', '켜기'])}<label>말로 알려 주기</label>${pick('voice', ['끄기', '켜기'])}<label>놀이 중 배경음악</label>${pick('bgm', ['끄기', '켜기'])}</div>`);
   }
   function act(k, a, b) {
     if (k === 'tab') V.tab = a; else if (k === 'dex') { if (W.MAPS[a]) V.dex = a; } else if (k === 'title') { D.title = a; A.pushPresence(); } else if (k === 'mappage') V.map = Math.max(0, V.map + +a);
     else if (k === 'claim') { const m = missions().find(x => x.k === a && x.now >= x.goal && !x.got); if (!m) return true; D.mis.got.push(a); const all = D.mis.got.length === 3; pay(all ? 50000 : 20000); A.sfx()?.chip(); A.toast(all ? '🎯 미션을 모두 끝냈어요! +50,000원' : '🎯 미션 상금 +20,000원', 'plus'); A.pushPresence(); }
-    else if (k === 'set') { if (!['fast', 'voice', 'bgm'].includes(a)) return true; D[a] = int(b); if (a === 'bgm') bgm(A.S().screen === 'land'); } else if (k === 'skill') { if (!W.SKILLS[a]) return true; D.skill = a; A.pushPresence(); }
+    else if (k === 'set') { if (!['fast', 'voice', 'bgm', 'tip'].includes(a)) return true; D[a] = int(b); if (a === 'bgm') bgm(A.S().screen === 'land'); } else if (k === 'skill') { if (!W.SKILLS[a]) return true; D.skill = a; A.pushPresence(); }
     else if (k === 'buy') {
       const die = a === 'die', own = die ? D.dice : D.boards, it = (die ? ART.DICE : ART.BOARDS)[b]; if (!it) return true;
       if (!own.includes(b)) { if (money() < it[1]) return true; pay(-it[1]); own.push(b); A.sfx()?.chip(); A.toast(`🛍️ ${it[0]} 샀어요 (-${won(it[1])})`, 'minus'); } D[a] = b; if (die) S.dice(); A.pushPresence();
