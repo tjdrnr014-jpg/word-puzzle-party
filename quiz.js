@@ -12,9 +12,9 @@
   const TOPICS = Object.keys(G), SPECIALS = Object.keys(X.EXTRA), ALL_TOPICS = TOPICS.concat(SPECIALS);
   const LEVELS = [null,
     { name: '새싹', words: 6, size: 7, decoy: 2, cho: 0, max: 4 },
-    { name: '보통', words: 8, size: 8, decoy: 4, cho: 1, max: 5 },
-    { name: '고수', words: 10, size: 9, decoy: 6, cho: 2, max: 6 },
-    { name: '달인', words: 13, size: 10, decoy: 8, cho: 3, max: 6 }];
+    { name: '보통', words: 8, size: 8, decoy: 4, cho: 0, max: 5 },
+    { name: '고수', words: 10, size: 9, decoy: 6, cho: 0, max: 6 },
+    { name: '달인', words: 13, size: 10, decoy: 8, cho: 0, max: 6 }];
 
   const WHERE = {}; // 낱말 → [주제, 갈래]
   const BY_TOPIC = {}; // 주제 → 낱말들
@@ -44,7 +44,7 @@
   // 답 하나의 문제: { tag: 문제 종류, text, cat: 갈래 }
   function clue(w, topic, lv) {
     if (SPECIAL[topic] && SPECIAL[topic][w]) return { tag: topic, text: SPECIAL[topic][w], cat: topic };
-    const wh = WHERE[w], cat = wh ? wh[1] : '';
+    const cat = groupIn(w, topic);
     if (lv === 1 && EMO[w] && hash(w) % 3 === 0) return { tag: '그림', text: EMO[w], cat, big: true };
     if (C.CLUES[w]) return { tag: '뜻풀이', text: C.CLUES[w], cat: lv <= 2 ? cat : '' };
     for (const t of SPECIALS) if (SPECIAL[t][w]) return { tag: t, text: SPECIAL[t][w], cat: t };
@@ -52,7 +52,9 @@
   }
   const clued = w => !!C.CLUES[w];
   const isHard = w => C.HARD_WORDS.has(w);
-  const meaning = w => C.CLUES[w] || (SPECIALS.map(t => SPECIAL[t][w]).find(Boolean) || '').replace(/○/g, '') || (WHERE[w] ? WHERE[w].join(' · ') : '');
+  const meaning = w => C.CLUES[w] || (SPECIALS.map(t => SPECIAL[t][w]).find(Boolean) || '').replace(/○+/, w).replace(/○/g, '') || (WHERE[w] ? WHERE[w].join(' · ') : '');
+  // 그 주제 안에서의 갈래. 여러 주제에 나오는 낱말은 이번 주제의 갈래를 먼저 쓴다
+  const groupIn = (w, topic) => (G[topic] && Object.keys(G[topic]).find(g => G[topic][g].trim().split(/\s+/).includes(w))) || (WHERE[w] ? WHERE[w][1] : '');
   const topicOf = w => WHERE[w] ? WHERE[w][0] : SPECIALS.find(t => SPECIAL[t][w]) || '';
 
   // 난이도에 맞는 낱말 모음 { main: 뜻풀이 있는 낱말, cho: 초성 문제로 낼 낱말, fill: 모자랄 때 빌려 올 낱말 }
@@ -130,8 +132,8 @@
   function cross(seed, lv, topic, avoid) {
     const P = pools(topic, lv, avoid), L = LEVELS[lv];
     let best = null;
-    for (let a = 0; a < 24; a++) {
-      const p = buildOnce(rng(seed + a * 977), lv, P, a >= 10);
+    for (let a = 0; a < 70; a++) { // 되도록 고른 주제의 낱말만으로 채우고, 정 안 되면 다른 주제에서 빌린다
+      const p = buildOnce(rng(seed + a * 977), lv, P, a >= 55);
       if (!best || p.words.length > best.words.length) best = p;
       if (best.words.length >= L.words) break;
     }
@@ -327,6 +329,6 @@
     return { m: ['block', 'cross', 'wheel', 'block', 'find', 'group', 'cross', 'block', 'wheel', 'boss'][n % 10], lv: n < 10 ? 1 : n < 24 ? 2 : n < 38 ? 3 : 4, topic: n % 5 === 4 ? '' : n % 22 === 21 ? '사자성어' : TOPICS[(n * 7 + 3) % TOPICS.length], seed: 90001 + n * 7919 };
   }
 
-  const api = { given, blocks, wheel, groups, spells, matches, SPELL_COUNT: SP.length, VER, G, ICON, TOPICS, SPECIALS, ALL_TOPICS, LEVELS, BY_TOPIC, WORD_COUNT, CLUE_COUNT, SIX, STOPS, stage, rng, shuffle, hash, chosung, jamo, clue, clued, isHard, meaning, topicOf, groupOf: w => WHERE[w] ? WHERE[w][1] : '', cross, pack, unpack, tray, questions, findGrid, todayWord, judge, heads, chainDict };
+  const api = { given, blocks, wheel, groups, spells, matches, SPELL_COUNT: SP.length, VER, G, ICON, TOPICS, SPECIALS, ALL_TOPICS, LEVELS, BY_TOPIC, WORD_COUNT, CLUE_COUNT, SIX, STOPS, stage, rng, shuffle, hash, chosung, jamo, groupIn, clue, clued, isHard, meaning, topicOf, groupOf: w => WHERE[w] ? WHERE[w][1] : '', cross, pack, unpack, tray, questions, findGrid, todayWord, judge, heads, chainDict };
   if (req) module.exports = api; else root.QZ = api;
 })(typeof window !== 'undefined' ? window : globalThis);
