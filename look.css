@@ -146,6 +146,34 @@ body.looking #chat{display:none}
 .emogrid .av-svg{aspect-ratio:1;height:auto;max-width:60px}
 .nx.lobby .gamerow{grid-template-columns:repeat(6,minmax(0,1fr))}.nx.lobby:has(.gamerow) .nx-scene{display:none}
 
+/* 같이할 때 쓰는 돈 (pot.js) */
+.pot-row button{display:flex;align-items:center;gap:8px;background:#fff3bf;border-radius:10px;height:34px;padding:0 6px 0 12px;font:16px "Jua";color:var(--ink)}
+.pot-row i{font:13px "Jua";font-style:normal;background:var(--gold);border-radius:8px;padding:4px 8px}
+.pot-note{margin:0;background:#fff;border-radius:14px;padding:9px 12px;text-align:center;font:15px "Jua";color:var(--ink)}
+.pot-note b{font-weight:400;color:var(--p0)}
+.pot-note.bust{background:#fff0f0;color:#c92a2a}
+.nx-p .pot-tag{flex:none;margin-bottom:2px;background:var(--gold);color:var(--ink);border-radius:99px;padding:1px 8px;font:12.5px "Jua";font-style:normal;white-space:nowrap}
+.nx-p .pot-tag.bust{background:#495057;color:#fff}
+.pot-watch{position:fixed;left:50%;bottom:calc(10px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:30;background:rgba(24,32,63,.88);color:#fff;border-radius:99px;padding:7px 16px;font:15px "Jua";white-space:nowrap;pointer-events:none}
+.pot-modal h2{margin:0 0 10px}
+.pot-last{margin:0 0 10px;background:#fff3bf;border-radius:14px;padding:10px;text-align:center;font:16px/1.45 "Jua"}
+.pot-own,.pot-fix{display:block;width:100%;text-align:left;background:#fff;border:3px solid #e1e5f5;border-radius:16px;padding:10px 12px;margin-bottom:8px}
+.pot-own.on,.pot-fix.on{border-color:var(--p0)}
+.pot-own b,.pot-fix>b{display:block;font:18px "Jua";font-weight:400}
+.pot-own small,.pot-fix>small{display:block;font-size:13px;line-height:1.4;color:var(--muted)}
+.pot-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:8px}
+.pot-grid button{height:38px;border-radius:10px;background:#e4e8f8;font:16px "Jua"}
+.pot-grid button.on{background:var(--p0);color:#fff}
+.pot-in{display:flex;align-items:center;gap:6px;margin-top:8px;font:15px "Jua"}
+.pot-in input{flex:1;min-width:0;height:38px;border:2px solid #d5daf0;border-radius:10px;padding:0 10px;font:16px "Jua";text-align:right}
+.pot-in button{height:38px;border-radius:10px;background:var(--gold);padding:0 14px;font:15px "Jua"}
+.pot-list{background:#fff;border-radius:14px;padding:8px 12px;margin-bottom:8px}
+.pot-list p{display:flex;justify-content:space-between;margin:0;font:15px/1.7 "Jua"}
+.pot-list b{font-weight:400;color:var(--p0)}
+.pot-list b.bust{color:#c92a2a}
+.pot-modal .btn{margin:4px 0 10px;font-size:19px;height:50px}
+@media(max-height:700px){.stake-card{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px}.stake-card .cpu-row{flex:1 0 100%}.stake-card .stake-row{margin:0;padding:0;border:0;gap:6px}.stake-card .stake-ctrl{gap:2px}.stake-card output{min-width:70px}.stake-card .pot-row span,.stake-card .pot-row i{display:none}.stake-card .pot-row button{padding:0 10px;font-size:15px}.stake-card .pot-row button:before{content:"💰"}}
+
 /* 접속자 현황 */
 .fr{flex:none;display:flex;align-items:center;gap:8px;background:rgba(255,255,255,.95);border-radius:16px;padding:4px 5px 4px 11px;box-shadow:0 4px 0 rgba(12,36,110,.35)}
 .fr h2{flex:none;margin:0;font:15px/1.1 "Jua";display:flex;flex-direction:column;align-items:center}

@@ -60,19 +60,19 @@
   }
   const newId = () => Math.random().toString(36).slice(2, 10);
   function launch(o) {
-    const g = kind(), bingo = g === 'bingo2'; let { m, lv } = o, hs = humans(), pl, sd = null, seed = Math.floor(Math.random() * 1e9); if (!hs.includes(mySlot())) hs.push(mySlot()); hs = [...new Set(hs)].slice(0, 4);
+    const g = kind(), bingo = g === 'bingo2'; let { m, lv } = o, pl, sd = null, seed = Math.floor(Math.random() * 1e9); const st = !(o.stage >= 0) && !o.daily && staked(m); let hs = POT.seats(st, o.ser || o.party); if (!hs) return;
     if (o.stage >= 0) { const s = M.stage(o.stage); m = s.m; lv = s.lv; seed = s.seed; o.boss = s.boss; }
     if (o.daily) { const d = M.today(); seed = d * 7331; m = bingo ? ['word', 'live', 'calc', 'pat', 'live', 'mem', 'word'][d % 7] : 'puz'; lv = bingo ? 2 : 3 + d % 6; }
-    if (bingo) { launchBingo(o, m, lv, hs, seed); return; }
+    if (bingo) { launchBingo(o, m, lv, hs, seed, st); return; }
     if (isPk(g)) {
       if (o.daily) { m = g === 'poker2' ? 'grid' : 'race'; lv = 3; } if (m === 'surv') { lv = Math.min(10, 1 + o.sv); hs = [mySlot()]; } const x = window.ClubPoker.launch(g, o, m, lv, hs, seed);
       const gid = newId(); if (MODES[g][m].t !== 'solo') lv = topLv(gid, x.pl, m, o.stage, lv);
-      start({ gid, kind: g, pl: x.pl, seed, opt: Object.assign({ m, lv, sd: x.pl.map(() => 0), stage: o.stage, daily: o.daily ? 1 : 0, sv: o.sv || 0, stake: A.stakeOf(g), ver: verOf(g) }, x.opt) }); return;
+      start({ gid, kind: g, pl: x.pl, seed, opt: Object.assign({ m, lv, sd: x.pl.map(() => 0), stage: o.stage, daily: o.daily ? 1 : 0, sv: o.sv || 0, pot: POT.spec(st, x.pl), stake: A.stakeOf(g), ver: verOf(g) }, x.opt) }); return;
     }
     if (isTb(g)) {
       if (o.daily) { m = TB.META[g].dm; lv = 4; } if (m === 'surv') { lv = Math.min(10, 1 + o.sv); hs = [mySlot()]; } const x = TB.launch(g, o, m, lv, hs);
       const gid = newId(); if (!MODES[g][m].solo) lv = topLv(gid, x.pl, m, o.stage, lv);
-      start({ gid, kind: g, pl: x.pl, seed, opt: Object.assign({ m, lv, sd: x.sd, stage: o.stage, daily: o.daily ? 1 : 0, sv: o.sv || 0, stake: A.stakeOf(g), ver: verOf(g) }, x.opt) }); return;
+      start({ gid, kind: g, pl: x.pl, seed, opt: Object.assign({ m, lv, sd: x.sd, stage: o.stage, daily: o.daily ? 1 : 0, sv: o.sv || 0, pot: POT.spec(st, x.pl), stake: A.stakeOf(g), ver: verOf(g) }, x.opt) }); return;
     }
     const D = MODES[g][m], how = o.stage >= 0 && D.pl === 2 ? 'co' : D.pl;
     if (m === 'surv') lv = Math.min(10, 1 + o.sv);
@@ -89,16 +89,16 @@
     const ser = !o.stage || o.stage < 0 ? D.bo && o.bo && !hs.some(isCpu) && pl.length === 2 && how === 2 ? o.ser || { r: 0, w: [0, 0] } : null : null;
     if (ser && o.ser && Q) ser.w = pl.map(s => Q.serW[s] || 0);
     const gid = newId(); lv = topLv(gid, pl, m, o.stage, lv);
-    start({ gid, kind: g, pl, seed, opt: { m, lv, sd, stage: o.stage, daily: o.daily ? 1 : 0, sv: o.sv || 0, ser, stake: A.stakeOf(g), ver: R.VER } });
+    start({ gid, kind: g, pl, seed, opt: { m, lv, sd, stage: o.stage, daily: o.daily ? 1 : 0, sv: o.sv || 0, ser, pot: POT.spec(st, pl), stake: A.stakeOf(g), ver: R.VER } });
   }
-  function launchBingo(o, m, lv, hs, seed) {
+  function launchBingo(o, m, lv, hs, seed, st) {
     let party = o.party || null; const B = window.ClubBingo; if (m === 'party') { if (!party) party = { r: 0, tot: {} }; m = B.ROUNDS[party.r]; }
     const D = MODES.bingo2[m], pl = hs.slice(), coop = D.co || o.stage >= 0 || o.daily; if (!coop || m === 'land' || m === 'call') for (let i = 0; pl.length < (hs.length > 1 ? 2 : 3) && i < 2; i++) pl.push(90 + i);
-    start({ gid: Math.random().toString(36).slice(2, 10), kind: 'bingo2', pl, seed, opt: { m, lv, sd: pl.map((_, i) => i), stage: o.stage, daily: o.daily ? 1 : 0, ln: o.ln, cards: D.cards && !coop ? o.cards : 1, calm: M.d.calm && coop ? 1 : 0, party, stake: A.stakeOf('bingo2'), ver: window.BINGO.VER } });
+    start({ gid: Math.random().toString(36).slice(2, 10), kind: 'bingo2', pl, seed, opt: { m, lv, sd: pl.map((_, i) => i), stage: o.stage, daily: o.daily ? 1 : 0, ln: o.ln, cards: D.cards && !coop ? o.cards : 1, calm: M.d.calm && coop ? 1 : 0, party, pot: POT.spec(st, pl), stake: A.stakeOf('bingo2'), ver: window.BINGO.VER } });
   }
   function clean(raw) { // 받은 판 정보를 믿지 않고 하나씩 확인한다
     const o = raw && raw.opt; if (!o || !isClub(raw.kind) || !Object.hasOwn(MODES[raw.kind], o.m) || o.m === 'party' || !Array.isArray(raw.pl) || !Array.isArray(o.sd)) return null;
-    const pl = raw.pl.slice(0, 6).map(x => int(x, 0, 94)), s = { gid: String(raw.gid).slice(0, 16), kind: raw.kind, pl, seed: +raw.seed | 0, opt: { m: o.m, lv: int(o.lv, 1, lvMax(raw.kind)), sd: pl.map((_, i) => int(o.sd[i], 0, 3)), stage: Number.isInteger(o.stage) && o.stage >= 0 ? Math.min(o.stage, 9999) : -1, daily: o.daily ? 1 : 0, sv: int(o.sv, 0, 999), ser: null, ln: [1, 3, 5].includes(o.ln) ? o.ln : 3, cards: [1, 2, 4].includes(o.cards) ? o.cards : 1, calm: o.calm ? 1 : 0, party: null, stake: int(o.stake, 0, 100000), ver: int(o.ver) } };
+    const pl = raw.pl.slice(0, 6).map(x => int(x, 0, 94)), s = { gid: String(raw.gid).slice(0, 16), kind: raw.kind, pl, seed: +raw.seed | 0, opt: { m: o.m, lv: int(o.lv, 1, lvMax(raw.kind)), sd: pl.map((_, i) => int(o.sd[i], 0, 3)), stage: Number.isInteger(o.stage) && o.stage >= 0 ? Math.min(o.stage, 9999) : -1, daily: o.daily ? 1 : 0, sv: int(o.sv, 0, 999), ser: null, ln: [1, 3, 5].includes(o.ln) ? o.ln : 3, cards: [1, 2, 4].includes(o.cards) ? o.cards : 1, calm: o.calm ? 1 : 0, party: null, pot: POT.clean(o.pot, pl), stake: int(o.stake, 0, 100000), ver: int(o.ver) } };
     if (new Set(pl).size !== pl.length || !pl.length) return null;
     if (isPk(raw.kind)) { Object.assign(s.opt, window.ClubPoker.clean(o, pl)); if (MODES[raw.kind][o.m].t !== 'solo' && (pl.length < 2 || s.opt.kc.length !== pl.length || s.opt.kc.some(x => x < 1))) return null; }
     if (isTb(raw.kind) && !MODES[raw.kind][o.m].solo && MODES[raw.kind][o.m].pl !== 'co' && pl.length < 2) return null;
@@ -138,6 +138,7 @@
       const cpu = Q.pl.some(isCpu), n = Q.pl.length, unit = Q.g === 'bingo2' ? 10000 : 5000, puz = Q.m === 'puz', pm = Q.run.money ? Q.run.money() : null; let paid = 0; // paid: 판마다 이미 주고받은 돈
       M.count(draw0 && !Q.co ? 'draws' : Q.good ? 'wins' : 'loses');
       if (pm) { Q.delta = pm.show; paid = pm.show - pm.pay; if (Q.good && Q.pl.filter(s => !isCpu(s)).length > 1) M.count('human'); }
+      else if (o.pot) { Q.delta = POT.gain(o.pot, Q.pl, Q.wins, o.stake, me); if (Q.good) M.count('human'); }
       else if (versus()) { const w = Q.wins.length; if (w && w < n) Q.delta = Q.good ? Math.round(o.stake * (n - w) / w) : -o.stake; if (Q.good) M.count('human'); }
       else if (Q.good) Q.delta = puz ? Q.pn * 2000 * Math.ceil(Q.lv / 2) : unit * Q.lv; if (!puz && Q.good) M.count(Q.m + 'win');
       if (o.stage >= 0 && Q.good) {
@@ -147,7 +148,7 @@
       } else if (o.stage >= 0) M.g.streak = 0;
       if (o.daily && Q.good) { M.count('daily'); const v = M.attend(); if (v) { Q.delta += v; Q.bonus.push(`🏆 오늘의 트로피! ${M.g.att.run}일째 +${M.won(v)}`); } }
       if (Q.m === 'surv') { const k = o.sv + (Q.good ? 1 : 0); if (Q.good) Q.bonus.push(`🔥 ${k}연승! ${own(Q.g) ? `다음은 ${Math.min(10, k + 1)}단계 실력이에요` : `다음 상대는 ${M.FOES[Math.min(9, k)].join(' ')}`}`); if (M.best('surv', k) && k > 1) Q.bonus.push('새 최고 연승 기록이에요!'); }
-      Q.run.record(Q); M.score((Q.good ? 100 : 20) * Math.ceil(Q.lv / 2) + pts); if (Q.delta - paid) M.pay(Q.delta - paid); M.save();
+      Q.run.record(Q); M.score((Q.good ? 100 : 20) * Math.ceil(Q.lv / 2) + pts); if (o.pot) POT.pay(o.pot, Q.delta - paid, Q.bonus); else if (Q.delta - paid) M.pay(Q.delta - paid); M.save();
     }
     if (mid) { Q.nextAt = now() + 7000; Q.next = () => o.ser ? launch({ m: Q.m, lv: Q.lv, bo: 1, stage: -1, ser: { r: o.ser.r + 1, w: [0, 0] } }) : launch({ m: 'party', lv: Q.lv, stage: -1, ln: 3, cards: 1, party: { r: o.party.r + 1, tot: Q.tot } }); }
     A.pushPresence(); draw(); setTimeout(() => { if (Q === q) { Q.shown = true; draw(); } }, delay);
@@ -417,7 +418,7 @@
       window.ClubBingo.init(x); window.ClubPoker.init(x); TB.init(x);
       A.app.addEventListener('click', e => { const t = e.target.closest('[data-b],[data-c]'); if (!t || t.disabled) return; if (t.dataset.c != null) { if (e.detail === 0 && Q && S().screen === 'club') Q.run.tapCell(+t.dataset.c, +t.dataset.k || 0); return; } const [k, a, b] = t.dataset.b.split(':'); click(k, a, b); });
     },
-    isClub, MODES, hostStart, follow, drop, merge, render, optionCard, sheets, stakeCard, clean, presence: () => Q.run.presence(), meta: M.presence, hostOpt: () => { const q = opt(); return { m: q.m, lv: q.lv }; },
+    isClub, MODES, staked, hostStart, follow, drop, merge, render, optionCard, sheets, stakeCard, clean, presence: () => Q.run.presence(), meta: M.presence, hostOpt: () => { const q = opt(); return { m: q.m, lv: q.lv }; },
     learn: () => { if (O() && isClub(O().kind)) M.learn(O().peers); }, closeSheet() { if (!S().csheet) return false; S().csheet = ''; return true; }, _q: () => Q
   };
   const disc = (x, y, r, a, b) => `<circle cx="${x}" cy="${y + 1.5}" r="${r}" fill="${b}"/><circle cx="${x}" cy="${y}" r="${r}" fill="${a}"/>`, svg = s => `<svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true">${s}</svg>`;

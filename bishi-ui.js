@@ -21,7 +21,7 @@
   const O = () => A.O(), S = () => A.S(), sfx = () => A.sfx(), now = () => Date.now(), int = (v, a = 0, b = 1e9) => Math.max(a, Math.min(b, Math.floor(+v) || 0));
   const opt = () => { const o = A.store.get('bishiOpt', {}) || {}; return { m: PICKABLE.includes(o.m) ? o.m : 'cup', lv: int(o.lv || 1, 1, 4), n: ROUNDS.includes(o.n) ? o.n : 5, cpu: int(o.cpu == null ? 2 : o.cpu, 0, 3), one: BY[o.one] ? o.one : 'balloon' }; };
   const setOpt = o => { A.store.set('bishiOpt', Object.assign(opt(), o)); if (O() && O().host) A.pushPresence(); };
-  const humans = () => A.players().map(p => p.presence.s).filter(s => s >= 0 && s < 4), multi = () => humans().length > 1, isCpu = s => s >= 90, mySlot = () => O().slot;
+  const humans = () => A.players().map(p => p.presence.s).filter(s => s >= 0 && s < 4), multi = () => humans().length > 1, isCpu = s => s >= 90, mySlot = () => POT.seatIn(Q); // 구경하면 -1
   const nm = s => { if (!Q) return A.nameOf(s); if (isCpu(s) || !Q.nm[s] || humans().includes(s)) Q.nm[s] = A.nameOf(s); return Q.nm[s]; }; // 나간 사람의 이름도 끝까지 기억한다
   const co = () => !!MODES[Q.o.m].co, cupLike = m => ['cup', 'pick', 'turbo', 'team'].includes(m);
 
@@ -32,23 +32,24 @@
     launch(Object.assign({ m: q.m, lv: q.lv, n: q.n, one: q.one, fl: -1 }, s));
   }
   function launch(o) {
-    let pl = humans(); if (!pl.includes(mySlot())) pl.push(mySlot()); pl = [...new Set(pl)].slice(0, 4); let { m, lv, n, one, fl } = o, seed = Math.floor(Math.random() * 1e9);
+    const st = !MODES[o.m].co, pl = POT.seats(st); if (!pl) return; let { m, lv, n, one, fl } = o, seed = Math.floor(Math.random() * 1e9);
     if (m === 'tower') { const f = B.floor(fl); lv = f.lv; seed = f.seed; n = 3; } else if (m === 'daily') { const d = M.daily(); lv = d.lv; seed = d.seed; n = 5; } else if (m === 'heart') n = 60; else if (m === 'one') n = 1;
     if (!MODES[m].co) { const want = m === 'team' ? 4 : pl.length > 1 ? 0 : 1 + Math.max(m === 'pick' ? 1 : 0, opt().cpu); for (let i = 0; pl.length < want; i++) pl.push(90 + i); }
-    start({ gid: Math.random().toString(36).slice(2, 10), kind: 'bishi', pl, seed, opt: { m, lv, n, one, fl, pen: M.d.pen, stake: A.stakeOf('bishi'), ver: B.VER } });
+    start({ gid: Math.random().toString(36).slice(2, 10), kind: 'bishi', pl, seed, opt: { m, lv, n, one, fl, pen: M.d.pen, stake: A.stakeOf('bishi'), pot: POT.spec(st, pl), ver: B.VER } });
   }
   function clean(raw) { // 받은 판 정보를 믿지 않고 하나씩 확인한다
     const o = raw && raw.opt; if (!o || !Object.keys(MODES).includes(o.m) || !Array.isArray(raw.pl)) return null;
-    return { gid: String(raw.gid).slice(0, 16), kind: 'bishi', pl: [...new Set(raw.pl.slice(0, 4).map(x => int(x, 0, 99)))], seed: +raw.seed | 0, opt: { m: o.m, lv: int(o.lv, 1, 4), n: int(o.n, 1, 60), one: Object.keys(BY).includes(o.one) ? o.one : 'balloon', fl: Number.isInteger(o.fl) && o.fl >= 0 ? Math.min(o.fl, 9999) : -1, pen: o.pen ? 1 : 0, stake: int(o.stake, 0, 10000), ver: int(o.ver) } };
+    const pl = [...new Set(raw.pl.slice(0, 4).map(x => int(x, 0, 99)))];
+    return { gid: String(raw.gid).slice(0, 16), kind: 'bishi', pl, seed: +raw.seed | 0, opt: { m: o.m, lv: int(o.lv, 1, 4), n: int(o.n, 1, 60), one: Object.keys(BY).includes(o.one) ? o.one : 'balloon', fl: Number.isInteger(o.fl) && o.fl >= 0 ? Math.min(o.fl, 9999) : -1, pen: o.pen ? 1 : 0, stake: int(o.stake, 0, 10000), pot: POT.clean(o.pot, pl), ver: int(o.ver) } };
   }
   function follow(raw) {
-    const s = clean(raw); if (!s || Q && Q.gid === s.gid || !s.pl.includes(mySlot())) return false;
+    const s = clean(raw); if (!s || Q && Q.gid === s.gid || !s.opt.pot && !s.pl.includes(O().slot)) return false;
     if (s.opt.ver !== B.VER) A.toast('방장과 앱 버전이 달라요. 새로고침해 주세요', 'warn'); start(s); return true;
   }
   function start(raw) {
-    const spec = clean(raw); if (!spec) return; drop(); A.clearGames(); const o = spec.opt, m = o.m, me = mySlot();
+    const spec = clean(raw); if (!spec) return; drop(); A.clearGames(); const o = spec.opt, m = o.m, me = POT.seatIn({ o, pl: spec.pl });
     Q = O().bishi = { spec, gid: spec.gid, o, pl: spec.pl, seed: spec.seed, N: o.n, r: 0, ph: 'count', at: now(), vals: {}, live: {}, pk: {}, nm: {}, seq: m === 'one' ? [o.one] : m === 'tower' ? B.floor(o.fl).g : m === 'daily' ? B.order(spec.seed, 5) : m === 'pick' ? B.order(spec.seed, 1) : B.order(spec.seed, o.n), presses: 0, over: false, shown: false, pops: [], bits: [], log: [] };
-    Q.pl.forEach(s => { Q.vals[s] = []; }); Q.pl.forEach(nm); Q.avs = [me, ...Q.pl.filter(s => s !== me)]; while (Q.avs.length < 4) Q.avs.push(90 + Q.avs.length); ART.warm(Q.avs.map(A.avOf)); Q.av = Q.avs.map(A.avOf);
+    Q.pl.forEach(s => { Q.vals[s] = []; }); Q.pl.forEach(nm); Q.avs = [me, ...Q.pl.filter(s => s !== me)].filter(s => s >= 0); while (Q.avs.length < 4) Q.avs.push(90 + Q.avs.length); ART.warm(Q.avs.map(A.avOf)); Q.av = Q.avs.map(A.avOf);
     S().screen = 'bishi'; S().bsheet = ''; if (!M.d.seen[m]) { M.d.seen[m] = 1; M.save(); if (!multi()) S().bsheet = 'how'; }
     Q.iv = setInterval(tick, 50); Q.last = performance.now(); const q = Q, loop = t => { if (Q !== q) return; frame(t); q.raf = requestAnimationFrame(loop); }; q.raf = requestAnimationFrame(loop); M.bgm(true); merge(); A.pushPresence(); A.render(); CPU.tell(A.toast, Q.gid, Q.pl, A.nameOf);
   }
@@ -140,7 +141,7 @@
         if (cupLike(m)) M.count('cup'); if (won && !solo && cupLike(m)) { M.count('wins'); if (m === 'team') M.count('team'); if (w[me] === R && R >= 5) M.count('sweep'); }
       }
       if (m === 'heart') { const n = lasted(me, R); M.count('heart', n, true); if (M.top('heart', n)) Q.bonus.push('🎉 가장 오래 버틴 기록!'); } if (m === 'one' && Q.rec) Q.bonus.push('🎉 내 최고 기록!');
-      Q.delta = Math.round(Q.delta / 100) * 100; if (Q.delta) M.pay(Q.delta); M.save();
+      if (Q.o.pot) { Q.delta = POT.gain(Q.o.pot, Q.pl, Q.win || [], Q.o.stake, me); POT.pay(Q.o.pot, Q.delta, Q.bonus); } else { Q.delta = Math.round(Q.delta / 100) * 100; if (Q.delta) M.pay(Q.delta); } M.save();
     }
     if (Q.o.pen && hum.length > 1 && !co() && m !== 'one') { const l = rs.filter(x => here().includes(x.slot)), low = l.length ? l[l.length - 1].k : 0; if (l.length > 1 && l[0].k !== low) { Q.pen = { who: l.filter(x => x.k === low).map(x => x.slot), t: PEN[Math.abs(Q.seed) % PEN.length] }; if (Q.pen.who.includes(me)) M.count('pen'); } }
     Q.over = true; M.bgm(false); go('over'); const q = Q; setTimeout(() => { if (Q === q) { q.shown = true; A.render(); } }, 350);
@@ -185,7 +186,7 @@
   }
   function screen() { // 화면 위에 덮는 카드: 게임 소개, 판 결과, 고르기
     const G = BY[Q.seq[Q.r]], ov = root.querySelector('.bs-over'), last = cupLike(Q.o.m) && Q.r === Q.N - 1; let h = '', cls = Q.ph;
-    if (Q.ph === 'intro') { const best = M.d.best[G.id + lvOf(Q.r)]; h = `<div class="bs-in c-${G.c}"><small>${B.CATS[G.c][1]} ${B.CATS[G.c][0]}</small><b class="em">${G.i}</b><h2>${G.n}</h2><p>${G.d}</p>${Q.o.m === 'heart' ? `<strong>목표 ${B.text(G.id, target(Q.r))}</strong>` : last && Q.N > 1 ? '<strong>마지막 판! 점수 두 배</strong>' : best != null ? `<em>내 최고 ${B.text(G.id, best)}</em>` : '<em>처음 하는 게임이에요</em>'}</div>${Q.sit ? '<div class="bs-sit">하트가 없어서 구경해요</div>' : ''}`; labels(G.b); }
+    if (Q.ph === 'intro') { const best = M.d.best[G.id + lvOf(Q.r)]; h = `<div class="bs-in c-${G.c}"><small>${B.CATS[G.c][1]} ${B.CATS[G.c][0]}</small><b class="em">${G.i}</b><h2>${G.n}</h2><p>${G.d}</p>${Q.o.m === 'heart' ? `<strong>목표 ${B.text(G.id, target(Q.r))}</strong>` : last && Q.N > 1 ? '<strong>마지막 판! 점수 두 배</strong>' : best != null ? `<em>내 최고 ${B.text(G.id, best)}</em>` : '<em>처음 하는 게임이에요</em>'}</div>${Q.sit ? `<div class="bs-sit">${mySlot() < 0 ? '이번 판은' : '하트가 없어서'} 구경해요</div>` : ''}`; labels(G.b); }
     else if (Q.ph === 'wait') h = `<div class="bs-end">${Q.sit ? '친구들이 하는 중…' : '끝!'}</div>`;
     else if (Q.ph === 'res') { h = resCard(); labels(inGame().length < 2 ? ['', '다음', ''] : ['', '', '']); }
     else if (Q.ph === 'pick') { const me = Q.who === mySlot(); h = `<div class="bs-pick"><p>${face(Q.who, 6)}<span><b>${esc(nm(Q.who))}</b>${me ? '님, 다음 게임을 골라요!' : '님이 고르는 중…'}</span></p><div>${Q.ch.map((id, i) => `<span class="c${i}${Q.kk === i ? ' on' : Q.kk != null ? ' off' : ''}"><b>${BY[id].i}</b>${BY[id].n}<small>${B.CATS[BY[id].c][0]}</small></span>`).join('')}</div><i class="bs-left"></i></div>`; labels(me ? ['이거!', '이거!', '이거!'] : ['', '', '']); }
@@ -217,7 +218,7 @@
   function result() {
     const rs = Q.rows, me = mySlot(), solo = rs.length < 2, c = co(), m = Q.o.m, mine = rs.find(r => r.me), kind = !mine ? null : c ? (Q.stars ? 'win' : 'lose') : solo ? 'win' : !Q.win ? (m === 'team' || mine.k === rs[0].k ? 'draw' : 'lose') : Q.win.includes(me) ? 'win' : 'lose';
     if (kind && !Q.sfx) { Q.sfx = true; A.playResultFX(kind, A.myChar()); }
-    const gr = solo && !c && m !== 'heart' ? B.grade(Q.x) : '', head = c || solo ? `<div class="qz-win"><span class="qz-face">${A.faceOf(null, c && !Q.stars ? 2 : 5)}</span><h2>${c ? (Q.stars ? (m === 'tower' ? `${Q.o.fl + 1}층 성공!` : '도전 성공!') : '조금만 더!') : m === 'heart' ? `${lasted(me, Q.r + 1)}판 버텼어요!` : m === 'one' ? rs[0].txt : `평균 ${gr} 등급!`}</h2>${c ? `<p class="qz-stars">${[1, 2, 3].map(i => `<i class="${i <= Q.stars ? 'on' : ''}" style="--i:${i}">★</i>`).join('')}</p><p class="sub">평균 ${Math.round(Q.x * 100)}점 · 목표 ${Math.round(Q.need * 100)}점</p>` : ''}</div>` : A.banner(kind || 'draw');
+    const gr = solo && !c && m !== 'heart' ? B.grade(Q.x) : '', head = c || solo ? `<div class="qz-win"><span class="qz-face">${A.faceOf(null, c && !Q.stars ? 2 : 5)}</span><h2>${c ? (Q.stars ? (m === 'tower' ? `${Q.o.fl + 1}층 성공!` : '도전 성공!') : '조금만 더!') : m === 'heart' ? `${lasted(me, Q.r + 1)}판 버텼어요!` : m === 'one' ? rs[0].txt : `평균 ${gr} 등급!`}</h2>${c ? `<p class="qz-stars">${[1, 2, 3].map(i => `<i class="${i <= Q.stars ? 'on' : ''}" style="--i:${i}">★</i>`).join('')}</p><p class="sub">평균 ${Math.round(Q.x * 100)}점 · 목표 ${Math.round(Q.need * 100)}점</p>` : ''}</div>` : A.banner(kind || 'watch');
     const list = solo ? '' : `${Q.ts ? `<p class="bs-ts"><b class="t0">빨강편 ${Q.ts[0]}</b> : <b class="t1">${Q.ts[1]} 파랑편</b></p>` : ''}<div class="qz-ranks">${rs.map((r, i) => `<div class="rank" style="--pc:${A.colorOf(r.slot)}"><b>${c ? '' : r.tm != null ? (r.tm ? '🔵' : '🔴') : i && r.k === rs[i - 1].k ? '·' : i + 1}</b>${face(r.slot)}<span>${esc(nm(r.slot))}${r.me ? ' (나)' : ''}</span><small>${r.txt}</small></div>`).join('')}</div>`;
     const log = Q.N > 1 && m !== 'heart' ? `<p class="bs-log">${Q.seq.slice(0, Q.r + 1).map((id, r) => { const v = Q.vals[me] ? Q.vals[me][r] || 0 : 0; return `<span title="${BY[id].n}">${BY[id].i}<small class="g${B.grade(X(r, v))}">${solo || c ? B.grade(X(r, v)) : ['1등', '2등', '3등', '4등'][ranks(r).find(x => x.slot === me)?.rank] || '-'}</small></span>`; }).join('')}</p>` : '';
     const h = `<div class="modal qz-modal qz-res bs-fin"><div class="res">${head}${Q.delta ? `<p class="amt ${Q.delta > 0 ? 'plus' : 'minus'}">${A.wonStr(Q.delta)}</p>` : ''}${Q.bonus.map(b => `<p class="qz-bonus">${b}</p>`).join('')}${list}${log}${Q.pen ? `<div class="bs-pen">${face(Q.pen.who[0], 2)}<span><b>${Q.pen.who.map(x => esc(nm(x)) + '님').join(', ')} 벌칙!</b>${Q.pen.t}</span></div>` : ''}<div class="qz-act"><button class="hint" data-bs="sheet:rec">내 기록</button>${O().host ? '<button class="hint" data-bs="sheet:dex">다른 게임 고르기</button>' : ''}</div>${O().host ? '' : '<p class="sub">방장이 다시 시작하면 바로 이어져요.</p>'}<div class="btns"><button class="btn ghost" id="home">대기실</button>${O().host ? `<button class="btn" id="hostGo">${m === 'tower' && Q.stars ? '다음 층' : c && !Q.stars ? '다시 도전' : '한 판 더'}</button>` : ''}</div></div></div>`;
@@ -260,7 +261,7 @@
       addEventListener('keydown', e => { if (!Q || S().screen !== 'bishi' || KEY[e.code] == null || e.repeat || /INPUT|TEXTAREA/.test(document.activeElement?.tagName)) return; e.preventDefault(); press(KEY[e.code], e.code); }); addEventListener('keyup', e => lift(e.code));
       A.app.addEventListener('contextmenu', e => { if (e.target.closest('.bs')) e.preventDefault(); });
     },
-    get active() { return !!Q && !Q.over; }, MODES, hostStart, follow, drop, merge, render, optionCard, sheets, presence, clean, staked: () => true,
+    get active() { return !!Q && !Q.over; }, MODES, hostStart, follow, drop, merge, render, optionCard, sheets, presence, clean, staked: (m = opt().m) => !MODES[m].co,
     learn: () => { if (O() && O().kind === 'bishi') M.learn(O().peers); }, meta: M.presence, hostOpt: () => { const q = opt(); return { m: q.m, lv: q.lv, n: q.n }; },
     closeSheet() { if (!S().bsheet) return false; S().bsheet = ''; return true; }, _q: () => Q
   };

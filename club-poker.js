@@ -53,12 +53,15 @@
     else {
       const want = stage ? Math.max(o.boss ? 2 : 3, hs.length) : D.pl === 'one' ? 2 : D.seats || o.n; if (D.pl === 'one') pl.splice(1); for (let i = 0; pl.length < Math.min(want, D.max || 6); i++) pl.push(90 + (D.pl === 'one' ? o.sv % 5 : i));
       if (D.seats) pl.splice(D.seats); const st = A.stakeOf(g), k = D.stack || 100;
-      kc = pl.map(s => { if (D.t === 'tour' || stage) return 3000; const p = A.players().find(x => x.presence.s === s), w = X.isCpu(s) ? A.econ() && A.econ().getProfile(s).money : s === X.mySlot() ? M.money() : p && p.presence.lk && +p.presence.lk.money; return Math.floor(Math.max(st * Math.min(20, k), Math.min(st * k, Number.isFinite(w) ? w : st * k)) / 10) * 10; });
+      const pot = POT.spec(!stage && D.pl !== 'one', pl);
+      kc = pl.map(s => { if (D.t === 'tour' || stage) return 3000; if (pot) return D.stack ? Math.min(st * k, pot.b[s]) : pot.b[s]; // 금액을 정한 방: 가진 돈을 모두 들고 앉고, 다시 채우지 않는다
+        const p = A.players().find(x => x.presence.s === s), w = X.isCpu(s) ? A.econ() && A.econ().getProfile(s).money : s === X.mySlot() ? M.money() : p && p.presence.lk && +p.presence.lk.money; return Math.floor(Math.max(st * Math.min(20, k), Math.min(st * k, Number.isFinite(w) ? w : st * k)) / 10) * 10; });
     }
     return { pl, opt: { kc, hd: stage ? o.boss ? 10 : 6 : o.hd } };
   }
   function clean(o, pl) { const int = X.int, kc = Array.isArray(o.kc) ? pl.map((_, i) => int(o.kc[i], 0, 1e8)) : []; return { kc, hd: int(o.hd, 1, 60) }; }
-  const fee = () => Q.o.stake * FEE;
+  const fee = () => Q.o.stake * FEE, purse = i => Q.o.pot.b[slot(i)] + Q.net[i], feeOf = i => Q.o.pot ? Math.min(fee(), Q.o.pot.b[slot(i)]) : fee();
+  const pay = n => { if (Q.o.pot) POT.pay(Q.o.pot, n); else M.pay(n); };
   function begin(q) {
     Q = q; if (q.D.t === 'solo') { S.begin(q); return; }
     const n = q.pl.length; Object.assign(q, { cash: q.D.t === 'cash' && q.o.stage < 0, tour: q.D.t === 'tour' || q.o.stage >= 0, net: Array(n).fill(0), bust: Array(n).fill(0), ko: Array(n).fill(0), paidNet: Array(n).fill(0), hist: [], emo: null, emSeen: {}, away: {}, big: null, sel: [], pre: '' });
@@ -107,7 +110,7 @@
 
   // ---------- 한 판의 끝: 칩과 돈, 기록 ----------
   function payUp() { // 진짜 돈 놀이는 판마다 바로 주고받는다
-    if (!Q.cash) return; Q.pl.forEach((s, i) => { const d = Q.net[i] - Q.paidNet[i]; if (!d) return; Q.paidNet[i] = Q.net[i]; if (i === me()) M.pay(d); else if (X.isCpu(s) && A.econ()) A.econ().applyDelta(A.econ().getProfile(s), d); });
+    if (!Q.cash) return; Q.pl.forEach((s, i) => { const d = Q.net[i] - Q.paidNet[i]; if (!d) return; Q.paidNet[i] = Q.net[i]; if (i === me()) pay(d); else if (Q.o.pot) { if (X.isCpu(s)) POT.payCpu(Q.o.pot, s, d); } else if (X.isCpu(s) && A.econ()) A.econ().applyDelta(A.econ().getProfile(s), d); });
   }
   function settle() {
     if (Q.stl || !Q.st.over) return; const st = Q.st, res = st.res, i = me(); Q.stl = true; Q.net = Q.net.map((x, k) => x + st.chips[k] - Q.base[k]);
@@ -116,12 +119,12 @@
     if (i < 0 || !(Q.base[i] > 0)) return; M.count('hands'); M.score(5);
     const won = st.chips[i] - Q.base[i], ev = st.r.ev, top = !st.fold[i] && ['kr', 'std'].includes(ev) && !st.r.jk && st.hands[i].length + st.board.length >= 5 ? P.catOf(res.v ? res.v[i] : P.val(st.r, st.hands[i], st.board), ev) : -1;
     if (won > 0) { M.count('pots'); if (Q.cash) M.best('pot', won); if (res.fold) M.count('steal'); if (st.act[i] && st.act[i][0] === '올인' || st.chips[i] - won === 0) M.count('allin'); if (top >= 0 && !res.fold) { M.count('c' + top); M.best('hand', res.v[i]); if (!Q.big || res.v[i] > Q.big.v) Q.big = { v: res.v[i], cards: P.best5(st, i), nm: P.label(st, i) }; } }
-    const jp = Q.cash && (Q.cfg.rule === 'std' || Q.cfg.rule === 'he') && !res.fold; if (Q.cash) { M.d.jack = Math.min(5e7, M.d.jack + 2000); if (jp && top >= 7) { const roy = top === 8 && P.digit(res.v[i], 0) >= 12 && P.label(st, i) === '로열 플러시', v = Math.round(M.d.jack * (roy ? 1 : top === 8 ? .3 : .05) / 1000) * 1000; M.d.jack = Math.max(1e6, M.d.jack - v); M.pay(v); Q.jp = (Q.jp || 0) + v; M.count('jack'); A.toast(`🎰 잭팟! ${P.label(st, i)} +${M.won(v)}`, 'plus'); X.sfx()?.winFanfare(); } }
+    const jp = Q.cash && !Q.o.pot && (Q.cfg.rule === 'std' || Q.cfg.rule === 'he') && !res.fold; if (Q.cash) { M.d.jack = Math.min(5e7, M.d.jack + 2000); if (jp && top >= 7) { const roy = top === 8 && P.digit(res.v[i], 0) >= 12 && P.label(st, i) === '로열 플러시', v = Math.round(M.d.jack * (roy ? 1 : top === 8 ? .3 : .05) / 1000) * 1000; M.d.jack = Math.max(1e6, M.d.jack - v); M.pay(v); Q.jp = (Q.jp || 0) + v; M.count('jack'); A.toast(`🎰 잭팟! ${P.label(st, i)} +${M.won(v)}`, 'plus'); X.sfx()?.winFanfare(); } }
     M.save();
   }
   const alive = c => c.map((x, i) => x > 0 ? i : -1).filter(i => i >= 0);
-  function ended() { const st = Q.st, a = alive(st.chips); if (Q.cash) return Q.h + 1 >= Q.o.hd; return a.length < 2 || !a.some(i => !cpu(i)) || Q.o.stage >= 0 && Q.h + 1 >= Q.o.hd; }
-  function advance() { const c = Q.st.chips.slice(); if (Q.cash) c.forEach((x, i) => { if (Q.D.stack || x < Q.o.stake) c[i] = Math.max(Q.o.kc[i], Q.o.stake * 20 > Q.o.kc[i] && !Q.D.stack ? Q.o.stake * 20 : Q.o.kc[i]); }); hand(Q.h + 1, c); A.pushPresence(); X.draw(); }
+  function ended() { const st = Q.st, a = alive(st.chips); if (Q.cash) return Q.h + 1 >= Q.o.hd || !!Q.o.pot && Q.pl.filter((s, i) => !cpu(i) && Q.o.pot.b[s] + Q.net[i] + (Q.stl ? 0 : st.chips[i] - Q.base[i]) > 0).length < 2; return a.length < 2 || !a.some(i => !cpu(i)) || Q.o.stage >= 0 && Q.h + 1 >= Q.o.hd; }
+  function advance() { const c = Q.st.chips.slice(); if (Q.o.pot && Q.cash) c.forEach((_, i) => { c[i] = Q.D.stack ? Math.min(Q.D.stack * Q.o.stake, purse(i)) : purse(i); }); else if (Q.cash) c.forEach((x, i) => { if (Q.D.stack || x < Q.o.stake) c[i] = Math.max(Q.o.kc[i], Q.o.stake * 20 > Q.o.kc[i] && !Q.D.stack ? Q.o.stake * 20 : Q.o.kc[i]); }); hand(Q.h + 1, c); A.pushPresence(); X.draw(); }
   const place = () => Q.pl.map((_, i) => i).sort((a, b) => Q.cash ? Q.net[b] - Q.net[a] : Q.st.chips[b] - Q.st.chips[a] || Q.bust[b] - Q.bust[a] || Q.base[b] - Q.base[a]);
   function finishAll() {
     const l = place(); let w, stars = 1; if (Q.cash) w = Q.pl.filter((_, i) => Q.net[i] > 0); else if (Q.o.stage >= 0) { const c = Q.st.chips, top = l[0], ok = !cpu(top) || l.some(i => !cpu(i) && c[i] === c[top]); w = ok ? Q.pl.filter(s => !X.isCpu(s)) : [-1]; stars = c[top] >= 6000 ? 3 : c[top] >= 4500 ? 2 : 1; } else w = [Q.pl[l[0]]];
@@ -130,9 +133,9 @@
   function money() { // 끝날 때 정산. show 는 화면에 보일 돈, pay 는 이제 줄 돈
     if (!table()) return null; const i = me(); if (i < 0) return { show: 0, pay: 0 }; if (Q.cash) return { show: Q.net[i], pay: 0 }; if (Q.o.stage >= 0 || Q.D.pl === 'one') return null;
     const l = place(), n = Q.pl.length, f = fee(), r = l.indexOf(i); let win = 0; if (Q.m === 'spin') win = r ? 0 : f * Q.mult; else if (Q.m === 'bounty') { win = Q.ko[i] * f / 2 + (r ? 0 : n * f / 2 + f / 2); } else win = n > 3 ? r === 0 ? n * f * .7 : r === 1 ? n * f * .3 : 0 : r ? 0 : n * f;
-    Q.prize = Math.round(win); if (r === 0) M.count('cup'); if (Q.ko[i]) M.count('ko', Q.ko[i]); Q.bonus.push(`${r + 1}등 · 상금 ${M.won(Q.prize)} · 참가비 ${M.won(f)}${Q.m === 'bounty' && Q.ko[i] ? ` · 현상금 ${Q.ko[i]}명` : ''}`); return { show: Q.prize - f, pay: Q.prize - f };
+    if (Q.o.pot) win *= Q.pl.reduce((t, _, k) => t + feeOf(k), 0) / (n * f); const mine = feeOf(i); Q.prize = Math.round(win); if (r === 0) M.count('cup'); if (Q.ko[i]) M.count('ko', Q.ko[i]); Q.bonus.push(`${r + 1}등 · 상금 ${M.won(Q.prize)} · 참가비 ${M.won(mine)}${Q.m === 'bounty' && Q.ko[i] ? ` · 현상금 ${Q.ko[i]}명` : ''}`); return { show: Q.prize - mine, pay: Q.prize - mine };
   }
-  function drop() { if (!Q) return; if (table()) { const i = me(); if (!Q.over && i >= 0) { if (Q.cash && !Q.stl && !Q.st.over && Q.st.put[i]) { M.pay(-Q.st.put[i]); A.toast(`나가면서 건 돈 ${M.won(Q.st.put[i])}은 돌려받지 못해요`, 'minus'); } else if (Q.cash && !Q.stl && Q.st.over) settle(); else if (Q.tour && Q.o.stage < 0 && Q.D.pl !== 'one') { M.pay(-fee()); A.toast(`토너먼트 참가비 -${M.won(fee())}`, 'minus'); } } } else S.drop(); Q = null; }
+  function drop() { if (!Q) return; if (table()) { const i = me(); if (!Q.over && i >= 0) { if (Q.cash && !Q.stl && !Q.st.over && Q.st.put[i]) { pay(-Q.st.put[i]); A.toast(`나가면서 건 돈 ${M.won(Q.st.put[i])}은 돌려받지 못해요`, 'minus'); } else if (Q.cash && !Q.stl && Q.st.over) settle(); else if (Q.tour && Q.o.stage < 0 && Q.D.pl !== 'one') { pay(-feeOf(i)); A.toast(`토너먼트 참가비 -${M.won(feeOf(i))}`, 'minus'); } } } else S.drop(); Q = null; }
 
   // ---------- 시간 ----------
   function gone(i) { if (cpu(i) || i === me()) return false; const here = X.O().peers.some(p => p.presence.s === slot(i) && p.presence.gid === Q.gid); if (here) { delete Q.away[i]; return false; } if (!Q.away[i]) Q.away[i] = now(); const w = now() - Q.away[i]; if (w > 12000 && !Q['told' + i]) { Q['told' + i] = 1; A.toast(`${A.nameOf(slot(i))}님이 자리를 비워서 저절로 쉬어 가요`); } return w > 12000; }
