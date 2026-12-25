@@ -768,9 +768,9 @@ function renderLobby() {
   const staked = isStaked();
   const seats = [0, 1, 2, 3].map(s => ps.find(p => p.presence.s === s)).filter(Boolean).map(p => {
     const s = p.presence.s;
-    return `<button class="nx-p${p.sameTab ? ' mine' : ''}" style="--pc:${COLORS[s]}" ${p.sameTab ? 'id="openLook"' : 'disabled'}>${AV.svg(avOf(s), { view: 'stand' })}<b>${p.presence.h ? '👑 ' : ''}${esc(nameOf(s))}</b>${POT.tag(s, staked)}</button>`;
+    return `<button class="nx-p${p.sameTab ? ' mine' : ''}" style="--pc:${COLORS[s]}" ${p.sameTab ? 'id="openLook"' : 'disabled'}>${AV.svg(avOf(s), { view: 'stand', one: 1 })}<b>${p.presence.h ? '👑 ' : ''}${esc(nameOf(s))}</b>${POT.tag(s, staked)}</button>`;
   });
-  for (let i = 0; i < curCpu; i++) seats.push(`<div class="nx-p cpu">${AV.svg(avOf(90 + i), { view: 'stand' })}<b>${esc(nameOf(90 + i))}</b></div>`);
+  for (let i = 0; i < curCpu; i++) seats.push(`<div class="nx-p cpu">${AV.svg(avOf(90 + i), { view: 'stand', one: 1 })}<b>${esc(nameOf(90 + i))}</b></div>`);
   const free = Math.max(0, Math.min(4, max) - seats.length), fig = seats.length;
   for (let i = 0; i < free; i++) seats.push(`<button class="nx-p empty" data-invite="1"><i></i><b>초대하기</b></button>`);
   const av = avOf(hostP ? hostP.presence.s : O.slot);
@@ -910,7 +910,7 @@ function playResultFX(kind, charIdx) {
 }
 function banner(kind, slot) { // slot 을 안 주면 내 캐릭터
   if (kind === 'watch') return '<h2>게임 끝!</h2>'; // 구경한 사람
-  const pic = (ex, pose) => AV.svg(avOf(slot), { view: 'bust', ex, pose });
+  const pic = (ex, pose) => AV.svg(avOf(slot), { view: 'bust', ex, pose, pal: 1 });
   if (kind === 'win') {
     const sp = [
       ['-64px', '-36px', '22px', '0s', '✨'], ['62px', '-34px', '24px', '.2s', '⭐'],
@@ -1007,7 +1007,7 @@ function speakEmo(emo, ch) {
 function showFx(m) {
   const e = emoOf(m.text), el = document.createElement('div'), col = m.slot >= 0 ? COLORS[m.slot] : 'var(--muted)';
   if (e >= 0) { emoSound(EMO[e].k); speakEmo(EMO[e].k, EMO[e].c); } // 보낼 때와 받을 때 모두 감정에 맞는 소리 + 목소리
-  if (e >= 0) { el.className = 'fxemo'; { const av = avOf(m.me ? null : m.slot); el.innerHTML = (av.base === 4 ? AV.svg(av, { view: 'face', ex: EMO[e].k }) : emoImg(e)) + `<span style="background:${col}">${esc(m.me ? '나' : m.name)}</span>`; } document.body.appendChild(el); }
+  if (e >= 0) { el.className = 'fxemo'; { const av = avOf(m.me ? null : m.slot); el.innerHTML = (av.base >= 4 ? AV.svg(av, { view: 'face', ex: EMO[e].k }) : emoImg(e)) + `<span style="background:${col}">${esc(m.me ? '나' : m.name)}</span>`; } document.body.appendChild(el); }
   else { el.className = 'fxmsg'; el.innerHTML = `<b style="color:${col}">${esc(m.me ? '나' : m.name)}</b> ${esc(m.text)}`; fxBox.appendChild(el); }
   setTimeout(() => el.remove(), 2700);
 }
@@ -1059,7 +1059,7 @@ function renderChat(focus) {
   }
   chatBox.innerHTML = `<div class="chatpanel" role="dialog" aria-label="채팅">
     <div class="chathead"><span>채팅 · 이모티콘</span><button id="chatClose" aria-label="채팅 닫기">✕</button></div>
-    <div class="emogrid">${EMO.map((e, i) => e.c === myChar() ? `<button data-emo="${i}" aria-label="${e.l}">${LookUI.mine().base === 4 ? AV.svg(LookUI.mine(), { view: 'face', ex: e.k }) : emoImg(i)}<small>${e.l}</small></button>` : '').join('')}</div>
+    <div class="emogrid">${EMO.map((e, i) => e.c === myChar() ? `<button data-emo="${i}" aria-label="${e.l}">${LookUI.mine().base >= 4 ? AV.svg(LookUI.mine(), { view: 'face', ex: e.k }) : emoImg(i)}<small>${e.l}</small></button>` : '').join('')}</div>
     <div class="quick">${QUICK.map(q => `<button data-quick="${esc(q)}">${esc(q)}</button>`).join('')}</div>
     ${O.typing ? `<form class="chatform" id="chatForm"><input id="chatIn" maxlength="80" placeholder="메시지 보내기" autocomplete="off" value="${esc(draft)}"><button class="btn small">보내기</button></form>`
       : '<div class="chatform"><button class="btn small typebtn" id="typeBtn">✏️ 글 쓰기</button></div>'}
