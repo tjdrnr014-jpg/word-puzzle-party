@@ -24,7 +24,7 @@
   const setOpt = o => { A.store.set('tripOpt', Object.assign(opt(), o)); if (O() && O().host) A.pushPresence(); };
   const humans = () => A.players().map(p => p.presence.s).filter(s => s >= 0 && s < 4), multi = () => humans().length > 1, isCpu = s => s >= 90;
   const roundOf = p => (p.solo ? SOLO_ROUNDS : ROUNDS)[p.r], personal = () => Q.m === 'race' || Q.m === 'time';
-  const vs = () => Q.pl.length > 1 && !MODES[Q.m].coop, hasItems = () => vs() && !isCpu(Q.pl[1]) && Q.m !== 'mem', mySlot = () => O().slot;
+  const vs = () => Q.pl.length > 1 && !MODES[Q.m].coop, hasItems = () => vs() && !isCpu(Q.pl[1]) && Q.m !== 'mem', mySlot = () => POT.seatIn(Q); // 구경하면 -1
 
   // ---------- 판 시작 ----------
   function hostStart(special) {
@@ -33,23 +33,24 @@
     launch(Object.assign({ m: q.m, lv: q.lv, sh: q.sh, v: '', stage: -1, daily: 0 }, s));
   }
   function launch(o) {
-    let pl = humans(); if (!pl.includes(mySlot())) pl.push(mySlot()); pl = [...new Set(pl)].slice(0, 4);
+    const st = o.stage < 0 && !o.daily && !MODES[o.m].coop, pl = POT.seats(st, o.party); if (!pl) return;
     let { m, lv, sh, v, party } = o, seed = Math.floor(Math.random() * 1e9);
     if (o.stage >= 0) { const s = T.stage(o.stage); m = s.m; lv = s.lv; seed = s.seed; sh = -1; }
     if (o.daily) { const d = M.today(); m = ['trio', 'maj', 'boss', 'link', 'trio', 'pair', 'maj'][d % 7]; lv = [2, 2, 2, 3, 3, 1, 3][d % 7]; seed = d * 7331; sh = -1; }
     if (m === 'party') { if (!party) party = { r: 0, tot: {}, solo: pl.length < 2 ? 1 : 0 }; [m, v = ''] = roundOf(party); }
     if (pl.length < 2 && (m === 'race' || m === 'grab') || party && !party.solo && pl.length < 2) pl.push(CPU);
-    start({ gid: Math.random().toString(36).slice(2, 10), kind: 'trip', pl, seed, opt: { m, lv, sh, v, stage: o.stage, daily: o.daily ? 1 : 0, big: M.d.big, calm: MODES[m].coop ? M.d.calm : 0, stake: A.stakeOf('trip'), party: party || null, ver: T.VER } });
+    start({ gid: Math.random().toString(36).slice(2, 10), kind: 'trip', pl, seed, opt: { m, lv, sh, v, stage: o.stage, daily: o.daily ? 1 : 0, big: M.d.big, calm: MODES[m].coop ? M.d.calm : 0, stake: A.stakeOf('trip'), party: party || null, pot: POT.spec(st, pl), ver: T.VER } });
   }
   function clean(raw) { // 받은 판 정보를 믿지 않고 하나씩 확인한다
     const o = raw && raw.opt; if (!o || !MODES[o.m] || o.m === 'party' || !Array.isArray(raw.pl)) return null;
     const s = { gid: String(raw.gid).slice(0, 16), kind: 'trip', pl: raw.pl.slice(0, 5).map(x => int(x, 0, 99)), seed: +raw.seed | 0, opt: { m: o.m, lv: int(o.lv, 1, 4), sh: Number.isInteger(o.sh) && o.sh >= 0 && o.sh < T.SHAPES.length ? o.sh : -1, v: o.v === 'link' && o.m === 'race' ? 'link' : '', stage: Number.isInteger(o.stage) && o.stage >= 0 ? Math.min(o.stage, 9999) : -1, daily: o.daily ? 1 : 0, big: o.big ? 1 : 0, calm: o.calm ? 1 : 0, stake: int(o.stake, 0, 10000), party: null, ver: int(o.ver) } };
+    s.opt.pot = POT.clean(o.pot, s.pl);
     if (o.party && typeof o.party === 'object') { const tot = {}; s.pl.forEach(x => { tot[x] = int(o.party.tot && o.party.tot[x]); }); s.opt.party = { r: int(o.party.r, 0, 4), tot, solo: o.party.solo ? 1 : 0 }; }
     return s;
   }
   // 방장이 시작한 판을 따라 시작한다. 같이하는 놀이는 중간에도 들어올 수 있고, 겨루기는 처음부터 있던 사람만 한다
   function follow(raw) {
-    const s = clean(raw); if (!s || Q && Q.gid === s.gid || !MODES[s.opt.m].coop && !s.pl.includes(mySlot())) return false;
+    const s = clean(raw); if (!s || Q && Q.gid === s.gid || !MODES[s.opt.m].coop && !s.opt.pot && !s.pl.includes(O().slot)) return false;
     if (s.opt.ver !== T.VER) A.toast('방장과 앱 버전이 달라요. 새로고침해 주세요', 'warn');
     start(s); return true;
   }
@@ -209,7 +210,7 @@
   function rows() {
     if (Q.rows) return Q.rows;
     const total = Q.core.tiles.length / Q.core.m, D = MODES[Q.m];
-    const list = A.players().filter(p => (p.sameTab || p.presence.gid === Q.gid) && p.presence.s >= 0 && (D.coop || Q.pl.includes(p.presence.s))).map(p => { const z = p.sameTab ? presence() : p.presence.tq || {}; return { slot: p.presence.s, me: !!p.sameTab, p: int(z.p), n: int(z.n), d: int(z.d) }; });
+    const list = A.players().filter(p => (p.sameTab || p.presence.gid === Q.gid) && p.presence.s >= 0 && (D.coop && !Q.o.pot || Q.pl.includes(p.presence.s))).map(p => { const z = p.sameTab ? presence() : p.presence.tq || {}; return { slot: p.presence.s, me: !!p.sameTab, p: int(z.p), n: int(z.n), d: int(z.d) }; });
     Q.pl.filter(isCpu).forEach(s => list.push({ slot: s, me: false, p: 0, n: Q.m === 'race' ? Q.cpuN || 0 : 0, d: Q.cpuD || 0 }));
     list.forEach(r => {
       const sets = Q.st.by[r.slot] || 0;
@@ -269,6 +270,7 @@
         if (Q.winner === me) { M.count('wins'); M.count(party ? 'partywin' : Q.m + 'win'); }
       } else if (!party && coop && !bad) Q.delta = (st.sets.length + (st.by[me] || 0)) * 1000 * Q.lv;
       else if (last && solo) Q.delta = Math.min(200000, party ? Q.tot[me] * 20 : Q.m === 'mem' ? st.sets.length * 2000 * Q.lv : Q.score * 8);
+      if (Q.o.pot) Q.delta = last ? POT.gain(Q.o.pot, rs.map(r => r.slot), [Q.winner], Q.o.stake, me) : 0;
       if ((coop || Q.m === 'mem' && solo) && !bad) {
         const u = st.used, w = u.hint + u.shuffle + (u.magnet + u.slot) * 2 + Q.gen, left = Q.limit ? 1 - Q.ms / Q.limit : 0, tr = Q.tries / Math.max(1, st.sets.length);
         Q.stars = Q.m === 'boss' ? (left > .3 ? 3 : left > .12 ? 2 : 1) : Q.m === 'mem' ? (tr <= 1.7 && !u.hint ? 3 : tr <= 2.5 ? 2 : 1) : w <= 1 ? 3 : w <= 4 ? 2 : 1; if (Q.o.calm) Q.stars = Math.min(2, Q.stars);
@@ -284,7 +286,7 @@
       if (Q.m === 'mem') M.count('mem');
       if (Q.o.daily && !bad) { const first = M.d.att.last !== M.today(), r = M.attend(); if (first) { Q.delta += r; Q.bonus.push(`🏆 ${M.d.att.run}일째 트로피 +${M.won(r)}`); M.count('daily'); } }
       if (Q.m === 'time') { if (M.best('time', Q.score)) Q.bonus.push('🎉 내 최고 기록!'); M.best('timeN', Q.right); }
-      M.score(Q.score); if (Q.delta) M.pay(Q.delta); keepNow(true);
+      M.score(Q.score); if (Q.o.pot) POT.pay(Q.o.pot, Q.delta, Q.bonus); else if (Q.delta) M.pay(Q.delta); keepNow(true);
     }
     A.pushPresence(); A.render(); const q = Q; Q.t = setTimeout(() => { if (Q === q) { q.shown = true; A.render(); } }, 500);
   }
@@ -406,7 +408,7 @@
     const order = party ? rs.slice().sort((a, b) => Q.tot[b.slot] - Q.tot[a.slot]) : rs;
     const list = solo ? '' : `<div class="qz-ranks">${order.map((r, i) => `<div class="rank" style="--pc:${A.colorOf(r.slot)}"><b>${coop ? '' : i && (party ? Q.tot[r.slot] === Q.tot[order[i - 1].slot] : tie(r, order[i - 1])) ? '·' : i + 1}</b>${face(r.slot)}<span>${esc(A.nameOf(r.slot))}${r.me ? ' (나)' : ''}</span><small>${party ? `${r.txt} · +${r.pt}<br><strong>합계 ${Q.tot[r.slot]}점</strong>` : r.txt}</small></div>`).join('')}</div>`;
     const word = Q.m === 'boss' ? (Q.bad ? `${Q.who[1]}이(가) 도망갔어요` : `${Q.who[1]}을(를) 물리쳤어요!`) : Q.o.stage >= 0 ? `${Q.o.stage + 1}단계 성공!` : Q.m === 'time' ? `${Q.right}묶음 모았어요!` : '다 치웠어요!';
-    const head = mid ? `<h2>${MODES[Q.m].i} ${party.r + 1}라운드 끝</h2>` : solo || coop ? `<div class="qz-win">${Q.fresh ? `<div class="tp-got">${M.card(Q.o.stage % T.STOPS.length, 1)}<small>새 엽서를 받았어요!</small></div>` : `<span class="qz-face">${A.faceOf(null, Q.bad ? 2 : 5)}</span>`}<h2>${word}</h2>${Q.stars ? `<p class="qz-stars">${[1, 2, 3].map(i => `<i class="${i <= Q.stars ? 'on' : ''}" style="--i:${i}">★</i>`).join('')}</p>` : ''}</div>` : A.banner(kind || 'draw');
+    const head = mid ? `<h2>${MODES[Q.m].i} ${party.r + 1}라운드 끝</h2>` : solo || coop ? `<div class="qz-win">${Q.fresh ? `<div class="tp-got">${M.card(Q.o.stage % T.STOPS.length, 1)}<small>새 엽서를 받았어요!</small></div>` : `<span class="qz-face">${A.faceOf(null, Q.bad ? 2 : 5)}</span>`}<h2>${word}</h2>${Q.stars ? `<p class="qz-stars">${[1, 2, 3].map(i => `<i class="${i <= Q.stars ? 'on' : ''}" style="--i:${i}">★</i>`).join('')}</p>` : ''}</div>` : A.banner(kind || 'watch');
     const info = [Q.m === 'time' ? '' : A.fmt(Q.ms) + ' 걸림', Q.score.toLocaleString() + '점', Q.top > 1 ? `최고 ${Q.top}연속` : '', Q.golds ? `황금 ${Q.golds}번` : '', Q.m === 'mem' && solo ? `${Q.tries}번 뒤집음` : ''].filter(Boolean).join(' · '), nx = mid && roundOf({ r: party.r + 1, solo: party.solo });
     const h = `<div class="modal qz-modal qz-res"><div class="res">${head}${Q.delta ? `<p class="amt ${Q.delta > 0 ? 'plus' : 'minus'}">${A.wonStr(Q.delta)}</p>` : ''}<p class="sub">${info}</p>${Q.bonus.map(b => `<p class="qz-bonus">${b}</p>`).join('')}${list}
       ${mid ? `<p class="qz-next">다음은 ${MODES[nx[0]].i} <b>${nx[1] ? '사천성 먼저 치우기' : MODES[nx[0]].n}</b><br><span id="tpSec"></span>초 뒤에 시작해요</p>` : `<div class="qz-act"><button class="hint" data-r="share">결과 그림</button><button class="hint" data-r="sheet:rec">내 기록</button></div>${O().host ? '' : '<p class="sub">방장이 다시 시작하면 바로 이어져요.</p>'}<div class="btns"><button class="btn ghost" id="home">대기실</button>${O().host ? `<button class="btn" id="hostGo">${Q.o.stage >= 0 && !Q.bad ? '다음 단계' : Q.bad ? '다시 도전' : '한 판 더'}</button>` : ''}</div>`}</div></div>`;
@@ -471,7 +473,7 @@
       A.app.addEventListener('click', e => { const t = e.target.closest('[data-r],[data-p]'); if (!t || t.disabled) return; if (t.dataset.p != null) { if (e.detail === 0 && t.classList.contains('tp-t')) tap(+t.dataset.p); return; } const [k, a, b] = t.dataset.r.split(':'); act(k, a, b); });
       A.app.addEventListener('pointerdown', e => { if (e.button > 0 || !Q || S().screen !== 'trip') return; const t = e.target.closest('.tp-t'); if (t) { e.preventDefault(); if (!Q.changing) tap(+t.dataset.p); } });
     },
-    get active() { return !!Q && !Q.over; }, MODES, hostStart, follow, drop, merge, render, optionCard, sheets, presence, clean, staked: () => !MODES[opt().m].coop,
+    get active() { return !!Q && !Q.over; }, MODES, hostStart, follow, drop, merge, render, optionCard, sheets, presence, clean, staked: (m = opt().m) => !MODES[m].coop,
     learn: () => { if (O() && O().kind === 'trip') M.learn(O().peers); }, meta: M.presence, hostOpt: () => { const q = opt(); return { m: q.m, lv: q.lv }; },
     closeSheet() { if (!S().tsheet) return false; S().tsheet = ''; return true; }, _q: () => Q
   };

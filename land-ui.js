@@ -38,7 +38,7 @@
   }
   function launch(s) {
     const q = opt(), co = s.stage >= 0 || s.daily, d = s.stage >= 0 ? W.stage(s.stage) : s.daily ? daily() : { m: q.m, lv: q.lv, map: q.map, cpu: q.cpu, seed: Math.floor(Math.random() * 1e9) };
-    let hs = humans(); if (!hs.includes(mySlot())) hs.push(mySlot()); hs = hs.sort((a, b) => a - b).slice(0, 4);
+    const st = !co && !MODES[d.m].co, hs = POT.seats(st); if (!hs) return;
     const info = s => { const p = A.players().find(x => x.presence.s === s), k = s === mySlot() ? M.d.skill : p && p.presence.lm && p.presence.lm.k; return W.SKILLS[k] ? k : 'pay'; }, sk = Object.keys(W.SKILLS);
     let c = 0; const cpu = (team, boss) => ({ s: 90 + c++, team, boss: boss ? 1 : 0, skill: sk[Math.floor(Math.random() * sk.length)] }), hum = (s, team) => ({ s, team, boss: 0, skill: info(s) }); let l;
     if (d.m === 'boss') { l = hs.map(s => hum(s, 0)); if (!co) for (let i = 0; i < d.cpu && l.length < 4; i++) l.push(cpu(0)); l.push(cpu(1, 1)); }
@@ -47,13 +47,13 @@
     else { l = hs.map((s, i) => hum(s, i)); const n = Math.min(4 - l.length, Math.max(d.cpu, l.length < 2 ? 1 : 0)); for (let i = 0; i < n; i++) l.push(cpu(l.length)); }
     const r = d.m === 'boss' ? 0 : Math.floor(Math.random() * l.length); l = l.slice(r).concat(l.slice(0, r)); // 먼저 하는 사람은 그때그때 다르다
     const gid = Math.random().toString(36).slice(2, 10), pl = l.map(x => x.s), lv = s.stage >= 0 || !pl.some(isCpu) ? d.lv : CPU.best(gid, pl, CPU.four); // 단계 지도만 단계에 적힌 실력
-    start({ gid, kind: 'land', pl, seed: d.seed, opt: { m: d.m, lv, map: d.map, seats: l.map(x => [x.team, x.skill, x.boss]), avg: co && hs.length > 1 && d.m !== 'boss' ? 1 : 0, stage: s.stage >= 0 ? s.stage : -1, daily: s.daily ? 1 : 0, stake: A.stakeOf('land'), ver: W.VER } });
+    start({ gid, kind: 'land', pl, seed: d.seed, opt: { m: d.m, lv, map: d.map, seats: l.map(x => [x.team, x.skill, x.boss]), avg: co && hs.length > 1 && d.m !== 'boss' ? 1 : 0, stage: s.stage >= 0 ? s.stage : -1, daily: s.daily ? 1 : 0, stake: A.stakeOf('land'), pot: POT.spec(st, pl), ver: W.VER } });
   }
   function clean(raw) { // 받은 판 정보를 믿지 않고 하나씩 확인한다
     const o = raw && raw.opt; if (!o || !MODES[o.m] || !Array.isArray(raw.pl) || !Array.isArray(o.seats) || raw.pl.length < 2 || raw.pl.length > 5 || raw.pl.length !== o.seats.length) return null;
     const pl = raw.pl.map(x => int(x, 0, 99)); if (new Set(pl).size !== pl.length) return null;
     const seats = o.seats.map((x, i) => { x = Array.isArray(x) ? x : []; return { team: int(x[0], 0, 4), skill: W.SKILLS[x[1]] ? x[1] : '', boss: x[2] && isCpu(pl[i]) ? 1 : 0, cpu: isCpu(pl[i]) ? 1 : 0 }; }); if (new Set(seats.map(s => s.team)).size < 2) return null;
-    return { gid: String(raw.gid).slice(0, 16), kind: 'land', pl, seed: +raw.seed | 0, opt: { m: o.m, lv: int(o.lv, 1, 4), map: W.MAPS[o.map] ? o.map : 'world', seats: seats.map(s => [s.team, s.skill, s.boss]), avg: o.avg ? 1 : 0, stage: Number.isInteger(o.stage) && o.stage >= 0 ? Math.min(o.stage, 9999) : -1, daily: o.daily ? 1 : 0, stake: int(o.stake, 0, 10000), ver: int(o.ver) }, seats };
+    return { gid: String(raw.gid).slice(0, 16), kind: 'land', pl, seed: +raw.seed | 0, opt: { m: o.m, lv: int(o.lv, 1, 4), map: W.MAPS[o.map] ? o.map : 'world', seats: seats.map(s => [s.team, s.skill, s.boss]), avg: o.avg ? 1 : 0, stage: Number.isInteger(o.stage) && o.stage >= 0 ? Math.min(o.stage, 9999) : -1, daily: o.daily ? 1 : 0, stake: int(o.stake, 0, 10000), pot: POT.clean(o.pot, pl), ver: int(o.ver) }, seats };
   }
   function follow(raw) { // 방장이 시작한 판을 따라 연다. 자리가 없으면 구경한다
     const s = clean(raw); if (!s || Q && Q.gid === s.gid) return false; if (s.opt.ver !== W.VER) A.toast('방장과 앱 버전이 달라요. 새로고침해 주세요', 'warn'); start(s); return true;
@@ -291,6 +291,7 @@
     if (i >= 0 && !Q.jumped) {
       const sc = W.score(st, i);
       if (vs) { if (hw.length) Q.delta = won ? Math.round(o.stake * (hum.length - hw.length) / hw.length / 100) * 100 : -o.stake; } else Q.delta = (won ? (Q.m === 'boss' ? 20000 : 10000) * o.lv : 0) + 3000;
+      if (o.pot) Q.delta = POT.gain(o.pot, Q.pl, st.win.map(k => Q.pl[k]), o.stake, mySlot());
       if (co) {
         Q.stars = won ? W.stars(st, st.P[i].team) : 0;
         if (won && o.stage >= 0) { const old = M.d.stars[o.stage] || 0; if (!old) M.count('stage'); if (Q.stars > old) { M.d.stars[o.stage] = Q.stars; Q.delta += (Q.stars - old) * 10000; Q.bonus.push(`새 별 ${Q.stars - old}개 +${M.won((Q.stars - old) * 10000)}`); } }
@@ -299,7 +300,7 @@
       ['buy', 'lm', 'take', 'toll', 'fest', 'card', 'double', 'lap'].forEach(k => M.count(k, n[k] || 0)); M.count('big', n.big || 0, true); M.count('games'); if (won) { M.count('wins'); if (['color', 'tour', 'line'].includes(st.how)) M.count('w' + st.how); if (Q.m === 'boss') M.count('boss'); }
       if (st.R.gold) M.count('gold', sc); if (st.R.paint) M.count('paint', sc); if (M.best(st.R.money ? 'asset' : Q.m, st.R.money ? n.asset || 0 : sc)) Q.bonus.push('🎉 내 최고 기록!');
       const fresh = (n.new || []).filter(x => M.collect(o.map, st.src[x])); if (fresh.length) Q.bonus.push(`📖 새 명소: ${fresh.map(city).join(', ')}`);
-      M.score((won ? 1000 : 300) + (st.R.money ? Math.round((n.asset || 0) / 5) : sc * 10)); if (Q.delta) M.pay(Q.delta); M.save();
+      M.score((won ? 1000 : 300) + (st.R.money ? Math.round((n.asset || 0) / 5) : sc * 10)); if (o.pot) POT.pay(o.pot, Q.delta, Q.bonus); else if (Q.delta) M.pay(Q.delta); M.save();
     }
     M.bgm(false); A.pushPresence(); A.render(); const q = Q; Q.t = setTimeout(() => { if (Q === q) { q.shown = true; A.render(); } }, 500);
   }
@@ -322,7 +323,7 @@
     const order = Q.pl.map((_, k) => k).sort((a, b) => (st.win.includes(b) - st.win.includes(a)) || (st.P[b].out || 999) - (st.P[a].out || 999) || W.score(st, b) - W.score(st, a)), co = Q.stars != null;
     const why = { color: '색깔 독점에 성공했어요!', tour: '관광지 네 곳을 모두 차지했어요!', line: '한 줄을 모두 차지했어요!', bust: '다른 편이 모두 파산했어요!', limit: `${st.rounds}턴이 끝났어요` }[st.how];
     const list = order.map((k, x) => { const s = W.score(st, k), lms = st.T.filter(t => t.own === k && t.lm).length; return `<div class="rank" style="--pc:${col(k)}"><b>${st.win.includes(k) ? '👑' : x + 1}</b><span class="qz-face">${face(k)}</span><span>${esc(name(k))}${k === i ? ' (나)' : ''}</span><small>${st.P[k].out ? `${st.P[k].out}턴에 파산` : st.R.money ? `재산 ${fm(s)}원${lms ? ` · 명소 ${lms}` : ''}` : Q.m === 'gold' ? `보물 ${s}개` : `${s}점`}</small></div>`; }).join('');
-    const head = co ? `<div class="qz-win"><span class="qz-face">${A.faceOf(null, won ? 5 : 2)}</span><h2>${won ? (Q.o.stage >= 0 ? `${Q.o.stage + 1}단계 성공!` : '도전 성공!') : '아쉬워요!'}</h2><p class="qz-stars">${[1, 2, 3].map(k => `<i class="${k <= Q.stars ? 'on' : ''}" style="--i:${k}">★</i>`).join('')}</p></div>` : A.banner(kind || 'draw');
+    const head = co ? `<div class="qz-win"><span class="qz-face">${A.faceOf(null, won ? 5 : 2)}</span><h2>${won ? (Q.o.stage >= 0 ? `${Q.o.stage + 1}단계 성공!` : '도전 성공!') : '아쉬워요!'}</h2><p class="qz-stars">${[1, 2, 3].map(k => `<i class="${k <= Q.stars ? 'on' : ''}" style="--i:${k}">★</i>`).join('')}</p></div>` : A.banner(kind || 'watch');
     const h = `<div class="modal qz-modal qz-res ld-res"><div class="res">${head}${Q.delta ? `<p class="amt ${Q.delta > 0 ? 'plus' : 'minus'}">${A.wonStr(Q.delta)}</p>` : ''}<p class="sub">${why}</p>${Q.bonus.map(b => `<p class="qz-bonus">${b}</p>`).join('')}<div class="qz-ranks">${list}</div><div class="qz-act"><button class="hint" data-ld="peek:1">판 보기</button><button class="hint" data-ld="sheet:rec">내 기록</button></div>${O().host ? '' : '<p class="sub">방장이 다시 시작하면 바로 이어져요.</p>'}<div class="btns"><button class="btn ghost" id="home">대기실</button>${O().host ? `<button class="btn" id="hostGo">${Q.o.stage >= 0 && won ? '다음 단계' : co && !won ? '다시 도전' : '한 판 더'}</button>` : ''}</div></div></div>`;
     if (Q.resEl && Q.resEl.isConnected && Q.resHtml === h) return; if (Q.resEl) Q.resEl.remove(); A.app.insertAdjacentHTML('beforeend', h); Q.resEl = A.app.lastElementChild; Q.resHtml = h;
   }
@@ -391,7 +392,7 @@
   function tapTile(i) { const a = myAsk(); if (a && a.list && a.list.includes(i)) { Q.sel = Q.sel === i ? null : i; sfx()?.tick(); askShow(); return; } if (a && a.list) return; Q.info = i; S().lsheet = 'info'; sfx()?.btn(); A.render(); }
   window.LandUI = {
     init(api) { A = api; esc = A.esc; M.init(api); A.app.addEventListener('click', e => { const t = e.target.closest('[data-ld],[data-t]'); if (!t || t.disabled) return; if (t.dataset.t != null) { if (Q && t.classList.contains('ld-t')) tapTile(+t.dataset.t); return; } const [k, a, b] = t.dataset.ld.split(':'); act(k, a, b); }); },
-    MODES, daily, hostStart, follow, drop, merge, render, optionCard, sheets, presence, clean, staked: () => !MODES[opt().m].co,
+    MODES, daily, hostStart, follow, drop, merge, render, optionCard, sheets, presence, clean, staked: (m = opt().m) => !MODES[m].co,
     learn: () => { if (O() && O().kind === 'land') M.learn(O().peers); }, meta: M.presence, hostOpt: () => { const q = opt(); return { m: q.m, lv: q.lv, map: q.map }; },
     closeSheet() { if (!S().lsheet) return false; S().lsheet = ''; return true; }, _q: () => Q
   };
