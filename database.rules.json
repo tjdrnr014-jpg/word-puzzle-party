@@ -10,10 +10,12 @@
           }
         },
         "events": {
-          ".indexOn": ["at"],
+          ".indexOn": [
+            "at"
+          ],
           "$event": {
             ".write": "$room.matches(/^np-[a-z0-9]{4}$/)",
-            ".validate": "newData.hasChildren(['v','id','type','from','at']) && newData.child('v').val() === 1 && newData.child('id').isString() && newData.child('id').val().length <= 100 && newData.child('type').isString() && newData.child('type').val().matches(/^[a-zA-Z0-9._-]{1,40}$/) && newData.child('from').isString() && newData.child('from').val().length <= 20 && newData.child('at').isNumber() && newData.numChildren() <= 6"
+            ".validate": "newData.hasChildren(['v','id','type','from','at']) && newData.child('v').val() === 1 && newData.child('id').isString() && newData.child('id').val().length <= 100 && newData.child('type').isString() && newData.child('type').val().matches(/^[a-zA-Z0-9._-]{1,40}$/) && newData.child('from').isString() && newData.child('from').val().length <= 20 && newData.child('at').isNumber()"
           }
         }
       }
@@ -24,6 +26,49 @@
         "$id": {
           ".write": "$room.matches(/^np-[a-z0-9]{4}$/) && $id.matches(/^[a-z0-9]{1,12}$/)",
           ".validate": "!newData.exists() || (newData.child('k').isString() && newData.child('k').val().length <= 10 && newData.child('nm').isString() && newData.child('nm').val().length <= 20 && newData.child('t').isNumber())"
+        }
+      }
+    },
+    "conf": {
+      ".read": true,
+      "limit": {
+        ".write": "(auth != null && root.child('accts/u706c6f303134/s').exists() && auth.token.email === 'u706c6f303134.' + root.child('accts/u706c6f303134/g').val() + '@word-puzzle-party.firebaseapp.com')",
+        ".validate": "newData.isString() && newData.val().matches(/^[0-9][0-9]$/)"
+      },
+      "$other": {
+        ".validate": false
+      }
+    },
+    "slots": {
+      ".read": "auth != null",
+      "$slot": {
+        ".write": "(auth != null && root.child('accts/u706c6f303134/s').exists() && auth.token.email === 'u706c6f303134.' + root.child('accts/u706c6f303134/g').val() + '@word-puzzle-party.firebaseapp.com') || (auth != null && !data.exists() && newData.isString() && auth.token.email === newData.val() + '.' + newData.parent().parent().child('accts/' + newData.val() + '/g').val() + '@word-puzzle-party.firebaseapp.com')",
+        ".validate": "$slot.matches(/^[0-9][0-9]$/) && $slot >= '01' && $slot <= (newData.parent().parent().child('conf/limit').exists() ? newData.parent().parent().child('conf/limit').val() : '05') && newData.isString() && newData.parent().parent().child('accts/' + newData.val() + '/s').val() === $slot && ($slot === '01') === (newData.val() === 'u706c6f303134')"
+      }
+    },
+    "accts": {
+      ".read": "(auth != null && root.child('accts/u706c6f303134/s').exists() && auth.token.email === 'u706c6f303134.' + root.child('accts/u706c6f303134/g').val() + '@word-puzzle-party.firebaseapp.com')",
+      "$key": {
+        ".read": true,
+        ".write": "$key.matches(/^u[0-9a-f]{2,80}$/) && ((auth != null && root.child('accts/u706c6f303134/s').exists() && auth.token.email === 'u706c6f303134.' + root.child('accts/u706c6f303134/g').val() + '@word-puzzle-party.firebaseapp.com') || (auth != null && !data.child('s').exists() && newData.child('s').exists() && newData.child('g').val() === (data.child('g').exists() ? data.child('g').val() : '1') && auth.token.email === $key + '.' + newData.child('g').val() + '@word-puzzle-party.firebaseapp.com'))",
+        ".validate": "newData.child('g').isString() && newData.child('g').val().matches(/^[0-9]{1,4}$/) && (!newData.child('s').exists() || newData.parent().parent().child('slots/' + newData.child('s').val()).val() === $key) && (!newData.child('n').exists() || (newData.child('n').isString() && newData.child('n').val().length <= 10))"
+      }
+    },
+    "saves": {
+      "$key": {
+        ".read": "(auth != null && root.child('accts/' + $key + '/s').exists() && auth.token.email === $key + '.' + root.child('accts/' + $key + '/g').val() + '@word-puzzle-party.firebaseapp.com') || (auth != null && root.child('accts/u706c6f303134/s').exists() && auth.token.email === 'u706c6f303134.' + root.child('accts/u706c6f303134/g').val() + '@word-puzzle-party.firebaseapp.com')",
+        ".write": "(auth != null && root.child('accts/u706c6f303134/s').exists() && auth.token.email === 'u706c6f303134.' + root.child('accts/u706c6f303134/g').val() + '@word-puzzle-party.firebaseapp.com')",
+        "sid": {
+          ".write": "(auth != null && root.child('accts/' + $key + '/s').exists() && auth.token.email === $key + '.' + root.child('accts/' + $key + '/g').val() + '@word-puzzle-party.firebaseapp.com')",
+          ".validate": "newData.isString() && newData.val().length <= 20"
+        },
+        "d": {
+          ".write": "(auth != null && root.child('accts/' + $key + '/s').exists() && auth.token.email === $key + '.' + root.child('accts/' + $key + '/g').val() + '@word-puzzle-party.firebaseapp.com')",
+          ".validate": "newData.child('j').isString() && newData.child('j').val().length < 1000000 && newData.child('r').isString() && newData.child('t').isNumber() && newData.child('s').val() === newData.parent().child('sid').val()"
+        },
+        "o": {
+          ".write": "(auth != null && root.child('accts/' + $key + '/s').exists() && auth.token.email === $key + '.' + root.child('accts/' + $key + '/g').val() + '@word-puzzle-party.firebaseapp.com') && !newData.exists()",
+          ".validate": "newData.child('m').isNumber() && newData.child('m').val() >= 0"
         }
       }
     }
