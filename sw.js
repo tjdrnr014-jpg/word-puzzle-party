@@ -66,6 +66,7 @@ const CORE = [
   './land-meta.js',
   './land-ui.js',
   './land.css',
+  './pets.js',
   './avatar.js',
   './look.js',
   './look.css',

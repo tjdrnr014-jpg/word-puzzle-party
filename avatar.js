@@ -2,8 +2,9 @@
 // 모습은 칸마다 36진수 한 글자인 짧은 글(FIELDS 순서)로 저장하고 방에서도 그대로 주고받는다.
 (function (root) {
   'use strict';
+  const PETART = root.PETART || require('./pets.js');
   const FIELDS = ['base', 'sex', 'skin', 'face', 'hair', 'hcol', 'eye', 'ecol', 'brow', 'nose', 'lip', 'cheek', 'beard', 'expr',
-    'build', 'height', 'arm', 'leg', 'head', 'pose', 'top', 'tcol', 'bot', 'bcol', 'shoe', 'scol', 'hat', 'hatc', 'glass', 'glc', 'ear', 'neck', 'hand', 'back', 'pet', 'bg'];
+    'build', 'height', 'arm', 'leg', 'head', 'pose', 'top', 'tcol', 'bot', 'bcol', 'shoe', 'scol', 'hat', 'hatc', 'glass', 'glc', 'ear', 'neck', 'hand', 'back', 'pet', 'bg', 'pet2'];
   const C = 130, SH = 206; // 몸 가운데 x, 어깨 y
 
   // ---------- 색 ----------
@@ -14,6 +15,7 @@
   const HCOL = ['#2f2a2e', '#4a3128', '#6b4226', '#8f5a30', '#c08a4a', '#ecc873', '#b9bdc7', '#f3f0ec', '#c0392f', '#ef7fa8', '#8a63d2', '#3f7fd6', '#35a08a', '#ff8f3d'];
   const ECOL = ['#4a2c1a', '#2a2226', '#7a4d24', '#3b77b8', '#3f8a5b', '#7a57b5', '#8c939e'];
   const COL = ['#ffffff', '#2f3138', '#8d939f', '#e5484d', '#ff8a3c', '#ffcb3d', '#5bb974', '#2f9e8f', '#4aa3ea', '#2f5fc4', '#8a63d2', '#f58bb4', '#a9744a', '#f0dcc0', '#1f2f57', '#b7e4d0'];
+  const GLOVE = SKIN.concat('#fbfbff'); // 6 번은 집사의 흰 장갑
   const LIP = [null, '#e8836f', '#ee6f8f', '#d8344a', '#a83a5a'];
 
   let uid = 0;
@@ -22,6 +24,7 @@
   const both = fn => fn(-1) + fn(1);
   const g = (t, s) => `<g transform="${t}">${s}</g>`;
   const star = (x, y, r, f, s, w) => { let d = ''; for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, q = i % 2 ? r * .48 : r; d += (i ? 'L' : 'M') + (x + q * Math.cos(a)).toFixed(1) + ',' + (y + q * Math.sin(a)).toFixed(1); } return p(d + 'Z', f, s, w); };
+  const mv = (cls, t) => `<g class="${cls}">${t}</g>`; // look.css 가 살짝 움직인다
   const heart = (x, y, r, f, s, w) => p(`M${x},${y + r}C${x - r * 1.7},${y - r * .1} ${x - r * .9},${y - r * 1.3} ${x},${y - r * .35}C${x + r * .9},${y - r * 1.3} ${x + r * 1.7},${y - r * .1} ${x},${y + r}Z`, f, s, w);
   const spark = (x, y, r, f = '#ffd84d') => p(`M${x},${y - r}Q${x},${y} ${x + r},${y}Q${x},${y} ${x},${y + r}Q${x},${y} ${x - r},${y}Q${x},${y} ${x},${y - r}Z`, f, '#d99a1c', 1.2);
 
@@ -262,12 +265,12 @@
   const PO = [[[14, 6], [14, 6]], [[14, 6], [70, 168, 'v']], [[118, 160, 'o'], [118, 160, 'o']], [[52, -62], [52, -62]], [[14, 6], [98, 165, 'o']], [[14, 6], [60, 160, 't']], [[70, 160, 'v'], [80, 20]], [[62, 172, 'f'], [62, 172, 'f']]];
   const HANG = [1, 2, 3, 15]; // 팔을 내리고 드는 물건
   function armPts(G, pose, m, item) {
-    const [a, b, hand] = item && m > 0 ? (HANG.includes(item) ? [26, 14] : [46, 118]) : PO[pose][m > 0 ? 1 : 0], r = Math.PI / 180, x0 = C + m * (G.w - G.at * .55), y0 = SH + 11 + G.at * .2;
+    const [a, b, hand] = item && m > 0 ? (HANG.includes(item) ? [26, 14] : [46, 118]) : item && pose === 4 ? PO[4][1] : PO[pose][m > 0 ? 1 : 0], r = Math.PI / 180, x0 = C + m * (G.w - G.at * .55), y0 = SH + 11 + G.at * .2;
     const x1 = x0 + m * Math.sin(a * r) * G.arm, y1 = y0 + Math.cos(a * r) * G.arm, x2 = x1 + m * Math.sin(b * r) * G.arm, y2 = y1 + Math.cos(b * r) * G.arm;
     return { x0, y0, x1, y1, x2, y2, hand, up: b > 90, b };
   }
   function armSvg(o, G, m, A, sleeve, sc, cuff) {
-    const s = SKIN[o.skinc], L = dk(mix(s, '#8a3b1c', .55), .35), t = G.at * 2, line = (d, c, w) => p(d, '', c, w), f = n => n.toFixed(1);
+    const s = GLOVE[o.skinc], L = dk(mix(s, '#8a3b1c', .55), .35), t = G.at * 2, line = (d, c, w) => p(d, '', c, w), f = n => n.toFixed(1);
     const whole = `M${f(A.x0)},${f(A.y0)}L${f(A.x1)},${f(A.y1)}L${f(A.x2)},${f(A.y2)}`;
     const q = sleeve === 1 ? .82 : 1, sx = A.x0 + (A.x1 - A.x0) * q, sy = A.y0 + (A.y1 - A.y0) * q;
     const lx = A.x1 + (A.x2 - A.x1) * .72, ly = A.y1 + (A.y2 - A.y1) * .72;
@@ -334,13 +337,19 @@
       27: () => open(COL[o.tcol] === '#ffffff' ? '#8ecbe8' : n) + lapel('#fff', '#8f9ab0') + p(`M${C - 15},${a + 8}Q${C - 20},${SH + 30} ${C - 6},${SH + 32}Q${C + 14},${SH + 32} ${C + 15},${a + 8}`, '', '#3b4252', 3.2) + el(C - 5, SH + 34, 5, 5, '#c9d2e0', '#3b4252', 2) + `<path d="M${C + w * .55},${SH + 36}v9M${C + w * .55 - 4.5},${SH + 40.5}h9" stroke="#e5484d" stroke-width="3.4"/>`,
       28: () => p(`M${C - 17},${a}L${C + 10},${SH + 40}M${C + 17},${a}L${C - 8},${SH + 30}`, '', n === '#ffffff' ? '#2f3138' : n, 6) + p(`M${C - q - 1},${wy - 5}Q${C},${wy + 1} ${C + q + 1},${wy - 5}`, '', n === '#ffffff' ? '#2f3138' : n, 9) + p(`M${C},${wy - 1}l-8,22M${C},${wy - 1}l9,21`, '', n === '#ffffff' ? '#2f3138' : n, 6)
     };
+    X.butler = () => { // 연미복: 조끼, 흰 셔츠, 윤기 나는 깃, 금단추, 시계줄, 나비넥타이
+      const v = lt(c, c === '#ffffff' ? 0 : .22), VL = dk(v, .55), bc = COL[o.hatc], BL = dk(bc, .55), y = a + 15;
+      return clip2(p(`M${C - 21},${a}L${C - 17},${hem + 9}H${C + 17}L${C + 21},${a}Z`, c === '#ffffff' ? '#dfe5f2' : v, VL, 2)) + p(`M${C - 17},${a - 1}L${C},${SH + 35}L${C + 17},${a - 1}Q${C},${a + 14} ${C - 17},${a - 1}Z`, '#fff', '#a9b0c4', 1.6)
+        + both(m => p(`M${C + m * 18},${a - 1}L${C + m * 29},${a + 17}L${C + m * 21},${a + 21}L${C + m * 27},${a + 27}L${C + m * 10},${hem - 6}L${C + m * 13},${SH + 26}Z`, lt(c, .13), L, 2)) + btn(C, '#ffd35a', [SH + 41, SH + 51]) + p(`M${C + 2},${SH + 45}Q${C + 8},${SH + 58} ${C + 15},${SH + 46}`, '', '#ffd35a', 2.2)
+        + p(`M${C - w * .74},${SH + 24}l4,-8l5,5l4,-6l3,8Z`, '#fff', '#a9b0c4', 1.5) + p(`M${C},${y}Q${C - 14},${y - 13} ${C - 21},${y - 8}Q${C - 23},${y + 3} ${C - 19},${y + 11}Q${C - 12},${y + 11} ${C},${y}ZM${C},${y}Q${C + 14},${y - 13} ${C + 21},${y - 8}Q${C + 23},${y + 3} ${C + 19},${y + 11}Q${C + 12},${y + 11} ${C},${y}Z`, bc, BL, 2.4) + el(C, y, 5.4, 6.4, lt(bc, .16), BL, 2.2);
+    };
     const sc = k === 14 ? lt(c, .0) : k === 12 ? '#f4f4f6' : c;
-    return { body: base + shade + (X[k] || X[0])(), skirt, sleeve: TOPS[k][1], sc, cuff: k === 19 ? '#fff' : k === 12 ? n : k === 18 || k === 22 ? '#fff' : k === 8 || k === 7 ? D : k === 26 ? '#ffd65a' : null, long: skirtK === 2 };
+    return { body: base + shade + (o.base === 5 ? X.butler : X[k] || X[0])(), skirt, sleeve: TOPS[k][1], sc, cuff: k === 19 ? '#fff' : k === 12 ? n : k === 18 || k === 22 ? '#fff' : k === 8 || k === 7 ? D : k === 26 ? '#ffd65a' : null, long: skirtK === 2 };
   }
   // 아래옷: [이름, 종류(0 긴바지·1 반바지·2 치마), 길이]
   const BOTS = [['긴바지', 0, .9], ['청바지', 0, .9], ['반바지', 1, .42], ['통바지', 0, .92], ['운동복', 0, .9], ['레깅스', 0, .9], ['짧은 치마', 2, .4], ['주름치마', 2, .5], ['긴 치마', 2, .82], ['정장 바지', 0, .92], ['멋쟁이 찢청', 0, .9], ['무지개 바지', 0, .92]];
   function legSvg(o, G, dress) {
-    const s = SKIN[o.skinc], L = dk(mix(s, '#8a3b1c', .55), .35), n = COL[o.bcol], k = o.bot, c = k === 1 || k === 10 ? mix('#4f7fbf', n, .25) : n, E = dk(c, .55), f = v => v.toFixed(1);
+    const s = GLOVE[o.skinc], L = dk(mix(s, '#8a3b1c', .55), .35), n = COL[o.bcol], k = o.bot, c = k === 1 || k === 10 ? mix('#4f7fbf', n, .25) : n, E = dk(c, .55), f = v => v.toFixed(1);
     const { lx, lw, wy, hip, waist: q } = G, ay = G.fy - 9; // 발목 높이
     let out = both(m => p(`M${f(C + m * lx - lw * .78)},${wy - 4}L${f(C + m * lx - lw * .6)},${ay + 3}H${f(C + m * lx + lw * .6)}L${f(C + m * lx + lw * .78)},${wy - 4}Z`, s, L, 2.4));
     const sc = COL[o.scol], SE = dk(sc, .58), sole = o.scol ? '#fff' : '#d5dae4';
@@ -396,7 +405,7 @@
     }
     return '';
   }
-  const HANDS = ['없음', '핸드백', '쇼핑백', '금 가방', '풍선', '꽃다발', '아이스크림', '마이크', '커피', '마술봉', '카드', '돈다발', '책', '떡볶이', '기타', '축구공', '우산', '트로피'];
+  const HANDS = ['없음', '핸드백', '쇼핑백', '금 가방', '풍선', '꽃다발', '아이스크림', '마이크', '커피', '마술봉', '카드', '돈다발', '책', '떡볶이', '기타', '축구공', '우산', '트로피', '은쟁반'];
   const HNEED = { 1: 5e6, 2: 1e7, 3: 2e7 };
   function handItem(k, x, y) { // 손 위치에 그린다
     const t = s => `<g transform="translate(${x.toFixed(1)},${y.toFixed(1)})">${s}</g>`;
@@ -419,6 +428,7 @@
       case 15: return t(el(0, 10, 17, 17, '#fff', '#2a2d38', 2.4) + p('M0,2l7,5l-3,8h-8l-3,-8Z', '#2a2d38') + p('M0,2V-6M7,7l8,-3M4,15l5,8M-4,15l-5,8M-7,7l-8,-3', '', '#2a2d38', 2));
       case 16: return t(p('M0,16V-60', '', '#5d6474', 4) + p('M-46,-56C-40,-100 40,-100 46,-56Q34,-64 23,-56Q12,-64 0,-56Q-12,-64 -23,-56Q-34,-64 -46,-56Z', '#4aa3ea', '#17456e', 2.6) + p('M-23,-56Q-18,-84 0,-88Q18,-84 23,-56', '', '#17456e', 1.8));
       case 17: return t(p('M-13,-30H13V-14Q12,0 0,1Q-12,0 -13,-14Z', '#ffcb3d', '#8a5205', 2.6) + p('M-13,-26Q-24,-26 -20,-14Q-17,-8 -11,-9M13,-26Q24,-26 20,-14Q17,-8 11,-9', '', '#8a5205', 3.4) + p('M0,1V10M-9,13H9', '', '#8a5205', 6) + star(0, -17, 8, '#fff', '#8a5205', 1.4));
+      case 18: return t(el(0, -13, 35, 7.5, '#dfe5ee', '#5d6474', 2.6) + el(0, -15, 27, 4.6, '#f8fafd') + p('M-23,-17Q-26,-35 -12,-37Q2,-35 -1,-17Z', '#fff', '#8a5c10', 2.2) + p('M-1,-31Q9,-34 9,-40M-23,-31Q-33,-33 -31,-24Q-28,-19 -24,-21', '', '#8a5c10', 2.6) + el(-12, -40, 3, 3, '#ffd35a', '#8a5c10', 1.6) + heart(-12, -26, 4.4, '#ff7f98') + p('M8,-28H26Q25,-17 17,-17Q9,-17 8,-28Z', '#fff', '#8a5c10', 2.2) + p('M9.4,-26.4H24.6', '', '#c98a3c', 2.4) + p('M14,-33q-3,-4 0,-8M20,-33q-3,-4 0,-8', '', '#fff', 2.2, 'opacity=".85"'));
     }
     return '';
   }
@@ -436,24 +446,54 @@
     }
     return '';
   }
-  const PETS = ['없음', '강아지', '고양이', '토끼', '병아리', '펭귄', '곰돌이', '아기 용', '햄스터', '판다'];
-  function petSvg(k) {
-    const x = 218, y = 372, L = '#3a2620', face = (dy = 0, e = '#2a1a18') => el(x - 7, y - 36 + dy, 2.6, 3.2, e) + el(x + 7, y - 36 + dy, 2.6, 3.2, e) + el(x - 7.8, y - 37.2 + dy, .9, .9, '#fff') + el(x + 6.2, y - 37.2 + dy, .9, .9, '#fff');
-    const base = (c, belly) => el(x, y - 12, 16, 14, c, L, 2.2) + el(x, y - 9, 9, 9, belly) + el(x - 8, y - 1, 6, 4, c, L, 2) + el(x + 8, y - 1, 6, 4, c, L, 2) + el(x, y - 35, 21, 18, c, L, 2.2);
-    const nose = c => el(x, y - 31, 3, 2.2, c) + p(`M${x - 5},${y - 27}q2.5,3 5,0q2.5,3 5,0`, '', L, 1.7);
-    const blush = both(m => el(x + m * 13, y - 30, 3.4, 2.2, '#ff8f8f', '', 0, 'opacity=".55"'));
-    switch (k) {
-      case 1: return base('#f6e2c4', '#fff8ec') + both(m => p(`M${x + m * 15},${y - 48}Q${x + m * 29},${y - 46} ${x + m * 25},${y - 24}Q${x + m * 17},${y - 26} ${x + m * 15},${y - 48}Z`, '#b57a45', L, 2.2)) + face() + nose('#2a1a18') + blush;
-      case 2: return both(m => p(`M${x + m * 6},${y - 50}L${x + m * 19},${y - 63}L${x + m * 20},${y - 42}Z`, '#ffb35c', L, 2.2)) + p(`M${x + 14},${y - 8}q16,0 12,-18`, '', L, 7) + p(`M${x + 14},${y - 8}q16,0 12,-18`, '', '#ffb35c', 3.4) + base('#ffb35c', '#fff3dc') + p(`M${x},${y - 52}v7M${x - 6},${y - 51}v5M${x + 6},${y - 51}v5M${x - 24},${y - 32}l8,1M${x + 24},${y - 32}l-8,1`, '', '#a8601c', 2) + face() + nose('#ff7f8f');
-      case 3: return both(m => el(x + m * 9, y - 62, 6, 17, '#fff', L, 2.2) + el(x + m * 9, y - 61, 2.8, 11, '#ffb7c8')) + base('#fff', '#fff') + face() + nose('#ff7f9f') + blush;
-      case 4: return el(x, y - 18, 20, 19, '#ffdc4f', L, 2.2) + both(m => p(`M${x + m * 18},${y - 22}q${m * 9},4 ${m * 2},14`, '#ffc62e', L, 2)) + p(`M${x - 6},${y}v5M${x + 6},${y}v5`, '', '#ff8a1f', 4) + p(`M${x},${y - 37}q-2,-8 4,-9`, '', L, 2.4) + face(13) + p(`M${x - 5},${y - 17}h10l-5,6Z`, '#ff8a1f', L, 1.8) + g('translate(0,12)', blush);
-      case 5: return el(x, y - 24, 20, 25, '#36435e', '#121a2c', 2.4) + el(x, y - 17, 14, 18, '#fff') + both(m => el(x + m * 7, y - 34, 8, 8, '#fff') + p(`M${x + m * 19},${y - 26}q${m * 9},10 ${m * 2},18`, '#36435e', '#121a2c', 2.2) + el(x + m * 8, y + 1, 7, 3.6, '#ffa53d', '#7a3b0a', 1.8)) + face(1) + p(`M${x - 5},${y - 29}h10l-5,6Z`, '#ffa53d', '#7a3b0a', 1.6);
-      case 6: return both(m => el(x + m * 16, y - 50, 7.4, 7.4, '#a9744a', L, 2.2) + el(x + m * 16, y - 50, 3.4, 3.4, '#e3b78c')) + base('#a9744a', '#e3c3a0') + el(x, y - 29, 9, 7, '#ecd2b4') + face() + nose('#2a1a18');
-      case 7: return both(m => p(`M${x + m * 12},${y - 18}Q${x + m * 34},${y - 40} ${x + m * 34},${y - 14}Q${x + m * 24},${y - 18} ${x + m * 13},${y - 6}Z`, '#ff9f6b', '#7a2f1a', 2)) + base('#69c98a', '#f6efb0') + both(m => p(`M${x + m * 8},${y - 51}l${m * 3},-10l${m * 5},8Z`, '#ffe27a', '#8a6a10', 1.8)) + face() + el(x - 3, y - 29, 1.2, 1.2, L) + el(x + 3, y - 29, 1.2, 1.2, L) + p(`M${x - 6},${y - 25}q6,5 12,0`, '', L, 1.8) + blush;
-      case 8: return both(m => el(x + m * 14, y - 40, 5.6, 5.6, '#f0b26a', L, 2)) + el(x, y - 17, 23, 20, '#f0b26a', L, 2.2) + el(x, y - 10, 14, 13, '#fff6e6') + face(12) + g('translate(0,12)', nose('#ff7f8f') + blush) + el(x, y - 6, 5, 6, '#c98a3c', L, 1.6);
-      case 9: return both(m => el(x + m * 15, y - 50, 7.4, 7.4, '#2a2a33', '#101016', 2)) + base('#fff', '#fff') + both(m => el(x + m * 8, y - 36, 6.4, 7.4, '#2a2a33') + el(x + m * 14, y - 14, 5, 8, '#2a2a33') + el(x + m * 8, y - 1, 6, 4, '#2a2a33')) + face(0, '#fff') + nose('#2a2a33');
-    }
-    return '';
+  // 반려동물: 그림은 pets.js. pet 은 오른쪽(그림에서), pet2 는 왼쪽 발 옆에 선다
+  const PETS = PETART.NAMES, PET_Y = 374, PET_S = .8;
+  const petAt = (k, m, x = C + m * 93, y = PET_Y, s = PET_S) => k ? `<g transform="translate(${x},${y}) scale(${m * s},${s})">${PETART.draw(k)}</g>` : '';
+
+  // ---------- 고양이 집사 (base 5, 관리자만 고른다. 고르는 곳은 look.js) ----------
+  // 털: [이름, 바탕, 무늬, 입가·귀 안, 무늬 모양]. 털은 skin 칸, 눈은 ecol, 정장은 tcol, 나비넥타이는 hatc 칸에 저장한다
+  const FUR = [['은회색', '#aeb6c4', '#737d90', '#ffffff', 1], ['턱시도', '#3d3d4b', '#3d3d4b', '#ffffff', 2], ['치즈', '#ffb861', '#dd8430', '#fff6e6', 1], ['하양', '#fffdf9', '#fffdf9', '#ffffff', 0], ['샴', '#f6e6cf', '#75503f', '#75503f', 3], ['갈색', '#b98a5e', '#74492c', '#f8e8d2', 1]];
+  const CATEYE = ['#e9a92a', '#4fb061', '#3f97dc', '#e0702c', '#8f68d8', '#30a593', '#98a1ad'];
+  const BUTLER = { base: 5, sex: 0, skin: 0, ecol: 1, tcol: 1, bcol: 1, bot: 0, shoe: 2, scol: 1, hatc: 3, hand: 18, height: 2, expr: 14, bg: 12 };
+  function catEye(o, m, kind) {
+    const x = C + m * 37, y = 122, line = '#2a1a22', c = CATEYE[o.ecol];
+    if (kind === 'wink') kind = m > 0 ? 'arc' : 'open';
+    if (kind === 'arc') return p(`M${x - 17},${y + 6}Q${x},${y - 15} ${x + 17},${y + 6}`, '', line, 5);
+    if (kind === 'sleep' || kind === 'down') return p(`M${x - 17},${y}Q${x},${y + 13} ${x + 17},${y}`, '', line, 4.6);
+    if (kind === 'heart') return heart(x, y, 17, '#f0455f', '#9b1f38', 2.6) + el(x - 7, y - 7, 3.6, 2.8, '#ffffffcc');
+    const k = kind === 'wide' ? 1.14 : 1, ry = 20 * k, rx = 18.5 * k, id = 'c' + (++uid), pup = kind === 'mad' || kind === 'half' ? 6 : kind === 'wide' ? 8 : 12.4;
+    const lid = kind === 'mad' ? `M${x - m * 26},${y - 3}L${x + m * 26},${y - 21}V${y - 40}H${x - m * 26}Z` : kind === 'half' ? `M${x - 26},${y - 3}H${x + 26}V${y - 40}H${x - 26}Z` : '';
+    return `<clipPath id="${id}"><ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}"/></clipPath>${el(x, y, rx, ry, c)}<g clip-path="url(#${id})">${el(x, y + 13, rx, 12, lt(c, .5), '', 0, 'opacity=".8"')}${el(x, y, pup, 16 * k, '#1d1420')}${el(x - 6, y - 8, 5.6, 6.4, '#fff')}${el(x + 6, y + 8, 2.8, 2.8, '#fff')}${lid ? p(lid, FUR[o.skin][4] === 3 ? FUR[o.skin][2] : FUR[o.skin][1], line, 3.6) : ''}</g>${el(x, y, rx, ry, '', line, 3.4)}`
+      + (kind === 'wet' || kind === 'cry' ? el(x, y + 15, 12, 4.4, '#bfeaff', '', 0, 'opacity=".9"') : '') + (kind === 'cry' ? p(`M${x + m * 10},${y + 20}q${m * 9},14 ${m * 2},19q${-m * 9},-3 ${-m * 2},-19Z`, '#8fd8ff', '#3f8fc4', 1.8) : '');
+  }
+  function catMouth(kind) {
+    const y = 163, l = '#4a2c30', w = 15, up = `M${C},${y - 6}V${y}M${C - w},${y - 1}Q${C - w / 2},${y + 9} ${C},${y}Q${C + w / 2},${y + 9} ${C + w},${y - 1}`;
+    const open = (a, h) => p(`M${C - a},${y + 2}Q${C},${y + 7} ${C + a},${y + 2}Q${C + a * .8},${y + h} ${C},${y + h}Q${C - a * .8},${y + h} ${C - a},${y + 2}Z`, '#7d2a38', l, 2.6) + el(C, y + h - 4.5, a * .5, 4.6, '#ff8a98') + p(up, '', l, 3);
+    if (kind === 'laugh' || kind === 'grin') return open(11, 18);
+    if (kind === 'big') return open(14, 25);
+    if (kind === 'oh') return p(`M${C},${y - 6}V${y}`, '', l, 3) + el(C, y + 9, 7.5, 10, '#7d2a38', l, 2.8);
+    if (kind === 'sad' || kind === 'pout') return p(`M${C},${y - 6}V${y + 1}M${C - 12},${y + 9}Q${C - 7},${y} ${C},${y + 1}Q${C + 7},${y} ${C + 12},${y + 9}`, '', l, 3);
+    if (kind === 'grr') return p(`M${C},${y - 6}V${y}M${C - 15},${y + 11}Q${C - 12},${y} ${C},${y}Q${C + 12},${y} ${C + 15},${y + 11}Z`, '#7d2a38', l, 2.8) + both(m => p(`M${C + m * 5},${y + 1}h${m * 6}l${-m * 3},8Z`, '#fff'));
+    if (kind === 'tongue') return p(`M${C - 6},${y + 4}V${y + 13}Q${C},${y + 21} ${C + 6},${y + 13}V${y + 4}Z`, '#ff8a98', '#a8404f', 2.2) + p(up, '', l, 3);
+    return p(up, '', l, 3);
+  }
+  function catHead(o, ex) {
+    const [, c, d, w, kind] = FUR[o.skin], line = kind === 0 ? '#8d7f86' : dk(mix(c, d, .35), .58), E = EX[ex], siam = kind === 3;
+    const ear = both(m => mv('pt-ear', p(`M${C + m * 22},58Q${C + m * 50},6 ${C + m * 70},5Q${C + m * 90},34 ${C + m * 84},104Z`, siam ? d : c, line, 3) + p(`M${C + m * 40},56Q${C + m * 58},22 ${C + m * 67},21Q${C + m * 78},42 ${C + m * 76},76Z`, siam ? '#a87a66' : '#ffc2c6')));
+    const face = p(`M${C},46C${C + 56},44 ${C + 88},84 ${C + 90},130C${C + 91},150 ${C + 84},166 ${C + 72},178C${C + 54},196 ${C + 26},203 ${C},203C${C - 26},203 ${C - 54},196 ${C - 72},178C${C - 84},166 ${C - 91},150 ${C - 90},130C${C - 88},84 ${C - 56},44 ${C},46Z`, c, line, 3);
+    const mark = kind === 1 ? p(`M${C},51V80M${C - 18},53V72M${C + 18},53V72`, '', d, 8) + both(m => p(`M${C + m * 87},122L${C + m * 68},126M${C + m * 87},143L${C + m * 70},142`, '', d, 6.4)) : kind === 3 ? el(C, 146, 55, 47, d, '', 0, 'opacity=".9"') : '';
+    const muzzle = kind === 2 ? p(`M${C},74Q${C + 7},112 ${C + 30},138Q${C + 62},150 ${C + 50},180Q${C + 28},201.4 ${C},201.4Q${C - 28},201.4 ${C - 50},180Q${C - 62},150 ${C - 30},138Q${C - 7},112 ${C},74Z`, w) : siam ? '' : both(m => el(C + m * 14, 165, 21, 17, w)) + el(C, 183, 19, 13, w);
+    const brow = both(m => p(`M${C + m * 24},${91 + E[1] + E[2] * .6}Q${C + m * 38},${83 + E[1]} ${C + m * 50},${90 + E[1] - E[2] * .5}`, '', kind === 1 ? '#fff' : dk(siam ? c : c, .45), 4.4, 'opacity=".8"'));
+    const whisk = both(m => p(`M${C + m * 60},158L${C + m * 100},150M${C + m * 60},167L${C + m * 101},169M${C + m * 58},176L${C + m * 95},187`, '', siam || kind === 2 ? '#f4eef4' : '#fff', 4.2, 'opacity=".75"') + p(`M${C + m * 60},158L${C + m * 100},150M${C + m * 60},167L${C + m * 101},169M${C + m * 58},176L${C + m * 95},187`, '', dk(c, .6), 1.8));
+    const nose = p(`M${C - 9},148Q${C},143 ${C + 9},148Q${C + 6},157 ${C},158Q${C - 6},157 ${C - 9},148Z`, siam ? '#e79a9c' : '#f2828f', '#8c3a48', 2.2) + el(C - 3, 149.6, 2.6, 1.6, '#ffffffcc');
+    const mono = o.glass ? glassSvg(o.glass, COL[o.glc]) : el(C + 37, 122, 27, 28, '#ffffff1c', '#8a5c10', 6.6) + el(C + 37, 122, 27, 28, '', '#ffd35a', 3.4) + p(`M${C + 24},112Q${C + 28},102 ${C + 38},100`, '', '#fff', 4, 'opacity=".75"') + p(`M${C + 63},130Q${C + 84},160 ${C + 66},204`, '', '#8a5c10', 4.4) + p(`M${C + 63},130Q${C + 84},160 ${C + 66},204`, '', '#ffd35a', 2, 'stroke-dasharray="4 3"');
+    return ear + face + mark + muzzle + el(C - 40, 66, 17, 7, '#fff', '', 0, 'opacity=".3" transform="rotate(-24 90 66)"') + both(m => el(C + m * 64, 152, 11, 7, '#ff8d92', '', 0, 'opacity=".5"')) + brow + catEye(o, -1, E[0]) + catEye(o, 1, E[0]) + nose + catMouth(E[3]) + whisk + mono + fxSvg(E[4]);
+  }
+  // 연미복 뒷자락과 고양이 꼬리 (다리 뒤에 그린다)
+  function butlerBack(o, G) {
+    const c = COL[o.tcol], L = dk(c, .58), [, f, d, , kind] = FUR[o.skin], fl = kind === 0 ? '#8d7f86' : dk(f, .58), col = kind === 3 ? d : f, y = G.wy + 6, t = `M${C - 8},${y + 4}C${C - 52},${y + 28} ${C - 78},${y + 4} ${C - 66},${y - 26}C${C - 60},${y - 42} ${C - 74},${y - 54} ${C - 84},${y - 46}`;
+    return mv('pt-tail', p(t, '', fl, 19) + p(t, '', col, 13.4) + (kind === 1 ? p(`M${C - 47},${y + 10}l-5,12M${C - 60},${y - 8}l-14,3M${C - 59},${y - 28}l-13,-2`, '', d, 4) : ''))
+      + both(m => p(`M${C + m * 2},${y - 8}L${C + m * (G.hip + 5)},${y - 8}Q${C + m * (G.hip + 17)},${y + 30} ${C + m * (G.hip + 13)},${G.fy - 20}Q${C + m * (G.hip - 4)},${G.fy - 26} ${C + m * 4},${y + 16}Z`, c, L, 2.6));
   }
   // 배경은 SVG 안이 아니라 카드의 CSS 배경으로 쓴다
   const BGS = [['하늘', 'linear-gradient(#bfe6ff,#eaf7ff)'], ['벚꽃', 'radial-gradient(circle at 20% 20%,#fff8 6px,#0000 7px),radial-gradient(circle at 75% 30%,#fff9 8px,#0000 9px),linear-gradient(#ffc6da,#fff0f5)'], ['풀밭', 'linear-gradient(#cdeeff 62%,#9fdc86 62%,#79c365)'], ['바닷가', 'linear-gradient(#a8e2ff 48%,#4fb9e6 48%,#6fcdf0 68%,#f7e2b0 68%)'], ['노을', 'linear-gradient(#ff9a76,#ffd18a 60%,#ffe9b8)'], ['밤하늘', 'radial-gradient(circle at 78% 18%,#fff6cf 11px,#0000 12px),radial-gradient(circle at 20% 22%,#fff 1.6px,#0000 2.4px),radial-gradient(circle at 42% 12%,#fff 1.4px,#0000 2.2px),radial-gradient(circle at 12% 52%,#fff 1.4px,#0000 2.2px),radial-gradient(circle at 88% 48%,#fff 1.6px,#0000 2.4px),linear-gradient(#1f2a5c,#5a5fa8)'],
@@ -464,9 +504,9 @@
 
   // ---------- 저장 ----------
   // 재산이 모여야 쓸 수 있는 것 (한 번이라도 이만큼 가져 봤으면 된다)
-  const NEED = { top: TNEED, hand: HNEED, hat: { 21: 2e7 }, glass: { 11: 5e6 }, ear: { 5: 1.5e7 }, neck: { 1: 1e7 }, back: { 6: 1e7, 7: 1.5e7 }, pet: { 7: 1e7 } };
-  const COUNT = { base: 5, sex: 2, skin: SKIN.length, face: FACE.length, hair: HAIR.length, hcol: HCOL.length, eye: EYE.length, ecol: ECOL.length, brow: BROW.length, nose: 6, lip: LIP.length, cheek: 6, beard: 5, expr: EXPR.length, build: 5, height: 3, arm: 3, leg: 3, head: 3, pose: POSE.length,
-    top: TOPS.length, tcol: COL.length, bot: BOTS.length, bcol: COL.length, shoe: SHOES.length, scol: COL.length, hat: HATS.length, hatc: COL.length, glass: GLASS.length, glc: COL.length, ear: EARS.length, neck: NECKS.length, hand: HANDS.length, back: BACKS.length, pet: PETS.length, bg: BGS.length };
+  const NEED = { top: TNEED, hand: HNEED, hat: { 21: 2e7 }, glass: { 11: 5e6 }, ear: { 5: 1.5e7 }, neck: { 1: 1e7 }, back: { 6: 1e7, 7: 1.5e7 }, pet: PETART.NEED, pet2: PETART.NEED };
+  const COUNT = { base: 6, sex: 2, skin: SKIN.length, face: FACE.length, hair: HAIR.length, hcol: HCOL.length, eye: EYE.length, ecol: ECOL.length, brow: BROW.length, nose: 6, lip: LIP.length, cheek: 6, beard: 5, expr: EXPR.length, build: 5, height: 3, arm: 3, leg: 3, head: 3, pose: POSE.length,
+    top: TOPS.length, tcol: COL.length, bot: BOTS.length, bcol: COL.length, shoe: SHOES.length, scol: COL.length, hat: HATS.length, hatc: COL.length, glass: GLASS.length, glc: COL.length, ear: EARS.length, neck: NECKS.length, hand: HANDS.length, back: BACKS.length, pet: PETS.length, pet2: PETS.length, bg: BGS.length };
   const DEF = { skin: 1, hair: 1, build: 1, height: 1, arm: 1, leg: 1, head: 2, tcol: 8, bot: 1, bcol: 9, hatc: 3, glc: 1 };
   const PRE = [ // 기본 캐릭터 네 명이 입던 옷 비슷하게
     { sex: 0, top: 0, tcol: 1, bot: 0, bcol: 1, scol: 0, skin: 2, build: 1 }, { sex: 1, top: 2, tcol: 0, bot: 2, bcol: 14, skin: 0, build: 0, bg: 1 }, { sex: 1, top: 9, tcol: 13, bot: 3, bcol: 12, skin: 0, build: 1, bg: 8 }, { sex: 0, top: 5, tcol: 0, bot: 2, bcol: 6, skin: 1, build: 1, bg: 2 }];
@@ -481,22 +521,25 @@
     const w = (k, p0) => { if (rnd() > p0) return 0; const a = Array.from({ length: COUNT[k] - 1 }, (_, i) => i + 1).filter(i => ok(k, i)); return pick(a); };
     const tops = TOPS.map((_, i) => i).filter(i => ok('top', i) && !TNEED[i] && (s || ![20, 21, 22, 25].includes(i)) && (!s || i !== 26));
     return make({ base: 4, sex: s, skin: r(4), face: r(FACE.length), hair: pick(s ? WOMH : MENH), hcol: rnd() < .65 ? r(4) : r(HCOL.length), eye: s ? pick([0, 1, 4, 6, 3]) : pick([0, 1, 2, 3, 5, 7]), ecol: rnd() < .7 ? r(3) : r(ECOL.length), brow: s ? pick([0, 2, 5]) : pick([0, 1, 3, 4]), nose: s ? pick([1, 0, 4]) : pick([0, 1, 2, 3]), lip: s ? 1 + r(4) : 0, cheek: rnd() < .4 ? r(6) : 0, beard: !s && rnd() < .25 ? 1 + r(4) : 0,
-      expr: pick([0, 0, 14, 3, 10]), build: r(4), height: r(3), arm: 1, leg: 1, head: 2, pose: r(POSE.length), top: pick(tops), tcol: r(COL.length), bot: s ? r(BOTS.length) : pick([0, 1, 2, 3, 4, 9, 10]), bcol: r(COL.length), shoe: r(4), scol: r(COL.length), hat: w('hat', .35), hatc: r(COL.length), glass: w('glass', .25), glc: r(COL.length), ear: s ? w('ear', .6) : 0, neck: w('neck', .3), hand: w('hand', .4), back: w('back', .15), pet: w('pet', .35), bg: r(BGS.length) });
+      expr: pick([0, 0, 14, 3, 10]), build: r(4), height: r(3), arm: 1, leg: 1, head: 2, pose: r(POSE.length), top: pick(tops), tcol: r(COL.length), bot: s ? r(BOTS.length) : pick([0, 1, 2, 3, 4, 9, 10]), bcol: r(COL.length), shoe: r(4), scol: r(COL.length), hat: w('hat', .35), hatc: r(COL.length), glass: w('glass', .25), glc: r(COL.length), ear: s ? w('ear', .6) : 0, neck: w('neck', .3), hand: w('hand', .4), back: w('back', .15), pet: w('pet', .6), bg: r(BGS.length), pet2: rnd() < .12 ? w('pet2', 1) : 0 });
   }
 
   // ---------- 그리기 ----------
-  // opt: ex 표정, pose 자세, view 'full'|'stand'(둘레를 좁힌 전신)|'bust'|'face'|'hat'|'top'|'body'|'pet'
+  // opt: ex 표정, pose 자세, view 'full'|'stand'(둘레를 좁힌 전신)|'bust'|'face'|'hat'|'top'|'body'|'pet'|'pet2'
+  // solo 반려동물 없이, one 반려동물은 오른쪽 하나만(여럿이 나란히 설 때), pal 상반신에도 반려동물을 함께
   function svg(av, opt = {}) {
-    if (opt.view === 'pet') return `<svg class="av-svg" viewBox="180 296 76 84" aria-hidden="true">${petSvg(typeof av === 'object' ? av.pet : 0)}</svg>`;
+    if (opt.view === 'pet' || opt.view === 'pet2') return `<svg class="av-svg" viewBox="-60 -133 120 137" aria-hidden="true">${PETART.draw(av[opt.view])}</svg>`;
     const noHead = opt.view === 'body' || opt.view === 'top';
-    const o = Object.assign({}, typeof av === 'string' ? dec(av) || preset(0) : av), photo = o.base < 4;
+    const o = Object.assign({}, typeof av === 'string' ? dec(av) || preset(0) : av), photo = o.base < 4, butler = o.base === 5;
     if (opt.ex != null) o.expr = opt.ex;
     if (opt.pose != null) o.pose = opt.pose;
-    o.skinc = photo ? PH[o.base].skinc : o.skin;
+    o.skinc = photo ? PH[o.base].skinc : butler ? 6 : o.skin;
+    if (butler) { o.top = 23; o.bot = 0; o.bcol = o.tcol; o.shoe = 2; o.scol = 1; o.hat = o.neck = o.ear = 0; o.sex = 0; }
+    if (opt.solo) o.pet = o.pet2 = 0; else if (opt.one) o.pet2 = 0;
     const G = geo(o), T = topSvg(o, G), dress = !!TOPS[o.top][2] && TOPS[o.top][2] < 3, hs = HEAD[o.head], ex = o.expr;
-    const AL = armPts(G, o.pose, -1), AR = armPts(G, o.pose, 1, o.hand);
+    const AL = armPts(G, o.pose, -1, o.hand), AR = armPts(G, o.pose, 1, o.hand);
     const arm = (m, A) => armSvg(o, G, m, A, T.sleeve, T.sc, T.cuff);
-    const s = SKIN[o.skinc], SL = dk(mix(s, '#8a3b1c', .55), .35);
+    const s = GLOVE[o.skinc], SL = dk(mix(s, '#8a3b1c', .55), .35);
     const neck = p(`M${C - 13},${SH - 24}V${SH + 1}Q${C},${SH + 12} ${C + 13},${SH + 1}V${SH - 24}Z`, mix(s, '#d0663a', .2), SL, 2.2);
     let head, back = '', def = '', hat = '';
     const cv = COVER[o.hat], id = 'k' + (++uid), hatDy = photo ? PH[o.base].hat || 0 : 0;
@@ -507,18 +550,20 @@
       const n = PHOTO_EX[ex], fx = EX[ex][4], tilt = n === 3;
       const gl = o.glass && PHOTO_GLASS.includes(o.glass) ? g(tilt ? 'translate(' + [-8, 12, 12, 8][o.base] + ',5)' : 'translate(0,2)', glassSvg(o.glass, COL[o.glc])) : '';
       head = clip(`<image href="faces/${o.base}-${n}.webp" x="0" y="0" width="260" height="240"/>`) + gl + (o.ear && !tilt ? earSvg(o.ear, PH[o.base].ear) : '') + hat + fxSvg(fx);
-    } else {
+    } else if (butler) head = catHead(o, ex);
+    else {
       const H = customHead(o, ex);
       def = H.def; back = clip(H.back);
       head = H.face + (o.ear ? earSvg(o.ear, FACE[o.face][0] + 8) : '') + clip(H.hair) + glassSvg(o.glass, COL[o.glc]) + hat + H.fx;
     }
     const hg = x => x && !noHead ? g(`translate(${C * (1 - hs)},${(SH - 4) * (1 - hs)}) scale(${hs})`, x) : '';
     const item = o.hand ? handItem(o.hand, AR.x2, AR.y2) : '', itemOver = HANG.includes(o.hand);
-    const body = `<g transform="translate(0,${G.dy.toFixed(1)})">${def ? `<defs>${def}</defs>` : ''}${clipD}${opt.view === 'head' ? '' : backSvg(o.back, G)}${hg(back)}${legSvg(o, G, dress)}${neck}${T.skirt}${AL.up ? '' : arm(-1, AL)}${AR.up ? '' : (itemOver ? '' : item) + arm(1, AR) + (itemOver ? item : '')}${T.body}${neckSvg(o, G)}${hg(head)}${AL.up ? arm(-1, AL) : ''}${AR.up ? (itemOver ? '' : item) + arm(1, AR) + (itemOver ? item : '') : ''}</g>`;
+    const body = `<g transform="translate(0,${G.dy.toFixed(1)})">${def ? `<defs>${def}</defs>` : ''}${clipD}${opt.view === 'head' ? '' : backSvg(o.back, G) + (butler && opt.view !== 'body' ? butlerBack(o, G) : '')}${hg(back)}${legSvg(o, G, dress)}${neck}${T.skirt}${AL.up ? '' : arm(-1, AL)}${AR.up ? '' : (itemOver ? '' : item) + arm(1, AR) + (itemOver ? item : '')}${T.body}${neckSvg(o, G)}${hg(head)}${AL.up ? arm(-1, AL) : ''}${AR.up ? (itemOver ? '' : item) + arm(1, AR) + (itemOver ? item : '') : ''}</g>`;
     const top = G.dy + (SH - 4) * (1 - hs);
     const vb = opt.view === 'face' ? `12 ${(top - 18).toFixed(0)} 236 236` : opt.view === 'body' ? `50 ${(G.dy + SH - 14).toFixed(0)} 160 ${(G.fy - SH + 24).toFixed(0)}` : opt.view === 'hat' ? `6 ${(top - 56).toFixed(0)} 248 248` : opt.view === 'top' ? `62 ${(G.dy + SH - 22).toFixed(0)} 136 112` : opt.view === 'bust' ? `4 ${(top - 40).toFixed(0)} 252 ${(G.dy + G.wy - top + 58).toFixed(0)}` : opt.view === 'stand' ? '34 -14 192 398' : '0 -46 260 432';
-    const small = opt.view && opt.view !== 'full' && opt.view !== 'stand', shadow = small ? '' : el(C, 374, 62, 8, '#1a1030', '', 0, 'opacity=".16"') + (o.pet ? el(218, 375, 22, 5, '#1a1030', '', 0, 'opacity=".16"') : '');
-    return `<svg class="av-svg${opt.view === 'stand' ? ' stand' : ''}" viewBox="${vb}" aria-hidden="true" focusable="false">${shadow}${body}${small ? '' : petSvg(o.pet)}</svg>`;
+    const small = opt.view && opt.view !== 'full' && opt.view !== 'stand', shadow = small ? '' : el(C, 374, 62, 8, '#1a1030', '', 0, 'opacity=".16"') + [[o.pet, 1], [o.pet2, -1]].map(v => v[0] ? el(C + v[1] * 93, 375, 31, 5.5, '#1a1030', '', 0, 'opacity=".16"') : '').join('');
+    const by = G.dy + G.wy + 15, pal = opt.pal && opt.view === 'bust' ? petAt(o.pet2, -1, 44, by, .72) + petAt(o.pet, 1, 214, by, .72) : '';
+    return `<svg class="av-svg${opt.view === 'stand' ? ' stand' : ''}" viewBox="${vb}" aria-hidden="true" focusable="false">${shadow}${body}${small ? pal : petAt(o.pet2, -1) + petAt(o.pet, 1)}</svg>`;
   }
 
   // 컴퓨터 상대의 모습: 이름마다 늘 같고, 돈이 많으면 좋은 옷을 입는다
@@ -533,6 +578,6 @@
     return cpuMemo[key] = o;
   }
 
-  root.AV = { cpu, FIELDS, COUNT, COL, SKIN, HCOL, ECOL, LIP, HAIR, EXPR, POSE, TOPS, NEED, BOTS, SHOES, HATS, GLASS, PHOTO_GLASS, EARS, NECKS, HANDS, BACKS, PETS, BGS, MENH, WOMH, make, enc, dec, preset, random, svg, EX };
+  root.AV = { cpu, FIELDS, COUNT, COL, SKIN, HCOL, ECOL, LIP, HAIR, EXPR, POSE, TOPS, NEED, BOTS, SHOES, HATS, GLASS, PHOTO_GLASS, EARS, NECKS, HANDS, BACKS, PETS, BGS, FUR, CATEYE, BUTLER, MENH, WOMH, make, enc, dec, preset, random, svg, EX };
   if (typeof module !== 'undefined') module.exports = root.AV;
 })(typeof window !== 'undefined' ? window : globalThis);
