@@ -124,6 +124,8 @@ function closeGameSheet() {
 }
 // 직전 화면으로. 맨 위에 떠 있는 창부터 하나씩 닫고, 첫 화면이라 더 갈 곳이 없으면 false
 function goBack() {
+  if (window.ACCT?.closeSheet()) return true; // 로그인·관리자 창
+  if (!S) return false; // 로그인 화면
   if (O && O.open) { O.open = O.typing = false; renderChat(); return true; }
   if (S.potModal) { S.potModal = false; render(); return true; }
   if (S.profModal || S.installModal || S.bankModal || S.speedModal) {
@@ -247,6 +249,7 @@ function pushPresence() {
   if (O.room.meta) {
     const meta = { k: O.kind, nm: O.rname || '', h: O.host ? 1 : 0, p: (O.mg && !O.mg.st.over) || (O.quiz && !O.quiz.over) || (O.trip && !O.trip.over) || (O.club && !O.club.over) || (O.whack && !O.whack.over) || (O.bishi && !O.bishi.over) || (O.land && !O.land.over) ? 1 : 0, s: O.slot >= 0 ? 1 : 0 };
     const ms = JSON.stringify(meta);
+    FriendsUI.where(O, meta.p);
     if (ms !== O.metaStr) { O.metaStr = ms; O.room.meta(meta); }
   }
 }
@@ -287,6 +290,7 @@ async function enterRoom(code, create, kind, rname) {
   EMO.forEach((e, i) => { if (e.c === myChar()) new Image().src = `img/emo/${e.c}-${e.k}.webp`; }); // 내 이모티콘 미리 받아 두기
   S.err = ''; S.code = code; S.screen = 'lobby'; S.joinCode = '';
   room.onPeers(ch => { if (O && O.room === room) { O.peers = ch.peers.filter(p => p.kind === 'viewer'); onPeersUpdate(); } }, () => { if (O && O.room === room) { S.err = '연결이 끊겼어요.'; leaveRoom(); } });
+  FriendsUI.where(O);
   pushPresence();
   render(); renderChat();
   setTimeout(() => { if (!O || O.room !== room) return; pickSlot(); O.ready = true; pushPresence(); onPeersUpdate(); }, 1500);
@@ -306,6 +310,7 @@ function leaveRoom() {
   }
   dropGames();
   if (O && O.room) O.room.leave().catch(() => {});
+  FriendsUI.where(null);
   if (STANDALONE) setUrl(location.pathname);
   O = null; S.potModal = false; S.screen = 'home'; render(); renderChat();
 }
@@ -691,35 +696,32 @@ const TITLE = '어서와 우리의 게임 이야';
 const gameIcon = k => `<span class="gico g-${k}">${MG.games[k].icon}</span>`;
 const newCode = () => { let c = ''; for (let i = 0; i < 4; i++) c += CODE_CH[Math.floor(Math.random() * CODE_CH.length)]; return c; };
 
-// 첫 화면: 내 캐릭터, 게임 바로 고르기, 열린 방 목록
+// 첫 화면: 내 캐릭터의 인사, 접속한 친구(같은 방 들어가기), 방 만들기
+const HELLO = {
+  time: h => h < 5 ? '늦은 밤이에요' : h < 11 ? '좋은 아침이에요' : h < 14 ? '점심은 드셨어요?' : h < 18 ? '좋은 오후예요' : '좋은 저녁이에요',
+  more: ['오늘도 신나게 놀아요!', '보고 싶었어요!', '오늘은 어떤 게임 할까요?', '좋은 일이 생길 것 같아요!', '같이 놀 준비 됐어요!']
+};
+let helloN = 0;
+function helloText() {
+  const nm = S.nick ? esc(S.nick) + '님, ' : '', wait = S.err ? '' : FriendsUI.inRooms();
+  return helloN ? `${nm}${HELLO.more[(helloN - 1) % HELLO.more.length]}` : `${nm}${HELLO.time(new Date().getHours())} ${wait ? `<b>${wait}명이 방에서 놀고 있어요!</b>` : '반가워요!'}`;
+}
 function renderHome() {
-  const off = roomState !== 'ok';
-  const rooms = S.rooms || [];
-  const codeRow = `<div class="row join"><input id="code" class="codein" maxlength="4" placeholder="방 코드" value="${esc(S.code.toUpperCase())}" autocomplete="off" autocapitalize="characters"><button class="btn small" id="joinRoom" ${off ? 'disabled' : ''}>입장</button></div>${S.err ? `<p class="err">${esc(S.err)}</p>` : ''}`;
-  const list = rooms.map(r => {
-    const G = MG.games[kindOf(r.k)];
-    const open = S.joinCode === r.code;
-    return `<div class="room${open ? ' open' : ''}"><button class="rhead" data-room="${esc(r.code)}">${gameIcon(kindOf(r.k))}<span class="rt"><b>${esc(r.nm || '이름 없는 방')}</b><small>${esc(G.name)} · ${r.n}/${G.max}명 입장${r.playing ? ' · 게임 중' : ''}</small></span><em>${open ? '닫기' : '입장'}</em></button>${open ? codeRow : ''}</div>`;
-  }).join('');
-  const empty = S.roomsErr ? `<p class="sub">${esc(S.roomsErr)}</p>` : S.rooms ? '<p class="sub">아직 열린 방이 없어요. 게임을 골라 방을 만들어 보세요!</p>' : '<p class="sub">방 목록을 불러오는 중…</p>';
-  const av = LookUI.mine();
+  const off = roomState !== 'ok', av = LookUI.mine(), acc = window.ACCT?.me();
+  const codeRow = `<div class="hm-code"><input id="code" class="codein" maxlength="4" placeholder="방 코드" value="${esc(S.code.toUpperCase())}" autocomplete="off" autocapitalize="characters"><button class="btn small" id="joinRoom" ${off ? 'disabled' : ''}>입장</button></div>`;
   app.innerHTML = `<div class="menu fit nx home"><div class="menu-in">
     <header class="nx-top"><h1 class="nx-logo">어서와 <b>우리의 게임</b> 이야</h1>${SHARE}<button class="nx-ib" id="openBank" type="button" aria-label="은행">🏦</button><button class="nx-ib" id="homeMenu" type="button" aria-label="설정" aria-expanded="${!!S.homeMenu}">⚙️</button>
-      ${S.homeMenu ? `<div class="nx-menu"><button id="installBtn">📲 바탕화면 아이콘 만들기</button><button id="fsBtn">⛶ 전체화면</button><button id="speedBtn">⏱ 연출 속도</button><button id="sndToggle">${sfx() && sfx().isMuted() ? '🔇 소리 켜기' : '🔊 소리 끄기'}</button></div>` : ''}</header>
-    <section class="nx-stage" style="background:${AV.BGS[av.bg][1]}">
-      <button class="nx-me" data-next="expr" aria-label="표정 바꾸기">${LookUI.stage(av, econ() && econ().myLook())}</button>
-      <div class="nx-side l">${walletBadgeHTML()}</div>
-      <div class="nx-side"><button class="nx-pill hi" id="openLook">🎨 꾸미기</button><button class="nx-pill" data-next="expr">😆 표정</button><button class="nx-pill" data-next="pose">🕺 자세</button></div>
-      <label class="nx-name"><input id="nick" maxlength="8" placeholder="이름 적기" value="${esc(S.nick)}" autocomplete="off"><i>✏️</i></label>
+      ${S.homeMenu ? `<div class="nx-menu">${ACCT.isAdmin() ? '<button data-acct="admin">🛠️ 관리자</button>' : ''}<button id="installBtn">📲 바탕화면 아이콘 만들기</button><button id="fsBtn">⛶ 전체화면</button><button id="speedBtn">⏱ 연출 속도</button><button id="sndToggle">${sfx() && sfx().isMuted() ? '🔇 소리 켜기' : '🔊 소리 끄기'}</button>${acc ? '<button data-acct="askPw">🔑 비밀번호 바꾸기</button>' : ''}</div>` : ''}</header>
+    <section class="nx-stage hm-stage" style="background:${AV.BGS[av.bg][1]}">
+      <p class="hm-say" id="hello">${helloText()}</p>
+      <button class="nx-me" id="helloMe" aria-label="내 캐릭터">${LookUI.stage(av, econ() && econ().myLook(), { view: 'stand', pose: 4 })}</button>
+      <div class="nx-side l">${walletBadgeHTML()}${acc ? '<button class="nx-pill" data-acct="askLogout">로그아웃</button>' : ''}</div>
+      <div class="nx-side"><button class="nx-pill hi" id="openLook">🎨 꾸미기</button>${ACCT.isAdmin() ? '<button class="nx-pill" data-acct="admin">🛠️ 관리자</button>' : ''}</div>
     </section>
     ${FriendsUI.strip()}
-    <section class="card nx-games"><h2>게임 고르고 바로 방 만들기</h2><div>${Object.keys(MG.games).map(k => `<button data-game="${k}" ${off ? 'disabled' : ''}>${gameIcon(k)}<small>${shortName(k)}</small></button>`).join('')}</div></section>
-    <section class="card rooms"><h2>열린 방 <small>${rooms.length ? rooms.length + '개' : ''}</small></h2>
-      <div class="rlist">${S.joinCode === '*' ? `<div class="room open"><div class="rhead plain"><span class="rt"><b>코드로 들어가기</b><small>친구에게 받은 방 코드 4자리</small></span></div>${codeRow}</div>` : S.err ? `<p class="err">${esc(S.err)}</p>` : ''}
-        ${list || (S.joinCode === '*' ? '' : empty)}
-      </div>
-    </section>
-    <div class="homebtns"><button class="btn ghost" id="byCode" ${off ? 'disabled' : ''}>${S.joinCode === '*' ? '닫기' : '코드로 들어가기'}</button><button class="btn" id="mkRoom" ${off ? 'disabled' : ''}>${roomState === 'wait' ? '연결 확인 중…' : roomState === 'none' ? '연결 안 됨' : '방 만들기'}</button></div>
+    ${S.joinCode ? codeRow : ''}${S.err || S.roomsErr && roomState === 'none' ? `<p class="hm-err" role="alert">${esc(S.err || S.roomsErr)}</p>` : ''}
+    <button class="btn hm-make" id="mkRoom" ${off ? 'disabled' : ''}>${roomState === 'wait' ? '연결 확인 중…' : roomState === 'none' ? '연결 안 됨' : '방 만들기'}</button>
+    <button class="hm-link" id="byCode" ${off ? 'disabled' : ''}>${S.joinCode ? '닫기' : '방 코드로 들어가기'}</button>
   </div></div>`;
 }
 
@@ -1090,7 +1092,7 @@ app.addEventListener('pointerdown', e => {
 });
 app.addEventListener('click', e => {
   const t = e.target.closest('button');
-  if (!t || t.disabled) return;
+  if (!t || t.disabled || !S) return;
   const id = t.id;
   if (S.homeMenu && !['homeMenu', 'sndToggle'].includes(id)) S.homeMenu = false;
   if (id === 'sndToggle') { sfx()?.toggleMute(); render(); return; }
@@ -1201,7 +1203,9 @@ app.addEventListener('click', e => {
   else if (id === 'mkRoom') { sfx()?.btn(); saveNick(); if (needChar()) return; S.err = ''; S.screen = 'create'; render(); }
   else if (id === 'toHome') { sfx()?.btn(); S.err = ''; S.screen = 'home'; render(); }
   else if (t.dataset.game) { sfx()?.btn(); if (S.screen === 'home') { saveNick(); S.rname = ''; } if (needChar()) return; const el = document.getElementById('rname'); S.rname = el ? el.value.trim().slice(0, 20) : ''; enterRoom(newCode(), true, t.dataset.game, S.rname || (S.nick || '플레이어') + '의 방'); }
-  else if (t.dataset.room) { sfx()?.btn(); saveNick(); if (needChar()) return; S.err = ''; S.joinCode = S.joinCode === t.dataset.room ? '' : t.dataset.room; S.code = ''; render(); document.getElementById('code')?.focus(); }
+  else if (t.dataset.acct) { sfx()?.btn(); render(); window.ACCT[t.dataset.acct](); }
+  else if (id === 'helloMe') { sfx()?.tick(); helloN++; document.getElementById('hello').innerHTML = helloText(); t.classList.remove('pop'); void t.offsetWidth; t.classList.add('pop'); voice()?.say('greet', myChar()); }
+  else if (t.dataset.join) { sfx()?.btn(); if (needChar()) return; const r = FriendsUI.room(t.dataset.join); S.joinCode = ''; S.friend = ''; if (r) enterRoom(r.r, false, r.k, r.nm); else { S.err = '방금 방이 닫혔어요.'; render(); } }
   else if (id === 'byCode') { sfx()?.btn(); saveNick(); if (needChar()) return; S.err = ''; S.joinCode = S.joinCode === '*' ? '' : '*'; render(); document.getElementById('code')?.focus(); }
   else if (id === 'swGame') { sfx()?.btn(); S.pickGame = !S.pickGame; render(); }
   else if (t.dataset.switch && O && O.host && MG.games[t.dataset.switch]) { S.qsheet = ''; sfx()?.btn(); O.kind = t.dataset.switch; S.pickGame = false; pushPresence(); render(); }
@@ -1238,7 +1242,7 @@ function saveNick() {
   const el = document.getElementById('nick');
   if (el) { S.nick = el.value.trim().slice(0, 8); store.set('nick', S.nick); econ()?.setMyName(S.nick); }
 }
-addEventListener('resize', () => { if (S.screen === 'mg' || S.screen === 'quiz' || S.screen === 'trip' || S.screen === 'club' || S.screen === 'whack' || S.screen === 'bishi' || S.screen === 'land') render(); });
+addEventListener('resize', () => { if (!S) return; if (S.screen === 'mg' || S.screen === 'quiz' || S.screen === 'trip' || S.screen === 'club' || S.screen === 'whack' || S.screen === 'bishi' || S.screen === 'land') render(); });
 // 낱말 퍼즐·퀴즈(quiz-ui.js), 타일 여행(trip-ui.js), 오셀로·오목·빙고(club-ui.js), 두더지 팡팡(whack-ui.js), 비시바시게임(bishi-ui.js), 세계 땅부자(land-ui.js)가 쓰는 도구
 POT.init({ app, esc, store, toast, sfx, render, pushPresence, players, nameOf, S: () => S, O: () => O });
 [window.QuizUI, window.TripUI, window.ClubUI, window.WhackUI, window.BishiUI, window.LandUI].forEach(ui => ui?.init({
@@ -1246,10 +1250,14 @@ POT.init({ app, esc, store, toast, sfx, render, pushPresence, players, nameOf, S
   S: () => S, O: () => O, clearGames: () => { dropGames(); O.mg = null; S.pickGame = false; }
 }));
 
+window.ACCT?.use({
+  toast, busy: () => isGameActive(), leave: () => { if (O) leaveRoom(); },
+  changed: () => { if (O) pushPresence(); if (S && ['home', 'lobby'].includes(S.screen)) render(); }
+});
 LookUI.init({ app, esc, store, toast, sfx, econ, myChar, saveNick, S: () => S, changed: lookChanged, close: closeLook });
 
 // 새 버전으로 바꿔도 되는 때인지 index.html 이 물어본다
-window.NP_BUSY = () => !S || !!O || S.screen !== 'home' || document.activeElement?.tagName === 'INPUT';
+window.NP_BUSY = () => !S ? !!window.ACCT?.typing() : !!O || S.screen !== 'home' || document.activeElement?.tagName === 'INPUT';
 
 function boot(data) {
   S = Object.assign(freshState(), data && data.screen ? data : {});
@@ -1258,12 +1266,12 @@ function boot(data) {
   if (hm) { S.code = hm[1].toLowerCase(); S.joinCode = '*'; }
   if (!LookUI.has()) { LookUI.open('home', true); S.screen = 'look'; } // 처음 온 사람은 캐릭터부터 만든다
   // 방 목록 보기. 읽기가 거부되면(규칙을 아직 안 바꿨을 때 등) 5초마다 다시 시도한다
-  const watchList = () => window.NP_LOBBY.watch(list => { S.rooms = list; S.roomsErr = ''; if (S.screen === 'home') render(); }, () => {
+  const watchList = () => window.NP_LOBBY.watch(list => { const was = JSON.stringify(S.rooms); S.rooms = list; S.roomsErr = ''; if (S.screen === 'home' && was !== JSON.stringify(list)) render(); }, () => {
     S.rooms = null; S.roomsErr = '방 목록을 읽을 수 없어요 (Firebase 규칙 확인 필요). 다시 시도하는 중… 코드로는 들어갈 수 있어요.';
     if (S.screen === 'home') render();
     setTimeout(watchList, 5000);
   });
-  FriendsUI.init({ app, esc, store, econ, render, S: () => S });
+  FriendsUI.init({ app, esc, store, econ, render, hello: helloText, S: () => S });
   if (window.NP_LOBBY) watchList();
   else S.roomsErr = '방 목록은 볼 수 없어요. 코드로 들어가 주세요.';
   render();
@@ -1274,5 +1282,7 @@ function boot(data) {
   if (!use) { roomState = 'none'; render(); return; }
   use('room').then(r => { roomNS = r; roomState = r ? 'ok' : 'none'; if (S.screen === 'home' || S.screen === 'create') render(); }, () => { roomState = 'none'; render(); });
 }
-window.claude?.hot?.ready ? window.claude.hot.ready(boot) : boot(window.claude?.hot?.data ?? {});
+// 로그인이 끝난 뒤에 첫 화면을 그린다
+const open = data => ACCT.start(app).then(() => { LookUI.syncAdmin?.(); boot(data); });
+window.claude?.hot?.ready ? window.claude.hot.ready(open) : open(window.claude?.hot?.data ?? {});
 }
