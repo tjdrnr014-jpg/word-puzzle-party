@@ -29,14 +29,16 @@
     const s = M.d.ntsort || 0, byRun = (a, b) => col(a) - col(b) || num(a) - num(b), byNum = (a, b) => (a >= JK) - (b >= JK) || num(a) - num(b) || col(a) - col(b); if (s === 0) return [h.slice().sort(byRun)]; if (s === 1) return [h.slice().sort(byNum)];
     const z = N.solve([], h, { max: max(), jk: 1 }), sets = z ? z.sets : [], used = new Set(sets.flat()); return sets.concat([h.filter(t => !used.has(t)).sort(byRun)]).filter(x => x.length);
   }
-  const rowsOf = (sets, w, W, pad, gap) => { let r = 1, x = 0; sets.forEach(n => { const q = n * w + pad; if (x && x + q > W) { r++; x = 0; } x += q + gap; }); return r; };
+  // 타일 폭이 w 일 때 판과 손이 차지하는 높이. 긴 묶음은 묶음 안에서 줄을 바꾼다 (table.css 의 .nt-set, .nt-rk 간격과 맞춘 값)
+  const TH = 1.26, bdH = (sets, w, W) => { let y = 0, x = 0, h = 0; const per = Math.max(1, Math.floor((W - 7) / (w + 1))); sets.forEach(n => { const l = Math.ceil(n / per), q = l > 1 ? W : n * (w + 1) + 5, H = l * (w * TH + 4) + 6; if (x && x + q > W) { y += h + 3; x = 0; h = 0; } x += q + 3; h = Math.max(h, H); }); return y + h + 6; };
+  const rkH = (groups, w, W) => { let r = 1, x = 0; groups.forEach((n, g) => { for (let i = 0; i < n; i++) { const q = w + (g && !i ? 5 : 0); if (x && x + q > W) { r++; x = 0; } x += q + 3; } }); return r * (w * TH + 5) + 10; };
   function mount(el) {
-    el.innerHTML = '<div class="nt-op"></div><div class="nt-bd" data-z="new"></div><div class="nt-rk" data-z="rack"></div><div class="nt-info"></div>'; sizes = '';
+    el.innerHTML = '<div class="nt-op"></div><div class="nt-bd" data-z="new"></div><div class="nt-rk" data-z="rack"></div>'; sizes = '';
     el.addEventListener('pointerdown', e => {
       if (e.button > 0 || !Q() || Q().over) return; const t = e.target.closest('[data-t]'); e.preventDefault(); if (!canEdit()) return; edit(); const id = t ? +t.dataset.t : -1; drag = { x: e.clientX, y: e.clientY, id, el: t, on: false, ghost: null, pid: e.pointerId }; if (id >= 0 && !movable(id) && !E.sel.length) { drag = null; A.toast(`첫 등록(${Q().cfg.r.open}점)을 한 다음부터 판의 타일을 옮길 수 있어요`, 'warn'); return; } try { el.setPointerCapture(e.pointerId); } catch {}
     });
     el.addEventListener('pointermove', e => {
-      if (!drag || drag.id < 0) return; if (!drag.on) { if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 9 || !movable(drag.id)) return; drag.on = true; drag.ids = E.sel.includes(drag.id) ? E.sel.slice() : [drag.id]; const g = drag.ghost = document.createElement('div'); g.className = 'nt-gh ' + el.className; g.style.setProperty('--n', getComputedStyle(drag.el).getPropertyValue('--n')); g.innerHTML = drag.ids.map(t => tile(t)).join(''); document.body.appendChild(g); drag.ids.forEach(t => el.querySelector(`[data-t="${t}"]`)?.classList.add('lift')); T.sfx()?.lift(); }
+      if (!drag || drag.id < 0) return; if (!drag.on) { if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 9 || !movable(drag.id)) return; drag.on = true; drag.ids = E.sel.includes(drag.id) ? E.sel.slice() : [drag.id]; const g = drag.ghost = document.createElement('div'); g.className = 'nt-gh ' + el.className; g.style.setProperty('--bw', drag.el.offsetWidth * 1.08 + 'px'); g.innerHTML = drag.ids.map(t => tile(t)).join(''); document.body.appendChild(g); drag.ids.forEach(t => el.querySelector(`[data-t="${t}"]`)?.classList.add('lift')); T.sfx()?.lift(); }
       drag.ghost.style.transform = `translate(${e.clientX}px,${e.clientY}px) translate(-50%,-88%)`; const z = zone(e, el); if (z !== drag.z) { el.querySelectorAll('.over').forEach(x => x.classList.remove('over')); z?.classList.add('over'); drag.z = z; }
     });
     const up = e => {
@@ -50,20 +52,26 @@
   const zone = (e, el) => { const l = document.elementsFromPoint(e.clientX, e.clientY).map(x => x.closest && x.closest('[data-z]')).filter(x => x && el.contains(x)); return l[0] || null; }, go = (z, ids) => move(ids, z.dataset.z === 'rack' || z.dataset.z === 'new' ? z.dataset.z : E.table[+z.dataset.z]);
   function sync(el, stage) {
     if (drag && drag.on) return; const q = Q(); edit(); const ed = canEdit(), I = info(), old = new Set(baseTable().flat()), was = new Map([...el.querySelectorAll('.nt-bd [data-t],.nt-rk [data-t]')].map(x => [x.dataset.t, x.getBoundingClientRect()]));
-    const W = Math.min(stage.clientWidth, 760) - 12, H = stage.clientHeight - 8, show = !puz() && (q.cfg.r.show || q.over || st().over || st().wait), hands = show ? T.range(q.pl.length).filter(i => i !== T.seat() && st().hands[i].length) : [], hr = order(rack()), tot = rack().length, opH = hands.length ? Math.min(H * .3, hands.length * 25) : 0;
-    const rrows = w => Math.ceil(tot / Math.floor((W - 8 - 5 * (hr.length - 1) + 3) / (w + 3))); let rw = Math.min(50, W / 7); while (rw > 22 && rrows(rw) > (H < 420 || tot < 15 ? 2 : 3)) rw -= 1; const rr = Math.max(1, rrows(rw)), rackH = rr * (rw * 1.32 + 5) + 12, bh = H - rackH - opH - 34, sets = E.table.map(s => s.length).concat(ed ? 2 : []); let bw = 46; while (bw > 15 && rowsOf(sets, bw + 1, W - 10, 9, 5) * (bw * 1.32 + 15) > bh) bw -= 1;
-    el.style.setProperty('--bw', bw + 'px'); el.style.setProperty('--rw', rw + 'px'); el.style.setProperty('--rh', rackH + 'px'); el.style.setProperty('--oh', opH + 'px');
+    const W = Math.min(stage.clientWidth, 760) - 12, H = stage.clientHeight - 8, show = !puz() && (q.cfg.r.show || q.over || st().over || st().wait), hands = show ? T.range(q.pl.length).filter(i => i !== T.seat() && st().hands[i].length) : [], hr = order(rack()), opH = hands.length ? Math.min(H * .3, hands.length * 25) : 0;
+    // 판과 손의 타일은 늘 같은 크기로, 함께 들어가는 가장 큰 크기를 고른다
+    const sets = E.table.map(s => s.length).concat(ed || !E.table.length ? 1 : []), gs = hr.map(g => g.length), room = H - opH - (opH ? 8 : 4); let w = Math.min(76, (W - 8) / 6.2); while (w > 17 && bdH(sets, w, W - 10) + (T.seat() < 0 ? 0 : rkH(gs, w, W - 10)) > room) w -= .5; const rackH = T.seat() < 0 ? 0 : rkH(gs, w, W - 10);
+    el.style.setProperty('--bw', w + 'px'); el.style.setProperty('--rh', rackH + 'px'); el.style.setProperty('--oh', opH + 'px');
     const set = (s, h) => { const x = el.querySelector(s); if (x._h !== h) { x._h = h; x.innerHTML = h; } return x; }, sel = new Set(E.sel), tip = new Set(E.tip || []);
     set('.nt-op', hands.map(i => `<p><b>${T.esc(T.nameOf(T.slot(i)))}</b>${st().hands[i].slice().sort((a, b) => col(a) - col(b) || num(a) - num(b)).map(t => tile(t)).join('')}</p>`).join(''));
-    const bd = set('.nt-bd', E.table.map((s, k) => { const ok = check(s, max()); return `<span class="nt-set${ok ? '' : ' bad'}${s.some(t => !old.has(t)) ? ' mine' : ''}" data-z="${k}">${s.map(t => tile(t, (sel.has(t) ? 'sel' : '') + (old.has(t) ? '' : ' new'))).join('')}</span>`; }).join('') + (ed ? `<span class="nt-set nt-new${E.sel.length ? ' go' : ''}" data-z="new">＋</span>` : E.table.length ? '' : '<p class="nt-empty">아직 아무도 타일을 내지 않았어요</p>')); bd.classList.toggle('lock', ed && !opened());
+    const bd = set('.nt-bd', E.table.map((s, k) => { const ok = check(s, max()); return `<span class="nt-set${ok ? '' : ' bad'}${s.some(t => !old.has(t)) ? ' mine' : ''}" data-z="${k}">${s.map(t => tile(t, (sel.has(t) ? 'sel' : '') + (old.has(t) ? '' : ' new'))).join('')}</span>`; }).join('') + (ed ? `<span class="nt-set nt-new${E.sel.length ? ' go' : ''}" data-z="new">＋</span>` : E.table.length ? '' : '<p class="nt-empty">아직 아무도 타일을 내지 않았어요</p>')); bd.classList.toggle('nt-lock', ed && !opened());
     set('.nt-rk', T.seat() < 0 ? '' : hr.map(g => `<span class="nt-g">${g.map(t => tile(t, (sel.has(t) ? 'sel' : '') + (tip.has(t) ? ' tip' : ''))).join('')}</span>`).join('') || (puz() ? '' : '<p class="nt-empty">손이 비었어요</p>')); el.classList.toggle('go', ed);
-    set('.nt-info', puz() ? `<span>${E.sel.length ? '옮길 묶음이나 ＋를 누르세요' : I.bad ? `빨간 묶음 ${I.bad}개를 맞춰 주세요` : `남은 타일 ${tot}장`}</span>` : `<span>🎒 남은 타일 <b>${N.left(st())}</b></span><span>${!ed ? lastSay() : E.sel.length ? '옮길 묶음이나 ＋를 누르세요' : I.bad ? `빨간 묶음 ${I.bad}개를 맞춰 주세요` : !opened() ? `첫 등록 <b>${I.v}</b> / ${q.cfg.r.open}점` : I.p.length ? `${I.p.length}장 냈어요` : '타일을 누르거나 끌어 보세요'}</span><button data-b="ntsort">${['색 순서', '숫자 순서', '묶음 찾기'][M.d.ntsort || 0]} ⇄</button>`);
     if (was.size && sizes) el.querySelectorAll('.nt-bd [data-t],.nt-rk [data-t]').forEach(x => { const a = was.get(x.dataset.t), b = x.getBoundingClientRect(); if (!a) { x.animate([{ transform: 'translateY(-60px) scale(1.35)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 330, easing: 'cubic-bezier(.2,.9,.3,1.2)' }); return; } const dx = a.left - b.left, dy = a.top - b.top; if (Math.abs(dx) + Math.abs(dy) > 2) x.animate([{ transform: `translate(${dx}px,${dy}px) scale(${(a.width / b.width).toFixed(2)})` }, { transform: 'none' }], { duration: 230, easing: 'ease-out' }); }); sizes = '1';
   }
-  const lastSay = () => { const l = st().last; if (!l) return ''; const n = T.esc(T.nameOf(T.slot(l[0]))); return l[1] === 'p' ? `${n} ${l[2]}장 냄` : l[1] === 'd' ? `${n} 한 장 가져감` : `${n} 넘김`; };
+  // 아래 한 줄: 작은 설명, 넓은 가운데(차례와 지금 누를 단추), 작은 기권
+  const bar = (mid, end = `<button class="nt-s" data-b="sheet:quit" aria-label="기권"><i>🏳️</i>기권</button>`) => `<div class="nt-bar"><button class="nt-s" data-b="sheet:how" aria-label="설명서 열기"><i>📖</i>설명</button><div class="nt-mid">${mid}</div>${end}</div>`;
+  const SORT = ['색 순서', '숫자 순서', '묶음 찾기'], undo = '<button class="cb-go sub2" data-b="ntreset" aria-label="처음으로">↩️</button>', big = (k, t, sub, off) => `<button class="cb-go" data-b="${k}" ${off ? 'disabled' : ''}>${sub ? `<small>${sub}</small>` : ''}${t}</button>`;
+  // 놀이 이름 옆: 남은 타일, 힌트, 손 정렬
+  const head = () => `<em class="nt-hd">${puz() ? '' : `<u>🎒 ${N.left(st())}</u>${T.helpBtn() ? `<button data-b="tbhint" aria-label="힌트" ${T.myTurn() ? '' : 'disabled'}>💡</button>` : ''}`}<button data-b="ntsort" aria-label="손 정렬 바꾸기">${SORT[M.d.ntsort || 0]} ⇄</button></em>`;
   function foot() {
-    if (st().wait) { const w = st().gain.indexOf(Math.max(...st().gain)); return `<div class="cb-say"><b>${T.esc(T.nameOf(T.slot(w)))}</b> ${st().round + 1}번째 판 승리! +${st().gain[w]}점</div><button class="cb-go" data-b="tbnext">다음 판</button>`; }
-    const ed = canEdit(), I = info(), ok = I.p.length && !I.bad && (opened() || I.v >= Q().cfg.r.open); return `${ed && E.moved ? `<div class="cb-two2"><button class="cb-go sub2" data-b="ntreset">처음으로</button><button class="cb-go" data-b="ntput" ${ok ? '' : 'disabled'}>${ok ? `${I.p.length}장 내려놓기` : I.bad ? '묶음을 맞춰 주세요' : !I.p.length ? '손에서 내 주세요' : `${Q().cfg.r.open - I.v}점 모자라요`}</button></div>` : `<button class="cb-go" data-b="ntdraw" ${ed ? '' : 'disabled'}>${!ed ? `${T.esc(T.nameOf(T.slot(st().turn)))} 차례예요` : N.left(st()) > 0 ? '한 장 가져오고 넘기기' : '낼 것이 없어요 (넘기기)'}</button>`}<div class="qz-helps">${T.helpBtn()}${T.quitBtn()}</div>`;
+    if (st().wait) { const w = st().gain.indexOf(Math.max(...st().gain)); return bar(big('tbnext', '다음 판', `${T.esc(T.nameOf(T.slot(w)))} 승리! +${st().gain[w]}점`)); }
+    const ed = canEdit(), I = info(), open = Q().cfg.r.open, ok = I.p.length && !I.bad && (opened() || I.v >= open); if (!ed) return bar(big('ntdraw', `${T.esc(T.nameOf(T.slot(st().turn)))} 차례예요`, '', true));
+    if (E.moved) return bar(undo + big('ntput', ok ? `${I.p.length}장 내려놓기` : I.bad ? '빨간 묶음을 맞춰요' : !I.p.length ? '손에서 내 주세요' : `${open - I.v}점 모자라요`, '', !ok));
+    return bar(big('ntdraw', N.left(st()) > 0 ? '한 장 가져오기' : '넘기기', opened() ? '내 차례예요' : `내 차례 · 첫 등록 ${open}점`));
   }
   function act(k) {
     if (k === 'ntsort') { M.d.ntsort = ((M.d.ntsort || 0) + 1) % 3; M.save(); T.sfx()?.tick(); return true; } if (!canEdit()) return k.startsWith('nt'); if (k === 'ntreset') { E = null; T.sfx()?.unplace(); return true; }
@@ -78,9 +86,9 @@
     return !opened() ? `내 타일로 합이 <b>${Q().cfg.r.open}점 이상</b>인 묶음을 만드세요. 없으면 한 장 가져와요` : '이어지는 숫자나 같은 숫자를 <b>세 장</b> 모아 내세요. 판의 묶음에 붙여도 돼요';
   }
   T = null; window.TABLE_VIEW.numt = {
-    pic: tile, tip,
-    init(x) { T = x; A = x.A; M = x.M; }, begin() { E = null; drag = null; }, drop() { E = null; if (drag && drag.ghost) drag.ghost.remove(); drag = null; }, mount, sync, foot, act, txt: (s, i) => Q().cfg.r.rounds ? `${s.total[i]}점 · ${s.hands[i].length}장` : `${s.hands[i].length}장${s.opened[i] ? '' : ' 🔒'}`,
-    status(s) { return s.wait ? '점수를 더하는 중' : Q().cfg.r.rounds ? `${s.round + 1}/3판 · ${T.myTurn() ? '내 차례예요' : T.nameOf(T.slot(s.turn)) + ' 차례'}` : ''; },
+    pic: tile, tip, head, bar: true,
+    init(x) { T = x; A = x.A; M = x.M; }, begin() { E = null; drag = null; }, drop() { E = null; if (drag && drag.ghost) drag.ghost.remove(); drag = null; }, mount, sync, foot, act, txt: (s, i) => Q().cfg.r.rounds ? `${s.total[i]}점·${s.hands[i].length}장` : `${s.hands[i].length}장${s.opened[i] || Q().cfg.sd && !Q().cfg.r.co ? '' : ' 🔒'}`,
+    status(s) { return s.wait ? '점수를 더하는 중' : Q().cfg.r.rounds ? `${s.round + 1}/3판` : ' '; },
     changed(was, s) { if (drag && drag.ghost) drag.ghost.remove(); drag = null; const l = s.last; if (!l) { if (s.round !== was.round) T.sfx()?.dealBurst(6); return; } if (l[1] === 'p') { T.sfx()?.clack(); setTimeout(() => T.sfx()?.clack(), 120); if (l[2] >= 4) T.pop(`${T.nameOf(T.slot(l[0]))} ${l[2]}장!`); if (!was.opened[l[0]] && s.opened[l[0]]) T.pop('첫 등록!'); if (s.hands[l[0]].length === 1) A.toast(`${T.nameOf(T.slot(l[0]))} 한 장 남았어요!`, 'warn'); } else if (l[1] === 'd') T.sfx()?.cardDeal(); if (s.over || s.wait) T.sfx()?.bingoPop(); },
     canHint() { if (best()) return true; A.toast('지금은 낼 수 있는 타일이 없어요. 한 장 가져오세요'); return false; }, hint() { const b = best(); E = null; edit(); E.table = b.map(s => s.slice()); E.moved = true; T.pop('이렇게 낼 수 있어요!'); },
     nice: (s, i) => N.handSum(s.hands[i]) === 0 && T.range(s.hands.length).filter(k => k !== i).every(k => s.hands[k].length > 3), hold: 1300, headline: s => Q().cfg.r.co ? s.win.length ? '모두 비웠어요!' : `${s.hands.flat().length}장 남았어요` : Q().cfg.r.rounds ? `${s.total[Math.max(0, T.seat())]}점` : s.win.length ? `${T.nameOf(T.slot(s.win[0]))} 털기 성공` : '',
@@ -88,8 +96,8 @@
     solo: {
       tip,
       begin(q) { E = null; const n = q.o.daily || q.o.stage >= 0 ? 3 : 5; q.pz = Array.from({ length: n }, (_, i) => N.puzzle(q.seed + i * 101, Math.min(10, q.lv + (i > n / 2 ? 1 : 0)))); q.pi = 0; q.score = 0; q.miss = 0; }, mount, sync,
-      tick() { if (Q().waitGo === undefined && Date.now() >= Q().t0) { Q().waitGo = 1; T.draw(); } }, status: () => `${Math.min(Q().pi + 1, Q().pz.length)} / ${Q().pz.length} · 손의 타일을 모두 내세요`, txt: v => `${v} / ${Q().pz.length}`, headline: () => Q().good ? `${Q().pn}문제를 풀었어요!` : '아쉬워요', stars: () => Q().help ? Q().help > 2 ? 1 : 2 : 3,
-      foot: () => `<div class="qz-helps"><button data-b="ntsort"><b>⇄ ${['색 순서', '숫자 순서', '묶음 찾기'][M.d.ntsort || 0]}</b></button><button data-b="ntreset" ${E && E.moved ? '' : 'disabled'}><b>↩️ 처음부터</b></button><button data-b="ntshow" ${canEdit() ? '' : 'disabled'}><b>👀 답 보기</b><small>별이 줄어요</small></button></div>`,
+      tick() { if (Q().waitGo === undefined && Date.now() >= Q().t0) { Q().waitGo = 1; T.draw(); } }, status: () => `${Math.min(Q().pi + 1, Q().pz.length)} / ${Q().pz.length}`, txt: v => `${v} / ${Q().pz.length}`, headline: () => Q().good ? `${Q().pn}문제를 풀었어요!` : '아쉬워요', stars: () => Q().help ? Q().help > 2 ? 1 : 2 : 3,
+      foot: () => bar(E && E.moved ? big('ntreset', '↩️ 처음부터') : big('ntreset', '타일을 모두 내세요', '', true), `<button class="nt-s" data-b="ntshow" aria-label="답 보기" ${canEdit() ? '' : 'disabled'}><i>👀</i>답 보기</button>`),
       act(k) { if (k !== 'ntshow') return act(k); if (!canEdit()) return true; const a = N.answer(Q().pz[Q().pi]); Q().help++; Q().gave = true; edit(); E.table = a; E.moved = true; E.sel = []; puzCheck(); return true; }
     }
   };

@@ -372,8 +372,8 @@
     if (Q.view && Q.view.cfg && Q.view.cfg !== Q.cfg) Q.view = null; const showRes = Q.shown && !Q.hide && !Q.rev && !S().csheet; for (let e = root.nextSibling, n; e; e = n) { n = e.nextSibling; if (!(showRes && e === Q.resEl)) e.remove(); }
     root.className = `qz cb ${Q.g} m-${Q.m}${M.d.night ? ' night' : ''}`; root.style.cssText = `--hue:${hue()};${M.stoneCss(M.d.use.stone)}`;
     html('.top', `<button class="home" id="home" aria-label="대기실로"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linejoin="round"><path d="M3 11 12 3l9 8v10h-6v-6H9v6H3z"/></svg></button><span class="time" id="cbTime"></span><button class="sndbtn" data-b="sheet:how" aria-label="설명서">❔</button><button class="sndbtn" data-b="sheet:set" aria-label="설정">⚙️</button><i class="tg-gap"></i>${A.sndBtn()}`);
-    html('.qz-p', `<div class="qz-name"><b>${title()}</b><span>${esc(Q.run.status())}</span></div>${chips()}`); root.querySelector('.cb-foot')._k = 1;
-    if (Q.run.call) html('.cb-call', Q.run.call()); html('.cb-guide', Q.run.tip && !Q.over && !Q.rev ? window.Manual.strip(Q.run.tip(), 'data-b="sheet:how"', !M.d.guide) : ''); html('.cb-foot', Q.run.foot()); Q.run.board(root.querySelector('.cb-stage')); live(); if (showRes) result(); sheets();
+    html('.qz-p', `<div class="qz-name"><b>${title()}</b><span>${esc(Q.run.status())}</span>${Q.run.head ? Q.run.head() : ''}</div>${chips()}`); root.querySelector('.cb-foot')._k = 1;
+    if (Q.run.call) html('.cb-call', Q.run.call()); html('.cb-guide', Q.run.tip && !Q.over && !Q.rev && !(Q.run.bar && Q.run.bar()) ? window.Manual.strip(Q.run.tip(), 'data-b="sheet:how"', !M.d.guide) : ''); html('.cb-foot', Q.run.foot()); Q.run.board(root.querySelector('.cb-stage')); live(); if (showRes) result(); sheets();
   }
   function result() {
     const rs = Q.rows, me = mySlot(), meIn = Q.seat >= 0, solo = rs.length < 2, coop = Q.co, k = !meIn ? null : coop ? (Q.good ? 'win' : Q.wins.length ? 'lose' : 'draw') : !Q.wins.length ? 'draw' : Q.good ? 'win' : 'lose', host = O().host;
