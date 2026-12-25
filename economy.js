@@ -373,7 +373,7 @@
     const br = (look && look.bankrupt) || 0;
     // 옷·소품은 avatar.js 가 그린다. 기분에 맞는 표정과 자세로 바꿔 보여 준다
     const av = (look && look.av) || AV.preset(c);
-    const pic = AV.svg(av, Object.assign({ view: 'bust' }, { dance: { ex: 5, pose: 2 }, mockHappy: { ex: 12, pose: 1 }, kneel: { ex: 2, pose: 0 }, clapCry: { ex: 2, pose: 7 } }[mood]));
+    const pic = AV.svg(av, Object.assign({ view: 'bust', pal: 1 }, { dance: { ex: 5, pose: 2 }, mockHappy: { ex: 12, pose: 1 }, kneel: { ex: 2, pose: 0 }, clapCry: { ex: 2, pose: 7 } }[mood]));
     const iconOf = id => { const it = itemById(id); return it && it.icon ? it.icon : ''; };
     const carI = iconOf(eq.car);
     const houseI = iconOf(eq.house);

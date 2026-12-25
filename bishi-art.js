@@ -13,7 +13,7 @@
   // 한 번 부르면 만들기 시작하고, 다 될 때까지는 아무 표정이나 있는 그림을 대신 준다
   function pic(av, view, ex, pose) {
     const code = AV.enc(av), k = `${code}|${view}|${ex}|${pose}`; let p = pics.get(k);
-    if (!p) { if (pics.size > 260) pics.delete(pics.keys().next().value); p = { c: null, code, view }; pics.set(k, p); const o = { view }; if (ex != null) o.ex = ex; if (view === 'stand') o.pose = pose || 0; const box = view === 'face' ? [240, 240] : [288, 597]; draw(AV.svg(av, o), box[0], box[1]).then(c => { p.c = c; }, () => {}); }
+    if (!p) { if (pics.size > 260) pics.delete(pics.keys().next().value); p = { c: null, code, view }; pics.set(k, p); const o = { view, solo: 1 }; if (ex != null) o.ex = ex; if (view === 'stand') o.pose = pose || 0; const box = view === 'face' ? [240, 240] : [288, 597]; draw(AV.svg(av, o), box[0], box[1]).then(c => { p.c = c; }, () => {}); }
     if (p.c) return p.c; for (const q of pics.values()) if (q.c && q.code === code && q.view === view) return q.c; return null;
   }
   const warm = avs => { avs.forEach((av, i) => { [0, 1, 2, 3, 4, 5].forEach(ex => pic(av, 'face', ex)); [[0, 0], [0, 2], [2, 0], [4, 0], [5, 2], [1, 0], [0, 6], [1, 6], [4, 2], [3, 0], [5, 0]].forEach(([ex, p]) => { if (!i || p !== 6) pic(av, 'stand', ex, p); }); }); };

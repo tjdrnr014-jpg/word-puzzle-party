@@ -13,7 +13,7 @@
 .nx-menu button{height:46px;border-radius:12px;text-align:left;padding:0 14px;font:17px "Jua"}
 .nx-menu button:active{background:#e4e8f8}
 .nx-stage{position:relative;flex:1 1 230px;min-height:170px;max-height:330px;border-radius:24px;border:4px solid #fff;box-shadow:0 6px 0 rgba(12,36,110,.35);overflow:hidden;isolation:isolate}
-.nx-me{position:absolute;inset:8px 0 38px;display:flex;justify-content:center;width:100%;padding:0}
+.nx-me{position:absolute;inset:8px 0 50px;display:flex;justify-content:center;width:100%;padding:0}
 .nx-me .av-svg{width:auto;height:100%;aspect-ratio:192/398;animation:nxBob 2.6s ease-in-out infinite;transform-origin:50% 100%}
 @keyframes nxBob{50%{transform:scaleY(1.018) translateY(-1px)}}
 .nx-me.pop .av-svg,.lk-av.pop .av-svg{animation:nxPop .42s cubic-bezier(.3,1.7,.5,1)}
@@ -51,6 +51,7 @@
 .nx-code #copyLink{width:auto;height:38px!important;margin:0!important;padding:0 14px;font-size:16px!important;border-radius:12px;box-shadow:0 3px 0 #c99a00;flex:none}
 .nx-scene{position:relative;flex:1 1 190px;min-height:138px;max-height:300px;border-radius:22px;border:4px solid #fff;box-shadow:0 5px 0 rgba(12,36,110,.35);overflow:hidden;display:flex;align-items:stretch;justify-content:center;padding:26px 4px 5px;gap:0;isolation:isolate}
 .nx-scene:before{content:"";position:absolute;left:-10%;right:-10%;bottom:-34px;height:74px;border-radius:50%;background:rgba(255,255,255,.42);z-index:-1}
+.nx-scene.n4{padding-right:22px}
 .nx-cnt{position:absolute;left:8px;top:6px;background:rgba(24,32,63,.8);color:#fff;border-radius:99px;padding:2px 11px;font:13.5px "Jua"}
 .nx-p{flex:1 1 0;max-width:128px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;position:relative;min-width:0;padding:0}
 .nx-p .av-svg{flex:1;min-height:0;height:0;width:100%;margin:0;animation:nxBob 2.6s ease-in-out infinite;transform-origin:50% 100%}
@@ -112,6 +113,21 @@
 .lk-it .av-svg{height:auto;aspect-ratio:1;width:100%}.six .lk-it{padding:2px 0}.six .av-svg,.tall .av-svg{aspect-ratio:.8!important}.tall .lk-it .av-svg{aspect-ratio:.66!important;width:88%}
 .lk-it small{font:12.5px "Jua";white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis;letter-spacing:-.3px}
 .lk-it:active{transform:scale(.95)}
+.lk-cols.wrap{flex-wrap:wrap;overflow:visible}
+.lk-it{overflow:visible}
+/* 반려동물과 고양이 집사의 작은 움직임 */
+.pt-tail,.pt-ear,.pt-eye,.pt{transform-box:fill-box}
+.pt{animation:ptHop 2.4s ease-in-out infinite;transform-origin:50% 100%}
+.pt-1{animation-delay:-.8s}.pt-2{animation-delay:-1.5s}
+.pt-tail{animation:ptWag .9s ease-in-out infinite alternate;transform-origin:0 100%}
+.pt-ear{animation:ptEar 3.4s ease-in-out infinite;transform-origin:50% 100%}
+.pt-eye{animation:ptBlink 3.8s linear infinite;transform-origin:50% 50%}
+@keyframes ptHop{0%,70%,100%{transform:none}78%{transform:scale(1.05,.94)}86%{transform:translateY(-7px) scale(.98,1.03)}94%{transform:scale(1.03,.97)}}
+@keyframes ptWag{from{transform:rotate(-5deg)}to{transform:rotate(7deg)}}
+@keyframes ptEar{0%,84%,100%{transform:none}90%{transform:rotate(3deg)}95%{transform:rotate(-2deg)}}
+@keyframes ptBlink{0%,93%,100%{transform:none}96%{transform:scaleY(.1)}}
+.lk-grid .pt,.lk-grid .pt *,.lk-grid .pt-tail,.lk-grid .pt-ear{animation:none}
+@media(prefers-reduced-motion:reduce){.pt,.pt-tail,.pt-ear,.pt-eye{animation:none}}
 .lk-it.on{border-color:#2f6fed;background:#eaf1ff}
 .lk-it.on:after{content:"✓";position:absolute;right:-3px;top:-4px;width:20px;height:20px;border-radius:50%;background:#2f6fed;color:#fff;font:13px/20px sans-serif;text-align:center}
 .lk-it.lock{background:#e6e9f3}.lk-it.lock .av-svg,.lk-it.lock b{opacity:.45}.lk-it.lock small{color:#9a5b00}

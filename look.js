@@ -10,18 +10,41 @@
   function load() {
     const s = A.store.get('look', null);
     me = s && AV.dec(s.a); dressed = !!(s && s.d);
+    gift();
     return !!me;
   }
-  const save = () => { A.store.set('look', { a: AV.enc(me), d: dressed ? 1 : 0 }); A.changed(); };
+  // 반려동물이 생기기 전에 만든 캐릭터에게는 한 번만 한 마리를 붙여 준다 (없음으로 바꾸면 그대로 둔다)
+  const anyPet = () => { const free = AV.PETS.map((_, i) => i).filter(i => i && !AV.NEED.pet[i]); return free[Math.floor(Math.random() * free.length)]; };
+  function gift() {
+    if (!me || A.store.get('petGift', 0)) return;
+    if (!me.pet) { me.pet = anyPet(); A.store.set('look', { a: AV.enc(me), d: dressed ? 1 : 0 }); }
+    A.store.set('petGift', 1);
+  }
+  // 고양이 집사는 관리자만 쓴다. 관리자인지는 로그인 쪽(account.js)이 정한다
+  const isAdmin = () => !!(window.NP_isAdmin && window.NP_isAdmin());
+  function toButler() { const k = me || AV.preset(0); me = AV.make(Object.assign({}, AV.BUTLER, { pet: k.pet || 12, pet2: k.pet2 })); }
+  // 로그인·로그아웃 뒤에 부른다: 관리자는 처음 한 번 집사로 바꾸고, 관리자가 아니면 집사를 벗긴다
+  function syncAdmin() {
+    if (isAdmin()) {
+      if (A.store.get('butler', 0)) return;
+      A.store.set('butler', 1);
+      if (me) A.store.set('lookBefore', AV.enc(me));
+      toButler(); save();
+    } else if (me && me.base === 5) {
+      const p = AV.dec(A.store.get('lookBefore', null));
+      me = p && p.base !== 5 ? p : AV.make({ base: 4, pet: me.pet, pet2: me.pet2 }); A.store.set('butler', 0); save();
+    }
+  }
+  const save = () => { A.store.set('look', { a: AV.enc(me), d: dressed ? 1 : 0 }); if (A.S()) A.changed(); }; // 첫 화면이 뜨기 전이면 저장만 한다
   const mine = () => me || AV.preset(0);
 
   // ---------- 고르는 것들 ----------
   const NAMES = {
     face: ['계란형', '둥근형', '각진형', '브이라인', '긴 얼굴', '볼살 통통', '하트형'], eye: ['또렷한 눈', '날렵한 눈', '가는 눈', '순한 눈', '고양이 눈', '동그란 눈', '왕눈이', '웃는 눈'],
     brow: ['자연스럽게', '진하게', '가늘게', '아치형', '굵게', '산 모양'], nose: ['보통', '작은 코', '큰 코', '오똑한 코', '아기 코', '동글 코'], cheek: ['기본', '발그레', '주근깨', '점', '주름', '하트'], beard: ['없음', '까칠까칠', '콧수염', '턱수염', '덥수룩'],
-    hair: AV.HAIR, expr: AV.EXPR, pose: AV.POSE, top: AV.TOPS.map(t => t[0]), bot: AV.BOTS.map(t => t[0]), shoe: AV.SHOES, hat: AV.HATS, glass: AV.GLASS, ear: AV.EARS, neck: AV.NECKS, hand: AV.HANDS, back: AV.BACKS, pet: AV.PETS, bg: AV.BGS.map(b => b[0])
+    hair: AV.HAIR, expr: AV.EXPR, pose: AV.POSE, top: AV.TOPS.map(t => t[0]), bot: AV.BOTS.map(t => t[0]), shoe: AV.SHOES, hat: AV.HATS, glass: AV.GLASS, ear: AV.EARS, neck: AV.NECKS, hand: AV.HANDS, back: AV.BACKS, pet: AV.PETS, pet2: AV.PETS, bg: AV.BGS.map(b => b[0])
   };
-  const CATS = [['who', '🙂', '캐릭터'], ['face', '👀', '얼굴'], ['hair', '💇', '머리'], ['mood', '😆', '표정'], ['body', '💪', '몸'], ['wear', '👕', '옷'], ['deco', '🎩', '소품'], ['room', '🌈', '배경·펫']];
+  const CATS = [['who', '🙂', '캐릭터'], ['pet', '🐶', '반려동물'], ['face', '👀', '얼굴'], ['hair', '💇', '머리'], ['mood', '😆', '표정'], ['body', '💪', '몸'], ['wear', '👕', '옷'], ['deco', '🎩', '소품'], ['room', '🌈', '배경']];
   // [칸, 이름, 색 칸, 미리보기 모양]
   const SUBS = {
     face: [['face', '얼굴형', 'skin', 'face'], ['eye', '눈', 'ecol', 'face'], ['brow', '눈썹', '', 'face'], ['nose', '코', '', 'face'], ['cheek', '볼', '', 'face'], ['lip', '입술색', '', 'face'], ['beard', '수염', '', 'face']],
@@ -29,11 +52,14 @@
     mood: [['expr', '표정', '', 'face'], ['pose', '자세', '', 'full']],
     wear: [['top', '윗옷', 'tcol', 'top'], ['bot', '아래옷', 'bcol', 'body'], ['shoe', '신발', 'scol', 'body']],
     deco: [['hat', '모자', 'hatc', 'hat'], ['glass', '안경', 'glc', 'face'], ['ear', '귀걸이', '', 'face'], ['neck', '목', '', 'top'], ['hand', '손', '', 'full'], ['back', '등', '', 'full']],
-    room: [['bg', '배경', '', 'bg'], ['pet', '펫', '', 'pet'], ['car', '자동차', '', 'econ'], ['house', '집', '', 'econ']]
+    pet: [['pet', '오른쪽 친구', '', 'pet'], ['pet2', '왼쪽 친구', '', 'pet2']],
+    room: [['bg', '배경', '', 'bg'], ['car', '자동차', '', 'econ'], ['house', '집', '', 'econ']]
   };
   const COLORS = { skin: AV.SKIN, hcol: AV.HCOL, ecol: AV.ECOL, tcol: AV.COL, bcol: AV.COL, scol: AV.COL, hatc: AV.COL, glc: AV.COL };
   const COLN = { skin: '피부', hcol: '머리색', ecol: '눈동자', tcol: '색', bcol: '색', scol: '색', hatc: '색', glc: '색' };
   const BODY = [['build', '체형', ['마름', '날씬', '보통', '통통', '듬직']], ['height', '키', ['작게', '보통', '크게']], ['arm', '팔 길이', ['짧게', '보통', '길게']], ['leg', '다리 길이', ['짧게', '보통', '길게']], ['head', '머리 크기', ['작게', '보통', '크게']]];
+  // 고양이 집사가 고르는 것: 얼굴 칸은 털과 눈, 옷 칸은 정장과 나비넥타이 색
+  const BUT = { face: [['skin', '털', AV.FUR.map(f => f[1]), AV.FUR.map(f => f[0])], ['ecol', '눈', AV.CATEYE]], wear: [['tcol', '정장 색', AV.COL], ['hatc', '나비넥타이 색', AV.COL]] };
   const LIPN = ['자연', '코랄', '핑크', '레드', '와인'];
   const PHOTO_EXPR = [0, 5, 9, 6, 8, 4, 1, 3]; // 기본 캐릭터 얼굴로 나타낼 수 있는 표정
 
@@ -54,12 +80,15 @@
     if (cat === 'who') {
       const card = (av, on, attr, name) => `<button class="lk-it${on ? ' on' : ''}" ${attr}>${AV.svg(av, { view: 'bust' })}<small>${name}</small></button>`;
       const blank = s => Object.assign({}, me, { base: 4, sex: s, hair: me.sex === s && me.base === 4 ? me.hair : s ? 10 : 1, lip: s ? 1 : 0, beard: 0 });
-      return `<div class="lk-h">새로 만들기 <span>·</span> 기본 캐릭터</div><div class="lk-grid six">${[0, 1].map(s => card(blank(s), me.base === 4 && me.sex === s, `data-lk="new:${s}"`, s ? '여자' : '남자')).join('')}${[0, 1, 2, 3].map(c => card(AV.preset(c), me.base === c, `data-lk="base:${c}" data-char="${c}"`, `${c + 1}번`)).join('')}</div>
+      const but = isAdmin() ? `<div class="lk-h">👑 관리자 전용 고양이 집사</div><div class="lk-grid six">${card(me.base === 5 ? me : AV.make(AV.BUTLER), me.base === 5, 'data-lk="butler:1"', '집사')}</div>` : '';
+      return `${but}<div class="lk-h">새로 만들기 <span>·</span> 기본 캐릭터</div><div class="lk-grid six">${[0, 1].map(s => card(blank(s), me.base === 4 && me.sex === s, `data-lk="new:${s}"`, s ? '여자' : '남자')).join('')}${[0, 1, 2, 3].map(c => card(AV.preset(c), me.base === c, `data-lk="base:${c}" data-char="${c}"`, `${c + 1}번`)).join('')}</div>
         <div class="lk-h">추천 캐릭터 <button data-lk="recs">🔄 다른 추천</button></div><div class="lk-grid six">${recs().map((a, i) => card(a, false, `data-lk="rec:${i}"`, '고르기')).join('')}</div>`;
     }
+    if (me.base === 5 && BUT[cat]) return BUT[cat].map(([k, n, cs, nm]) => `<div class="lk-h">${n}</div>` + (nm ? `<div class="lk-grid six">${nm.map((t, i) => `<button class="lk-it${me[k] === i ? ' on' : ''}" data-lk="set:${k}:${i}">${AV.svg(Object.assign({}, me, { [k]: i }), { view: 'face' })}<small>${t}</small></button>`).join('')}</div>` : `<div class="lk-cols wrap" role="group" aria-label="${n}">${cs.map((c, i) => `<button class="${me[k] === i ? 'on' : ''}" style="--c:${c}" data-lk="set:${k}:${i}" aria-label="${n} ${i + 1}"></button>`).join('')}</div>`)).join('');
+    if (me.base === 5 && cat === 'hair') return '<div class="lk-ask"><p>고양이 집사는 머리 대신 털을 골라요.<br>얼굴 칸에서 바꿀 수 있어요.</p></div>';
     if ((cat === 'face' || cat === 'hair') && me.base !== 4) return `<div class="lk-ask"><p>기본 캐릭터는 얼굴과 머리가 정해져 있어요.<br>직접 만들면 하나하나 고를 수 있어요!</p><div><button class="btn small" data-lk="new:0">남자로 만들기</button><button class="btn small" data-lk="new:1">여자로 만들기</button></div></div>`;
     if (cat === 'body') return `<div class="lk-rows">${me.base === 4 ? seg('sex', '성별', ['남자', '여자']) : ''}${BODY.map(b => seg(...b)).join('')}</div>`;
-    const subs = SUBS[cat], [k, , ck, view] = subs.find(s => s[0] === L.sub[cat]) || subs[0];
+    const subs = me.base === 5 && cat === 'deco' ? SUBS.deco.filter(s => ['glass', 'hand', 'back'].includes(s[0])) : SUBS[cat], [k, , ck, view] = subs.find(s => s[0] === L.sub[cat]) || subs[0];
     const chips = subs.length > 1 ? `<div class="lk-subs">${subs.map(s => `<button class="${s[0] === k ? 'on' : ''}" data-lk="sub:${s[0]}">${s[1]}</button>`).join('')}</div>` : '';
     const cols = ck ? `<div class="lk-cols" role="group" aria-label="${COLN[ck]}">${COLORS[ck].map((c, i) => `<button class="${me[ck] === i ? 'on' : ''}" style="--c:${c}" data-lk="set:${ck}:${i}" aria-label="${COLN[ck]} ${i + 1}"></button>`).join('')}</div>` : '';
     let body;
@@ -69,15 +98,15 @@
     } else {
       const n = k === 'lip' ? AV.LIP.length : NAMES[k].length;
       let ids = Array.from({ length: n }, (_, i) => i);
-      if (me.base !== 4 && k === 'expr') ids = PHOTO_EXPR;
-      if (me.base !== 4 && k === 'glass') ids = AV.PHOTO_GLASS;
+      if (me.base < 4 && k === 'expr') ids = PHOTO_EXPR;
+      if (me.base < 4 && k === 'glass') ids = AV.PHOTO_GLASS;
       if (k === 'hair') ids.sort((a, z) => (AV.WOMH.includes(z) === !!me.sex) - (AV.WOMH.includes(a) === !!me.sex) || a - z);
       if (k === 'top' && me.sex) ids.sort((a, z) => [20, 21, 22, 25].includes(z) - [20, 21, 22, 25].includes(a) || a - z);
       body = ids.map(i => {
         const lock = lockOf(k, i), t = Object.assign({}, me, { [k]: i }), nm = k === 'lip' ? LIPN[i] : NAMES[k][i];
-        if (k === 'hand' || k === 'back') { t.pet = 0; }
+        if (k === 'hand' || k === 'back') { t.pet = t.pet2 = 0; }
         if (k === 'hair') t.hat = 0;
-        const pic = view === 'bg' ? `<span class="lk-bg" style="background:${AV.BGS[i][1]}"></span>` : view === 'pet' && !i ? '<b>🚫</b>' : AV.svg(t, { view });
+        const pic = view === 'bg' ? `<span class="lk-bg" style="background:${AV.BGS[i][1]}"></span>` : (view === 'pet' || view === 'pet2') && !i ? '<b>🚫</b>' : AV.svg(t, { view });
         return `<button class="lk-it v-${view}${me[k] === i ? ' on' : ''}${lock ? ' lock' : ''}" data-lk="${lock ? `need:${lock}` : `set:${k}:${i}`}">${pic}<small>${lock ? `🔒 ${A.econ().shortWon(lock)}` : nm}</small></button>`;
       }).join('');
     }
@@ -112,10 +141,11 @@
     L.undo.push(Object.assign({}, me)); if (L.undo.length > 40) L.undo.shift();
     fn(); me = AV.make(me); save(); render(true); pop();
   }
+  const randomAll = () => { const b = me.base, r = AV.random(Math.random, me.base === 4 ? null : me.sex, usable); r.pet = r.pet || me.pet; me = r; if (b < 4) { me.base = b; if (!AV.PHOTO_GLASS.includes(me.glass)) me.glass = 0; if (!PHOTO_EXPR.includes(me.expr)) me.expr = 0; } dressed = true; };
   function takeBase(c) { // 이미 옷을 골랐으면 옷은 두고 얼굴만 바꾼다
     const p = AV.preset(c);
     if (dressed) { me.base = c; me.sex = p.sex; if (!AV.PHOTO_GLASS.includes(me.glass)) me.glass = 0; if (!PHOTO_EXPR.includes(me.expr)) me.expr = 0; return; }
-    const keep = {}; ['skin', 'face', 'hair', 'hcol', 'eye', 'ecol', 'brow', 'nose', 'lip', 'cheek', 'beard'].forEach(k => { keep[k] = me[k]; });
+    const keep = {}; ['skin', 'face', 'hair', 'hcol', 'eye', 'ecol', 'brow', 'nose', 'lip', 'cheek', 'beard', 'pet', 'pet2'].forEach(k => { keep[k] = me[k]; });
     me = Object.assign(p, keep);
   }
   function takeNew(s) {
@@ -135,10 +165,11 @@
     A.sfx()?.tick();
     if (w === 'eq') { if (A.econ().equip(k)) { A.changed(); render(true); pop(); } return; }
     if (w === 'undo') { const p = L.undo.pop(); if (p) { me = p; save(); render(true); pop(); } return; }
-    if (w === 'new') change(() => takeNew(+k));
+    if (w === 'butler') { if (isAdmin() && me.base !== 5) change(toButler); }
+    else if (w === 'new') change(() => takeNew(+k));
     else if (w === 'base') change(() => takeBase(+k));
-    else if (w === 'rec') { const a = recs()[+k]; change(() => { me = a; dressed = true; }); }
-    else if (w === 'rand') change(() => { const b = me.base, r = AV.random(Math.random, me.base === 4 ? null : me.sex, usable); me = r; if (b < 4) { me.base = b; if (!AV.PHOTO_GLASS.includes(me.glass)) me.glass = 0; if (!PHOTO_EXPR.includes(me.expr)) me.expr = 0; } dressed = true; });
+    else if (w === 'rec') { const a = recs()[+k]; change(() => { a.pet = a.pet || me.pet; me = a; dressed = true; }); }
+    else if (w === 'rand') change(() => { if (me.base === 5) { const r = AV.random(Math.random, null, usable); Object.assign(me, { skin: r.skin, ecol: r.ecol, tcol: [1, 14, 9, 0, 3, 7][r.tcol % 6], hatc: r.hatc, expr: r.expr, pose: r.pose, bg: r.bg, pet: r.pet || me.pet, pet2: r.pet2 }); } else randomAll(); });
     else if (w === 'set') {
       if (lockOf(k, +i)) return;
       change(() => { me[k] = +i; if (k === 'sex' && AV.WOMH.includes(me.hair) !== !!me.sex) me.hair = me.sex ? 10 : 1; if (['top', 'bot', 'shoe', 'hat', 'glass', 'hand', 'back', 'neck', 'ear', 'tcol', 'bcol', 'scol', 'hatc'].includes(k)) dressed = true; });
@@ -146,7 +177,7 @@
   }
   // 첫 화면·대기실에서 바로 표정/자세 넘기기
   function next(k) {
-    const l = k === 'expr' && me.base !== 4 ? PHOTO_EXPR : Array.from({ length: AV.COUNT[k] }, (_, i) => i);
+    const l = k === 'expr' && me.base < 4 ? PHOTO_EXPR : Array.from({ length: AV.COUNT[k] }, (_, i) => i);
     me[k] = l[(l.indexOf(me[k]) + 1) % l.length]; save();
     return NAMES[k][me[k]];
   }
@@ -157,8 +188,8 @@
       A.app.addEventListener('click', e => { const b = e.target.closest('[data-lk]'); if (b && !b.disabled) { e.stopImmediatePropagation(); act(b.dataset.lk); } }, true);
       return load();
     },
-    render, stage, next, mine,
-    open(back, first) { L.back = back; L.first = !!first; L.undo = []; if (first) { L.cat = 'who'; if (!me) me = A.S().char == null ? AV.make({ base: 4 }) : AV.preset(A.myChar()); } const r = document.getElementById('lk'); if (r) r.remove(); },
+    render, stage, next, mine, syncAdmin,
+    open(back, first) { L.back = back; L.first = !!first; L.undo = []; if (first) { L.cat = 'who'; if (!me) me = A.S().char == null ? AV.make({ base: 4 }) : AV.preset(A.myChar()); if (!me.pet && !A.store.get('petGift', 0)) { me.pet = anyPet(); A.store.set('petGift', 1); } } const r = document.getElementById('lk'); if (r) r.remove(); },
     code: () => AV.enc(mine()), has: () => !!me
   };
 })();
