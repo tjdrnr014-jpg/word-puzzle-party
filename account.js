@@ -6,7 +6,7 @@
 (function () {
   'use strict';
   const PRE = 'nmpz:', LOCAL_ONLY = ['nmpz:mute', 'nmpz:fxspeed']; // 소리와 연출 속도는 기기마다 따로
-  const META = 'npacct', PULL = 'nppull', OLD = 'npold';
+  const META = 'npacct', PULL = 'nppull', OLD = 'npold', BOSS = 'npboss';
   const ADMIN_ID = 'plo014', DEF_LIMIT = 5, MAX_LIMIT = 30, MIN_PW = 6;
   const ls = { get(k) { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch { return null; } }, set(k, v) { localStorage.setItem(k, JSON.stringify(v)); }, del(k) { try { localStorage.removeItem(k); } catch {} } };
   const myKeys = () => { const l = []; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.startsWith(PRE) && !LOCAL_ONLY.includes(k)) l.push(k); } return l.sort(); };
@@ -43,7 +43,7 @@
   const sid = rnd();
   let last = '', busy = false, order = null;
   const NOW = () => firebase.database.ServerValue.TIMESTAMP;
-  const read = path => limitTime(db.ref(path).get(), 8000).then(s => s.val());
+  const read = (path, from) => limitTime((from || db).ref(path).get(), 8000).then(s => s.val());
   // 로그인 직후에는 데이터베이스가 로그인을 알아차리기까지 잠깐 걸린다
   async function again(fn) { for (let i = 0; ; i++) { try { return await fn(); } catch (e) { if (!denied(e) || i > 2) throw e; await wait(400 + i * 500); } } }
 
@@ -102,31 +102,32 @@
   const say = e => e.say || SAY[e.code] || '들어가지 못했어요. 잠시 뒤 다시 해 주세요.';
   const notReady = e => e.code === 'auth/operation-not-allowed' || e.code === 'auth/configuration-not-found';
 
-  async function signIn(id, pw) {
+  // to: 로그인할 곳 { auth, db }. 보통은 이 화면의 로그인이고, '관리자로 들어가기'는 따로 연 로그인(boss)에 한다
+  async function signIn(id, pw, to = { auth, db }) {
     const key = keyOf(id), a = await read('accts/' + key);
     if (!a || !a.s) throw fail("아직 없는 아이디예요. 처음이면 위의 '처음이에요'를 눌러 주세요.");
-    try { await auth.signInWithEmailAndPassword(mail(key, a.g), pw); } catch (e) { throw BADPW.includes(e.code) ? fail('비밀번호가 맞지 않아요.') : e; }
-    me = { key, g: a.g, id: norm(id) };
+    try { await to.auth.signInWithEmailAndPassword(mail(key, a.g), pw); } catch (e) { throw BADPW.includes(e.code) ? fail('비밀번호가 맞지 않아요.') : e; }
+    return { key, g: a.g, id: norm(id) };
   }
-  async function signUp(id, pw) {
+  async function signUp(id, pw, to = { auth, db }) {
     const key = keyOf(id), a = await read('accts/' + key), g = a && a.g || '1';
     let made = null;
-    try { made = await auth.createUserWithEmailAndPassword(mail(key, g), pw); } catch (e) {
+    try { made = await to.auth.createUserWithEmailAndPassword(mail(key, g), pw); } catch (e) {
       if (e.code !== 'auth/email-already-in-use') throw e;
       // 이미 만든 아이디를 다른 기기에서 적은 때: 비밀번호가 맞으면 그대로 들어간다
-      try { await auth.signInWithEmailAndPassword(mail(key, g), pw); } catch (x) { throw BADPW.includes(x.code) ? fail('이미 있는 아이디예요. 내 아이디라면 비밀번호를 다시 확인해 주세요.') : x; }
+      try { await to.auth.signInWithEmailAndPassword(mail(key, g), pw); } catch (x) { throw BADPW.includes(x.code) ? fail('이미 있는 아이디예요. 내 아이디라면 비밀번호를 다시 확인해 주세요.') : x; }
     }
-    me = { key, g, id: norm(id) };
-    if (a && a.s) return;
+    const who = { key, g, id: norm(id) };
+    if (a && a.s) return who;
     try {
       for (let i = 0; ; i++) {
-        const [lim, slots] = await again(() => Promise.all([read('conf/limit'), read('slots')])), max = +lim || DEF_LIMIT;
+        const [lim, slots] = await again(() => Promise.all([read('conf/limit', to.db), read('slots', to.db)])), max = +lim || DEF_LIMIT;
         let s = '';
         if (key === ADMIN) s = '01'; else for (let n = 2; n <= max && !s; n++) if (!(slots || {})[pad(n)]) s = pad(n);
         if (!s) throw fail(`아이디는 모두 ${max}개까지 만들 수 있어서 자리가 없어요. 관리자에게 인원을 늘려 달라고 해 주세요.`);
-        try { await limitTime(db.ref().update({ ['accts/' + key]: { g, s, n: norm(id), t: NOW() }, ['slots/' + s]: key }), 8000); return; } catch (e) { if (i > 2 || !denied(e)) throw e; await wait(400); } // 같은 자리를 동시에 잡았으면 다음 자리로
+        try { await limitTime(to.db.ref().update({ ['accts/' + key]: { g, s, n: norm(id), t: NOW() }, ['slots/' + s]: key }), 8000); return who; } catch (e) { if (i > 2 || !denied(e)) throw e; await wait(400); } // 같은 자리를 동시에 잡았으면 다음 자리로
       }
-    } catch (e) { me = null; if (made) await made.user.delete().catch(() => {}); else await auth.signOut().catch(() => {}); throw e; }
+    } catch (e) { if (made) await made.user.delete().catch(() => {}); else await to.auth.signOut().catch(() => {}); throw e; }
   }
 
   // 이 기기에 로그인 전부터 있던 돈과 캐릭터
@@ -158,7 +159,7 @@
     if (pw.length < MIN_PW) return err(`비밀번호는 ${MIN_PW}자 이상으로 적어 주세요.`);
     if (L.mode === 'new' && pw !== v('acPw2')) return err('두 비밀번호가 서로 달라요.');
     L.busy = true; err(''); go.disabled = true; go.textContent = '들어가는 중…';
-    try { await (L.mode === 'new' ? signUp : signIn)(id, pw); await sync(); L.done(); } catch (e) {
+    try { me = await (L.mode === 'new' ? signUp : signIn)(id, pw); await sync(); L.done(); } catch (e) {
       if (notReady(e)) { me = null; return L.done(); } // 로그인 기능을 아직 안 켰다: 예전처럼 들어간다
       console.warn('login', e.code || e.message);
       if (me && !e.say && !String(e.code).startsWith('auth/')) { state = 'wait'; return L.done(); } // 로그인은 됐고 저장만 늦다
@@ -196,6 +197,7 @@
           else { me = null; await auth.signOut(); return reopen('{}', { last: '' }, true); } // 지워졌거나 비밀번호가 초기화된 아이디
         } catch (e) { if (denied(e)) me = null; else state = 'wait'; } // 인터넷이 느리면 이 기기에 있는 것으로 먼저 시작한다
       } else if (await ready()) await showLogin();
+      if (me && ls.get(BOSS)) await bossBack();
       if (me && !ls.get('nmpz:nick')) ls.set('nmpz:nick', me.id.slice(0, 8));
     } catch (e) { console.error(e); }
     setInterval(loop, 3000);
@@ -216,7 +218,7 @@
   const stopped = (h, p, btn, fn) => { state = 'gone'; tools && tools.leave(); sheet(`<h2>${h}</h2><p class="sub">${p}</p><div class="btns"><button class="btn" data-x="go">${btn}</button></div>`, fn, true); };
   const kicked = () => stopped('다른 곳에서 접속했어요', '같은 아이디로 다른 기기나 창에서 들어왔어요. 여기서 계속하면 그쪽이 멈춰요.', '여기서 계속하기', () => location.reload());
   function removed() { stopped('다시 로그인해 주세요', '관리자가 비밀번호를 초기화했거나 아이디를 지웠어요.', '로그인하기', () => bye('', true)); }
-  async function bye(lastId, keep) { await auth.signOut().catch(() => {}); try { history.replaceState(null, '', location.pathname); } catch {} reopen('{}', { last: lastId }, keep); }
+  async function bye(lastId, keep) { await bossOut(); await auth.signOut().catch(() => {}); try { history.replaceState(null, '', location.pathname); } catch {} reopen('{}', { last: lastId }, keep); }
 
   function askLogout() {
     sheet(`<h2>로그아웃할까요?</h2><p class="sub">다음에 들어올 때 아이디와 비밀번호를 다시 적어야 해요. 돈과 캐릭터는 아이디에 그대로 남아요.</p><p class="ac-msg" role="alert"></p><div class="btns"><button class="btn ghost" data-x="close">취소</button><button class="btn" data-x="out">로그아웃</button></div>`, async () => {
@@ -225,8 +227,9 @@
       if (await push()) bye(me.id); else msg('아직 저장하지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요.');
     });
   }
-  function askPw() {
-    if (isAdmin() && !isPC()) return sheet('<h2>비밀번호 바꾸기</h2><p class="sub">관리자 비밀번호는 PC에서만 바꿀 수 있어요.</p><div class="btns"><button class="btn" data-x="close">확인</button></div>');
+  function askPw(ofBoss) {
+    const au = ofBoss === true && boss ? boss.auth : auth;
+    if ((ofBoss === true || me.key === ADMIN) && !isPC()) return sheet('<h2>비밀번호 바꾸기</h2><p class="sub">관리자 비밀번호는 PC에서만 바꿀 수 있어요.</p><div class="btns"><button class="btn" data-x="close">확인</button></div>');
     const f = (id, l, ac) => `<label>${l}<input id="${id}" type="password" maxlength="40" autocomplete="${ac}"></label>`;
     sheet(`<h2>비밀번호 바꾸기</h2><form class="ac-form">${f('pwA', '지금 비밀번호', 'current-password')}${f('pwB', `새 비밀번호 (${MIN_PW}자 이상)`, 'new-password')}${f('pwC', '새 비밀번호 한 번 더', 'new-password')}<p class="ac-msg" role="alert"></p><div class="btns"><button type="button" class="btn ghost" data-x="close">취소</button><button class="btn">바꾸기</button></div></form>`, async w => {
       if (w !== 'submit') return;
@@ -234,20 +237,68 @@
       if (val('pwB') !== val('pwC')) return msg('새 비밀번호 두 개가 서로 달라요.');
       const next = val('pwB'); msg('바꾸는 중…', true);
       try {
-        await auth.currentUser.reauthenticateWithCredential(firebase.auth.EmailAuthProvider.credential(auth.currentUser.email, val('pwA')));
-        await auth.currentUser.updatePassword(next); close(); tools.toast('비밀번호를 바꿨어요', 'plus');
+        await au.currentUser.reauthenticateWithCredential(firebase.auth.EmailAuthProvider.credential(au.currentUser.email, val('pwA')));
+        await au.currentUser.updatePassword(next); close(); tools.toast('비밀번호를 바꿨어요', 'plus');
       } catch (e) { msg(BADPW.includes(e.code) ? '지금 비밀번호가 맞지 않아요.' : say(e)); }
     });
   }
 
   // ---------- 관리자 ----------
-  const isAdmin = () => !!me && me.key === ADMIN;
+  // 관리자 아이디로 바로 로그인했거나, 내 아이디로 쓰다가 설정의 '관리자로 들어가기'를 한 때.
+  // 뒤쪽은 관리자 로그인을 따로 하나 더 열어 두는 방식이라 내 돈과 기록은 그대로 쓴다
+  let boss = null; // 따로 연 관리자 로그인 { auth, db, on }
+  const isAdmin = () => !!me && (me.key === ADMIN || !!(boss && boss.on));
+  const adb = () => boss && boss.on ? boss.db : db;
+  function openBoss() {
+    if (boss) return boss;
+    const a = firebase.initializeApp(cfg, 'boss'), au = a.auth();
+    if (window.NP_AUTH_EMULATOR) au.useEmulator(window.NP_AUTH_EMULATOR, { disableWarnings: true });
+    return boss = { auth: au, db: a.database(), on: false };
+  }
+  async function bossBack() { // 관리자로 들어가 둔 채로 다시 열었을 때
+    try {
+      const b = openBoss(), u = await limitTime(new Promise(r => { const off = b.auth.onAuthStateChanged(x => { off(); r(x); }); }), 8000), w = parse(u), a = w && w.key === ADMIN && await read('accts/' + ADMIN);
+      if (a && a.s && a.g === w.g) b.on = true; else ls.del(BOSS);
+    } catch (e) { console.warn('admin', e.code || e.message); } // 연결이 늦으면 이번에는 관리자가 아닌 것으로 연다
+  }
+  async function bossOut() { ls.del(BOSS); if (!boss) return; boss.on = false; await boss.auth.signOut().catch(() => {}); }
+  const dressed = () => { window.LookUI?.syncAdmin?.(); tools.changed(); };
+  async function leaveAdmin() {
+    if (me && me.key === ADMIN) return askLogout(); // 관리자 아이디로 바로 로그인한 때는 로그아웃이 곧 나오기다
+    await bossOut(); dressed(); tools.toast('관리자에서 나왔어요', 'info');
+  }
+  async function enterAdmin() {
+    const wrap = (p, b) => `<h2>관리자로 들어가기</h2>${p}<div class="btns">${b}</div>`, shut = '<button type="button" class="btn ghost" data-x="close">닫기</button>';
+    sheet(wrap('<p class="sub">확인하는 중…</p>', shut));
+    const on = able && await ready().catch(() => false), a = on && me ? await read('accts/' + ADMIN).catch(() => undefined) : null;
+    if (!layer.firstChild) return;
+    if (!on) return sheet(wrap('<p class="sub">아직 로그인 기능이 꺼져 있어요. Firebase 콘솔에서 <b>이메일/비밀번호 로그인</b>과 <b>규칙</b>을 켜야 관리자 비밀번호를 만들 수 있어요.</p>', shut));
+    if (!me) return sheet(wrap('<p class="sub">로그인 기능이 켜졌어요! 화면을 새로 열고 내 아이디를 먼저 만들어 주세요.</p>', '<button class="btn" data-x="go">새로 열기</button>'), () => location.reload());
+    if (a === undefined) return sheet(wrap('<p class="sub">연결이 늦어지고 있어요. 잠시 뒤 다시 해 주세요.</p>', shut));
+    const first = !(a && a.s), f = (id, l, ac) => `<label>${l}<input id="${id}" type="password" maxlength="40" autocomplete="${ac}"></label>`;
+    sheet(`<h2>관리자로 들어가기</h2>${first ? '<p class="sub">관리자 비밀번호를 처음 한 번 만들어요. 그다음부터는 PC에서만 바꿀 수 있어요.</p>' : ''}<form class="ac-form">${f('bpA', first ? `새 관리자 비밀번호 (${MIN_PW}자 이상)` : '관리자 비밀번호', first ? 'new-password' : 'off')}${first ? f('bpB', '한 번 더', 'new-password') : ''}<p class="ac-msg" role="alert"></p><div class="btns"><button type="button" class="btn ghost" data-x="close">취소</button><button class="btn" id="bpGo">${first ? '만들고 들어가기' : '들어가기'}</button></div></form>`, async w => {
+      const go = document.getElementById('bpGo'), pw = val('bpA');
+      if (w !== 'submit' || go.disabled) return;
+      if (pw.length < MIN_PW) return msg(`비밀번호는 ${MIN_PW}자 이상으로 적어 주세요.`);
+      if (first && pw !== val('bpB')) return msg('두 비밀번호가 서로 달라요.');
+      go.disabled = true; msg('들어가는 중…', true);
+      try {
+        const b = openBoss();
+        await (first ? signUp : signIn)(ADMIN_ID, pw, b);
+        b.on = true; ls.set(BOSS, 1); close(); dressed(); tools.toast('관리자로 들어왔어요', 'plus');
+      } catch (e) {
+        console.warn('admin', e.code || e.message); go.disabled = false;
+        msg(notReady(e) ? '콘솔에서 이메일/비밀번호 로그인을 켜 주세요.' : say(e));
+      }
+    });
+    document.getElementById('bpA').focus();
+  }
   let list = [], limit = DEF_LIMIT;
   async function loadAll() {
-    const [a, l, slots] = await Promise.all([read('accts'), read('conf/limit'), read('slots')]);
+    const [a, l, slots] = await Promise.all([read('accts', adb()), read('conf/limit'), read('slots')]);
     limit = +l || DEF_LIMIT;
     list = await Promise.all(Object.keys(a || {}).filter(k => a[k].s).map(async k => {
-      const s = await read('saves/' + k) || {}, x = { key: k, g: a[k].g, s: a[k].s, id: a[k].n, nick: '', money: null, uid: '', next: s.o ? +s.o.m : null, t: s.d && s.d.t || 0 };
+      const s = await read('saves/' + k, adb()) || {}, x = { key: k, g: a[k].g, s: a[k].s, id: a[k].n, nick: '', money: null, uid: '', next: s.o ? +s.o.m : null, t: s.d && s.d.t || 0 };
       try { const o = JSON.parse(s.d.j), m = JSON.parse(o['econ:v1'] || '{}').me; x.nick = JSON.parse(o.nick || '""'); x.uid = JSON.parse(o.uid || '""'); if (m) x.money = Math.round(m.money); } catch {}
       return x;
     }));
@@ -270,7 +321,7 @@
       if (!pc) return;
       const p = list.find(x => x.key === k);
       if (w === 'less' || w === 'more') setLimit(limit + (w === 'more' ? 1 : -1));
-      else if (w === 'pw') askPw();
+      else if (w === 'pw') askPw(me.key !== ADMIN);
       else if (p && w === 'money') askMoney(p);
       else if (p && w === 'reset') askReset(p);
       else if (p && w === 'del') askDel(p);
@@ -284,14 +335,14 @@
     let at = 2;
     list.filter(p => p.key !== ADMIN).forEach(p => { while (at < +p.s && slots[pad(at)]) at++; if (+p.s > n) { const to = pad(at); up['slots/' + p.s] = null; up['slots/' + to] = p.key; up[`accts/${p.key}/s`] = to; slots[to] = p.key; } });
     up['conf/limit'] = pad(n);
-    await limitTime(db.ref().update(up), 8000);
+    await limitTime(adb().ref().update(up), 8000);
   }, '인원을 바꿨어요.');
   function askMoney(p) {
     sheet(`<h2>금액 바꾸기</h2><p class="sub">${esc(p.id)} · 지금 ${p.money == null ? '저장된 금액 없음' : ECON.fmtWon(p.money)}</p><form class="ac-form"><label>새 금액 (원)<input id="acMoney" inputmode="numeric" maxlength="14" autocomplete="off" placeholder="예: 5000000"></label><p class="ac-msg" role="alert"></p><div class="btns">${BACK}<button class="btn">바꾸기</button></div></form>`, w => {
       if (w === 'back') return admin();
       const t = val('acMoney').replace(/[,\s원]/g, '');
       if (!/^\d{1,11}$/.test(t)) return msg('0원부터 999억원까지 숫자로 적어 주세요.');
-      job(() => limitTime(db.ref(`saves/${p.key}/o`).set({ m: +t, t: NOW() }), 8000), `${p.id}의 금액을 ${ECON.fmtWon(+t)}으로 바꿔요. 접속해 있으면 몇 초 안에, 아니면 다음에 들어올 때 바뀌어요.`);
+      job(() => limitTime(adb().ref(`saves/${p.key}/o`).set({ m: +t, t: NOW() }), 8000), `${p.id}의 금액을 ${ECON.fmtWon(+t)}으로 바꿔요. 접속해 있으면 몇 초 안에, 아니면 다음에 들어올 때 바뀌어요.`);
     });
   }
   // 남의 비밀번호는 서버 없이 바꿀 수 없다. 같은 아이디에 새 세대(g)의 로그인을 만들고 옛 로그인은 못 쓰게 한다. 돈과 기록은 아이디에 묶여 있어 그대로다
@@ -307,7 +358,7 @@
         let g = +p.g;
         for (let i = 0; ; i++) { g++; try { await au.createUserWithEmailAndPassword(mail(p.key, g), pw); break; } catch (e) { if (e.code !== 'auth/email-already-in-use' || i > 20) throw SAY[e.code] ? fail(SAY[e.code]) : e; } }
         await au.signOut().catch(() => {});
-        await limitTime(db.ref(`accts/${p.key}/g`).set(String(g)), 8000);
+        await limitTime(adb().ref(`accts/${p.key}/g`).set(String(g)), 8000);
       }, `${p.id}의 비밀번호를 초기화했어요. 임시 비밀번호를 알려 주세요.`);
     });
   }
@@ -317,14 +368,14 @@
       job(async () => {
         const up = { ['slots/' + p.s]: null, ['accts/' + p.key]: { g: String(+p.g + 1) }, ['saves/' + p.key]: null };
         if (/^u[a-z0-9]{10}$/.test(p.uid)) up[`rooms/${window.NP_FRIENDS_ROOM || 'np-0000'}/p/${p.uid}`] = null; // 접속자 목록에서도 뺀다
-        await limitTime(db.ref().update(up), 8000);
+        await limitTime(adb().ref().update(up), 8000);
       }, `${p.id} 아이디를 지웠어요.`);
     });
   }
 
   window.NP_isAdmin = isAdmin; // 꾸미기(look.js)가 관리자 모습을 정할 때 본다
   window.ACCT = {
-    start, isAdmin, askLogout, askPw, admin, closeSheet: close,
+    start, isAdmin, enterAdmin, leaveAdmin, askLogout, askPw, admin, closeSheet: close,
     use: t => { tools = t; }, // game.js 의 도구 { toast, busy(게임 중인가), leave(방 나가기), changed(다시 그리기) }
     me: () => me, typing: () => !!L && document.activeElement?.tagName === 'INPUT'
   };
