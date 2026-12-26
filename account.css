@@ -21,14 +21,12 @@
 .hm-none{margin:0;padding:8px 4px;text-align:center;font:16px/1.45 "Jua";color:var(--muted)}
 .hm-off{display:flex;gap:5px;overflow-x:auto;scrollbar-width:none;flex:none}
 .hm-off::-webkit-scrollbar{display:none}
-.hm-code{display:flex;gap:8px;flex:none}
-.hm-code .codein{min-width:0;font-size:22px;padding:6px}
+.hm-code{display:flex;align-items:center;justify-content:space-between;gap:8px;flex:none;background:#fff;border-radius:16px;padding:7px 8px 9px 14px}
+.hm-code b{font:17px "Jua";font-weight:400}
 .nx .hm-code .btn{height:48px;font-size:20px}
 .hm-err{margin:0;background:#fff;color:#c62828;border-radius:12px;padding:8px 12px;font-size:15px;text-align:center;flex:none}
-.nx .hm-make{flex:none;height:58px}
-.hm-link{flex:none;color:#fff;font:16px "Jua";padding:6px;text-decoration:underline;text-underline-offset:4px;align-self:center}
-.hm-link:disabled{opacity:.5}
-@media(max-height:640px){.hm-list{max-height:164px}.nx .hm-fr{min-height:92px;padding:7px 9px!important}.hm-stage .nx-me{inset:56px 0 4px}.hm-say{font-size:16px;padding:6px 13px;top:7px}.hm-stage .nx-side{top:62px}.nx .hm-make{height:48px;font-size:22px}.hm-link{padding:2px}.hm-p .fr-p{min-height:42px}.hm-p .fr-p i{width:34px;height:34px}.nx .btn.fr-join{height:40px;font-size:15px}}
+.nx .hm-make{flex:none;height:58px;margin-bottom:6px}
+@media(max-height:640px){.hm-list{max-height:164px}.nx .hm-fr{min-height:92px;padding:7px 9px!important}.hm-stage .nx-me{inset:56px 0 4px}.hm-say{font-size:16px;padding:6px 13px;top:7px}.hm-stage .nx-side{top:62px}.nx .hm-make{height:48px;font-size:22px}.hm-p .fr-p{min-height:42px}.hm-p .fr-p i{width:34px;height:34px}.nx .btn.fr-join{height:40px;font-size:15px}}
 @media(prefers-reduced-motion:reduce){.hm-say{animation:none}}
 
 /* 로그인 화면 */

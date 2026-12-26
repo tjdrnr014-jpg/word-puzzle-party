@@ -708,10 +708,11 @@ function helloText() {
 }
 function renderHome() {
   const off = roomState !== 'ok', av = LookUI.mine(), acc = window.ACCT?.me();
-  const codeRow = `<div class="hm-code"><input id="code" class="codein" maxlength="4" placeholder="방 코드" value="${esc(S.code.toUpperCase())}" autocomplete="off" autocapitalize="characters"><button class="btn small" id="joinRoom" ${off ? 'disabled' : ''}>입장</button></div>`;
+  // 초대 링크(#방코드)로 온 사람에게만 나온다
+  const invite = `<div class="hm-code"><b>초대받은 방이 있어요</b><button class="btn small" id="joinRoom" ${off ? 'disabled' : ''}>들어가기</button></div>`;
   app.innerHTML = `<div class="menu fit nx home"><div class="menu-in">
     <header class="nx-top"><h1 class="nx-logo">어서와 <b>우리의 게임</b> 이야</h1>${SHARE}<button class="nx-ib" id="openBank" type="button" aria-label="은행">🏦</button><button class="nx-ib" id="homeMenu" type="button" aria-label="설정" aria-expanded="${!!S.homeMenu}">⚙️</button>
-      ${S.homeMenu ? `<div class="nx-menu">${ACCT.isAdmin() ? '<button data-acct="admin">🛠️ 관리자</button>' : ''}<button id="installBtn">📲 바탕화면 아이콘 만들기</button><button id="fsBtn">⛶ 전체화면</button><button id="speedBtn">⏱ 연출 속도</button><button id="sndToggle">${sfx() && sfx().isMuted() ? '🔇 소리 켜기' : '🔊 소리 끄기'}</button>${acc ? '<button data-acct="askPw">🔑 비밀번호 바꾸기</button>' : ''}</div>` : ''}</header>
+      ${S.homeMenu ? `<div class="nx-menu">${ACCT.isAdmin() ? '<button data-acct="admin">🛠️ 관리자 화면</button><button data-acct="leaveAdmin">🚪 관리자로 나오기</button>' : '<button data-acct="enterAdmin">🛠️ 관리자로 들어가기</button>'}<button id="installBtn">📲 바탕화면 아이콘 만들기</button><button id="fsBtn">⛶ 전체화면</button><button id="speedBtn">⏱ 연출 속도</button><button id="sndToggle">${sfx() && sfx().isMuted() ? '🔇 소리 켜기' : '🔊 소리 끄기'}</button>${acc ? '<button data-acct="askPw">🔑 비밀번호 바꾸기</button>' : ''}</div>` : ''}</header>
     <section class="nx-stage hm-stage" style="background:${AV.BGS[av.bg][1]}">
       <p class="hm-say" id="hello">${helloText()}</p>
       <button class="nx-me" id="helloMe" aria-label="내 캐릭터">${LookUI.stage(av, econ() && econ().myLook(), { view: 'stand', pose: 4 })}</button>
@@ -719,9 +720,8 @@ function renderHome() {
       <div class="nx-side"><button class="nx-pill hi" id="openLook">🎨 꾸미기</button>${ACCT.isAdmin() ? '<button class="nx-pill" data-acct="admin">🛠️ 관리자</button>' : ''}</div>
     </section>
     ${FriendsUI.strip()}
-    ${S.joinCode ? codeRow : ''}${S.err || S.roomsErr && roomState === 'none' ? `<p class="hm-err" role="alert">${esc(S.err || S.roomsErr)}</p>` : ''}
+    ${S.joinCode ? invite : ''}${S.err || S.roomsErr && roomState === 'none' ? `<p class="hm-err" role="alert">${esc(S.err || S.roomsErr)}</p>` : ''}
     <button class="btn hm-make" id="mkRoom" ${off ? 'disabled' : ''}>${roomState === 'wait' ? '연결 확인 중…' : roomState === 'none' ? '연결 안 됨' : '방 만들기'}</button>
-    <button class="hm-link" id="byCode" ${off ? 'disabled' : ''}>${S.joinCode ? '닫기' : '방 코드로 들어가기'}</button>
   </div></div>`;
 }
 
@@ -1206,11 +1206,10 @@ app.addEventListener('click', e => {
   else if (t.dataset.acct) { sfx()?.btn(); render(); window.ACCT[t.dataset.acct](); }
   else if (id === 'helloMe') { sfx()?.tick(); helloN++; document.getElementById('hello').innerHTML = helloText(); t.classList.remove('pop'); void t.offsetWidth; t.classList.add('pop'); voice()?.say('greet', myChar()); }
   else if (t.dataset.join) { sfx()?.btn(); if (needChar()) return; const r = FriendsUI.room(t.dataset.join); S.joinCode = ''; S.friend = ''; if (r) enterRoom(r.r, false, r.k, r.nm); else { S.err = '방금 방이 닫혔어요.'; render(); } }
-  else if (id === 'byCode') { sfx()?.btn(); saveNick(); if (needChar()) return; S.err = ''; S.joinCode = S.joinCode === '*' ? '' : '*'; render(); document.getElementById('code')?.focus(); }
   else if (id === 'swGame') { sfx()?.btn(); S.pickGame = !S.pickGame; render(); }
   else if (t.dataset.switch && O && O.host && MG.games[t.dataset.switch]) { S.qsheet = ''; sfx()?.btn(); O.kind = t.dataset.switch; S.pickGame = false; pushPresence(); render(); }
   else if (id === 'seeBoard' && O && O.mg) { sfx()?.btn(); O.mg.dismissed = true; render(); }
-  else if (id === 'joinRoom') { sfx()?.btn(); enterRoom(document.getElementById('code').value, false); }
+  else if (id === 'joinRoom') { sfx()?.btn(); if (needChar()) return; enterRoom(S.code, false); }
   else if (id === 'leave') { sfx()?.btn(); leaveRoom(); }
   else if (id === 'chatOpen2' && O) { sfx()?.btn(); O.open = true; O.typing = false; O.unread = 0; renderChat(); }
   else if (id === 'copyLink') { sfx()?.btn(); const url = location.origin + location.pathname + '#' + O.code; navigator.clipboard?.writeText(url).then(() => { t.textContent = '복사했어요!'; }, () => { t.textContent = url; }); }
@@ -1230,10 +1229,6 @@ app.addEventListener('focusin', e => {
 addEventListener('resize', () => {
   const el = document.activeElement;
   if (el && el.tagName === 'INPUT' && app.contains(el)) setTimeout(() => { try { el.scrollIntoView({ block: 'center' }); } catch {} }, 100);
-});
-app.addEventListener('keydown', e => {
-  if (e.key !== 'Enter') return;
-  if (e.target.id === 'code') enterRoom(e.target.value, false);
 });
 app.addEventListener('change', e => {
   if (e.target.id === 'nick') { S.nick = e.target.value.trim().slice(0, 8); store.set('nick', S.nick); econ()?.setMyName(S.nick); }
@@ -1267,13 +1262,13 @@ function boot(data) {
   if (!LookUI.has()) { LookUI.open('home', true); S.screen = 'look'; } // 처음 온 사람은 캐릭터부터 만든다
   // 방 목록 보기. 읽기가 거부되면(규칙을 아직 안 바꿨을 때 등) 5초마다 다시 시도한다
   const watchList = () => window.NP_LOBBY.watch(list => { const was = JSON.stringify(S.rooms); S.rooms = list; S.roomsErr = ''; if (S.screen === 'home' && was !== JSON.stringify(list)) render(); }, () => {
-    S.rooms = null; S.roomsErr = '방 목록을 읽을 수 없어요 (Firebase 규칙 확인 필요). 다시 시도하는 중… 코드로는 들어갈 수 있어요.';
+    S.rooms = null; S.roomsErr = '방 목록을 읽을 수 없어요 (Firebase 규칙 확인 필요). 다시 시도하는 중…';
     if (S.screen === 'home') render();
     setTimeout(watchList, 5000);
   });
   FriendsUI.init({ app, esc, store, econ, render, hello: helloText, S: () => S });
   if (window.NP_LOBBY) watchList();
-  else S.roomsErr = '방 목록은 볼 수 없어요. 코드로 들어가 주세요.';
+  else S.roomsErr = '접속한 친구를 볼 수 없어요. 친구의 초대 링크로 들어가 주세요.';
   render();
   // 지난번 접속 뒤 붙은 은행 이자 알림
   try { const it = econ() && econ().takeInterest ? econ().takeInterest() : 0; if (it > 0) setTimeout(() => toast(`🏦 은행 이자 발생 ${wonStr(-it)} (빚에 더해짐)`, 'minus'), 600); } catch {}
