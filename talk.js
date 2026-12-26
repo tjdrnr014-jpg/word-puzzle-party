@@ -31,7 +31,7 @@
   function open(all, id, n) { const k = keyOf(all, id, n), c = all[k] || (all[k] = { u: [], l: [] }); c.u = [...new Set((c.u || []).concat(k, id))].slice(-8); return c; }
   const person = k => { const c = load()[k]; return FriendsUI.get(k) || (c && c.u || []).map(FriendsUI.get).find(Boolean) || null; };
   const isOn = () => A.store.get('alarm', 1) !== 0;
-  const news = () => (window.NP_NEWS || []).map(n => ({ id: n.id, t: Date.parse(n.d + 'T00:00:00+09:00'), day: true, k: n.k, h: n.t, b: n.b })).concat(notices.map(n => Object.assign({ k: 'boss' }, n)))
+  const news = () => (window.NP_NEWS || []).filter(n => n.need !== 'push' || PushUI.state() !== 'off').map(n => ({ id: n.id, t: Date.parse(n.d + 'T00:00:00+09:00'), day: true, k: n.k, h: n.t, b: n.b })).concat(notices.map(n => Object.assign({ k: 'boss' }, n)))
     .sort((a, z) => z.t - a.t).slice(0, 30);
   const seen = () => { const s = A.store.get('newsSeen', []); return Array.isArray(s) ? s : []; };
   const newNews = () => { const s = seen(); return news().filter(n => !s.includes(n.id)); };
@@ -95,7 +95,8 @@
     };
     // 한 기기에라도 가면 보낸 것이다. 편지 번호는 기기마다 다르게(끝 글자) 해서 편지함이 같아도 겹치지 않는다
     const now = person(id), to = (now ? now.ids : load()[id].u).filter(u => okUid(u) && u !== uid);
-    Promise.any(to.map((u, i) => db.ref(box(u)).child(msg.id.slice(0, 11) + i).set({ j: JSON.stringify(Object.assign({ to: u }, me)), t: firebase.database.ServerValue.TIMESTAMP }))).then(() => done(true), () => done(false));
+    const idOf = i => msg.id.slice(0, 11) + i;
+    Promise.any(to.map((u, i) => db.ref(box(u)).child(idOf(i)).set({ j: JSON.stringify(Object.assign({ to: u }, me)), t: firebase.database.ServerValue.TIMESTAMP }))).then(() => { done(true); PushUI.send(to.map((u, i) => [u, idOf(i)])); }, () => done(false));
   }
   function readNotices(v) {
     let l; try { l = JSON.parse(v.j); } catch { l = []; }
@@ -131,6 +132,8 @@
     const all = load(), from = Object.keys(all).filter(id => unreadOf(all[id])), n = unread(), nn = newNews();
     if (n) showBar({ icon: '<i class="tk-face">💌</i>', h: '메시지가 왔어요!', b: from.length === 1 ? `${all[from[0]].n}님이 ${n}개를 보냈어요` : `친구 ${from.length}명이 ${n}개를 보냈어요`, go: from.length === 1 ? from[0] : 'msg' }, 12000);
     else if (nn.length && isOn()) showBar({ icon: '<i class="tk-face">📢</i>', h: `새 소식이 ${nn.length}개 있어요`, b: nn[0].h, go: 'news' }, 8000);
+    // 앱을 닫아도 알림을 받을지 사흘에 한 번만 물어본다
+    else if (isOn() && PushUI.state() === 'ask' && Date.now() - A.store.get('pushAsk', 0) > 3 * 86400e3) { A.store.set('pushAsk', Date.now()); showBar({ icon: '<i class="tk-face">📱</i>', h: '앱을 닫아도 알림 받기', b: '여기를 누르고 [허용]하세요', go: 'phone' }, 15000); }
   }
 
   // ---------- 화면 ----------
@@ -171,7 +174,10 @@
       const ids = Object.keys(all).filter(id => all[id].l.length).sort((a, z) => all[z].l.at(-1).t - all[a].l.at(-1).t);
       h = ids.map(id => { const c = all[id], m = c.l.at(-1); return `<button class="tk-row" data-tk="talk" data-k="${id}">${face(c.av)}<span><b>${A.esc(c.n || '친구')}</b><small>${m.me ? '나: ' : ''}${A.esc(brief(m))}</small></span><em>${when(m.t)}${badge(unreadOf(c))}</em></button>`; }).join('')
         || '<p class="tk-none">아직 주고받은 메시지가 없어요.<br>첫 화면에서 친구를 눌러 메시지를 보내 보세요!</p>';
-      if (isOn() && canPhone() && Notification.permission === 'default') h += '<button class="tk-more" data-tk="phone">📱 화면을 내려 두어도 알림 받기</button>';
+      const st = PushUI.state();
+      if (isOn()) h += st === 'ask' ? '<button class="tk-more" data-tk="phone">📱 앱을 닫아도 알림 받기</button>'
+        : PHONE_SAY[st] ? `<p class="tk-help">${PHONE_SAY[st]}</p>`
+        : st === 'off' && canPhone() && Notification.permission === 'default' ? '<button class="tk-more" data-tk="phone">📱 화면을 내려 두어도 알림 받기</button>' : '';
     } else {
       const boss = window.ACCT?.isAdmin();
       h = (boss ? '<button class="tk-more" data-tk="write">✏️ 모두에게 소식 보내기</button>' : '') + news().map(n => `<article class="tk-news"><p><u class="${n.k}">${n.k === 'boss' ? '관리자' : n.k === 'tip' ? '팁' : '업데이트'}</u>${v.fresh.includes(n.id) ? '<u class="fresh">NEW</u>' : ''}<small>${n.day ? day(n.t) : when(n.t)}</small>${boss && n.k === 'boss' ? `<button data-tk="del" data-k="${A.esc(n.id)}">${v.del === n.id ? '정말 지우기' : '지우기'}</button>` : ''}</p><b>${A.esc(n.h)}</b><div>${A.esc(n.b)}</div></article>`).join('');
@@ -232,10 +238,11 @@
     A.store.set('alarm', on ? 1 : 0);
     A.toast(on ? '알림을 켰어요' : '알림을 껐어요. 메시지는 다음에 들어올 때 알려 드려요', 'info');
     if (on) askPhone();
+    PushUI.sync();
     refresh();
   }
-  function askPhone() { if (canPhone() && Notification.permission === 'default') try { Notification.requestPermission()?.then?.(p => { if (p === 'granted') A.toast('이제 화면을 내려 두어도 알려 드려요', 'info'); refresh(); }); } catch {} }
-  function go(k) { bar.innerHTML = ''; view = null; if (okUid(k)) openTalk(k, ''); else openList(k === 'news' ? 'news' : 'msg'); }
+  function askPhone() { if (canPhone() && Notification.permission === 'default') PushUI.ask().catch(() => {}); }
+  function go(k) { bar.innerHTML = ''; if (k === 'phone') { askPhone(); return; } view = null; if (okUid(k)) openTalk(k, ''); else openList(k === 'news' ? 'news' : 'msg'); }
   function click(e) {
     const b = e.target.closest('[data-tk]');
     if (!b) { if (e.target.classList.contains('tk-back')) close(); return; }
@@ -270,9 +277,21 @@
       const id = 'b' + Date.now().toString(36);
       A.store.set('newsSeen', seen().concat(id)); // 내가 보낸 소식은 새 소식으로 치지 않는다
       await putNotice(l => [{ id, t: Date.now(), h: h.slice(0, 30), b: b.slice(0, 300) }].concat(l));
-      A.toast('모두에게 소식을 보냈어요', 'plus'); if (view && view.w === 'write') close();
+      PushUI.news(); A.toast('모두에게 소식을 보냈어요', 'plus'); if (view && view.w === 'write') close();
     } catch (err) { console.warn('notice', err); btn.disabled = false; msg.textContent = '보내지 못했어요. 관리자로 다시 들어온 뒤 해 보세요.'; }
   }
+
+  // 앱이 닫혀 있을 때 휴대폰 알림을 눌러 들어왔으면 그 메시지를 바로 연다 (sw.js 가 ?open= 을 붙인다)
+  function fromPush() {
+    const k = new URLSearchParams(location.search).get('open'); if (!k) return;
+    A.home(); if (A.S().screen === 'home') { greet = true; go(k); }
+  }
+  const PHONE_SAY = {
+    kakao: '📱 카카오톡 안에서는 앱을 닫으면 알림이 오지 않아요. 크롬이나 바탕화면 아이콘으로 열어 알림을 허용해 주세요. 돈과 캐릭터는 따로 시작돼요.',
+    ios: '📱 아이폰은 사파리에서 [홈 화면에 추가]를 한 뒤, 그 아이콘으로 열면 앱을 닫아도 알림을 받을 수 있어요.',
+    denied: '📱 이 기기에서 알림이 막혀 있어요. 휴대폰 설정이나 브라우저의 사이트 설정에서 이 사이트의 알림을 허용해 주세요.',
+    ok: '📱 이 기기는 앱을 닫아도 알림이 와요.'
+  };
 
   function init(tools) {
     A = tools;
@@ -290,7 +309,7 @@
     db = firebase.database();
     const mine = db.ref(box(uid));
     mine.on('child_added', receive, () => {});
-    mine.once('value', () => { ready = true; refresh(); }, () => { ready = true; });
+    mine.once('value', () => { ready = true; refresh(); fromPush(); }, () => { ready = true; });
     db.ref('orders/notice').on('value', s => readNotices(s.val() || {}), () => { noticeReady = true; });
   }
   window.TalkUI = {

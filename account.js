@@ -199,11 +199,13 @@
       <div class="ac-list">${ppl.map(p => row(p, `<button data-x="money" data-k="${p.id}">금액</button>${p.me ? '' : `<button class="red" data-x="kick" data-k="${p.id}">내보내기</button>`}`)).join('')}</div>
       ${out.length ? `<h3>내보낸 사람</h3><div class="ac-list">${out.map(p => row(p, `<button data-x="back" data-k="${p.id}">다시 추가</button>`)).join('')}</div>` : ''}
       <p class="ac-msg good" role="alert">${esc(note || '')}</p>
+      <div class="btns"><button class="btn ghost" data-x="push">📲 휴대폰 알림</button></div>
       <div class="btns"><button class="btn ghost" data-x="pw">비밀번호</button><button class="btn" data-x="close">닫기</button></div>`, (w, k) => {
       const p = ppl.concat(out).find(x => x.id === k), ids = () => ppl.map(x => x.id);
       if (w === 'more') job(() => save(ids(), Math.min(MAX_LIMIT, limit + 1)), '자리를 하나 추가했어요.');
       else if (w === 'less') job(() => save(ids(), Math.max(ppl.length, limit - 1)), '빈자리를 하나 뺐어요.');
       else if (w === 'pw') askPw();
+      else if (w === 'push') PushUI.admin({ sheet, msg, val, back: () => admin(), put: j => again(() => write({ 'orders/push': { m: 0, j } })) }); // push.js
       else if (p && w === 'money') askMoney(p);
       else if (p && w === 'kick') askKick(p);
       else if (p && w === 'back') job(() => save(ids().concat(p.id), Math.min(MAX_LIMIT, Math.max(limit, ppl.length + 1))), `${p.n || '그 사람'}님을 다시 추가했어요.`);
