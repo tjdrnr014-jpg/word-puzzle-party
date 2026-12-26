@@ -67,7 +67,7 @@
     const url = 'https://' + u.host;
     let r; try { r = await fetch(url + '/key', { signal: AbortSignal.timeout(10000) }); } catch { throw { say: '서버에 닿지 않아요. 주소를 확인하고, 방금 만들었다면 2~3분 뒤 다시 눌러 주세요.' }; }
     const k = await r.json().then(x => x.key, () => '');
-    if (!/^[\w-]{87}$/.test(k || '')) throw { say: '코드가 아직 안 바뀌었어요. [코드 복사]로 복사한 코드를 붙여 넣고 Deploy를 눌렀는지 확인해 주세요.' };
+    if (!/^[\w-]{87}$/.test(k || '')) throw { say: '코드가 아직 안 바뀌었어요. [코드 복사]로 복사한 코드를 붙여 넣고 Deploy(배포)를 눌렀는지 확인해 주세요.' };
     return { url, key: k };
   }
   function admin(T) { // T { sheet, msg, val, put(j), back }
@@ -76,8 +76,8 @@
     T.sheet(`<h2>휴대폰 알림</h2><p class="sub">${s ? '✅ 알림 서버가 연결되어 있어요' : '알림 서버를 한 번만 연결하면, 앱을 닫아 두어도 알림이 와요. PC에서 해 주세요.'}</p>
       <ol class="pu-steps"${s ? ' hidden' : ''}>
         <li>${link('https://dash.cloudflare.com/sign-up', 'Cloudflare 가입하기')}</li>
-        <li>${link('https://dash.cloudflare.com/?to=/:account/workers-and-pages', 'Workers 화면')}에서 <b>Create application → Start with Hello World! → Deploy</b></li>
-        <li><button type="button" class="btn small" data-x="copy" disabled>코드 복사</button><br><b>Edit code</b>를 눌러 있던 글을 모두 지우고 붙여 넣은 뒤 <b>Deploy</b></li>
+        <li>${link('https://dash.cloudflare.com/?to=/:account/workers-and-pages', 'Workers 화면')}에서 <b>Create application</b>(애플리케이션 만들기) → <b>Start with Hello World!</b>(Hello World로 시작) → <b>Get started</b>(시작하기) → <b>Deploy</b>(배포)</li>
+        <li><button type="button" class="btn small" data-x="copy" disabled>코드 복사</button><br><b>Edit code</b>(코드 편집)를 눌러 있던 글을 모두 지우고 붙여 넣은 뒤 <b>Deploy</b>(배포)</li>
         <li><b>workers.dev</b>로 끝나는 주소를 아래에 붙여 넣고 [연결하기]</li></ol>
       <form class="ac-form"><label>알림 서버 주소<input id="puUrl" autocomplete="off" placeholder="예: https://이름.계정.workers.dev" value="${s ? A.esc(s.url) : ''}"></label><p class="ac-msg" role="alert"></p><button class="btn">연결하기</button></form>
       ${s ? '<div class="btns"><button class="btn" data-x="test">시험 알림</button><button class="btn ghost" data-x="steps">연결 순서</button></div>' : ''}
