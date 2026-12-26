@@ -8,7 +8,7 @@
   const able = () => 'Notification' in window && 'serviceWorker' in navigator && 'PushManager' in window;
   const b64 = a => btoa(String.fromCharCode(...new Uint8Array(a))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   const raw = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
-  let A, db = null, uid = '', srv = null, sent = '', trouble = '', busy = Promise.resolve();
+  let A, db = null, uid = '', srv = null, sent = '', trouble = '', stuck = false, busy = Promise.resolve();
 
   const server = () => srv && srv.url ? srv : null;
   // 이 기기에서 할 수 있는 일: ok 받는 중 | wait 켜는 중 | fail 허용했는데 켜지 못함 | ask 허용을 눌러야 함 | denied 막아 둠 | kakao·ios 다른 곳에서 열어야 함 | none 안 됨 | off 서버가 아직 없음
@@ -48,12 +48,41 @@
     if (j !== sent) { await db.ref(SUBS + uid).set({ j, t: firebase.database.ServerValue.TIMESTAMP }); sent = j; }
     return true;
   }
+  // 허용 창이 안 뜨거나 막혀 있을 때, 이 기기에서 켜는 방법
+  function where() {
+    const app = ['fullscreen', 'standalone', 'minimal-ui'].some(m => matchMedia(`(display-mode: ${m})`).matches) && !document.fullscreenElement || navigator.standalone === true;
+    return { app, os: ios ? 'ios' : /Android/.test(ua) ? 'android' : 'pc', br: /SamsungBrowser/.test(ua) ? 'samsung' : /Edg/.test(ua) ? 'edge' : /Whale/.test(ua) ? 'whale' : /Firefox/.test(ua) ? 'firefox' : /Chrome|CriOS/.test(ua) ? 'chrome' : 'etc' };
+  }
+  function guide() {
+    const w = where(), name = { samsung: '삼성 인터넷', edge: '엣지', whale: '웨일', firefox: '파이어폭스', chrome: '크롬', etc: '이 브라우저' }[w.br], l = [];
+    const site = '주소창 <b>왼쪽 그림</b>을 눌러 <b>Permissions(권한)</b> → <b>Notifications(알림)</b>를 <b>Allow(허용)</b>로 바꿔요.';
+    if (w.os === 'ios') l.push('아이폰 <b>Settings(설정)</b> → <b>Notifications(알림)</b>에서 이 앱을 찾아 <b>Allow Notifications(알림 허용)</b>를 켜요.');
+    else if (w.os === 'android') {
+      l.push('화면 위나 아래에 작은 <b>Allow(허용)</b>가 있으면 눌러요.');
+      if (w.app) l.push('없으면 바탕화면의 이 앱 아이콘을 <b>길게</b> 눌러 <b>App info(앱 정보, ⓘ)</b> → <b>Notifications(알림)</b>를 켜요.');
+      else l.push('없으면 ' + site);
+      l.push(`그래도 안 되면 휴대폰 <b>Settings(설정)</b> → <b>Apps(애플리케이션)</b> → <b>${name}</b> → <b>Notifications(알림)</b>를 켜요.`);
+    } else {
+      l.push('주소창 <b>오른쪽의 종 그림</b>이 있으면 눌러 <b>Allow(허용)</b>해요.');
+      l.push('없으면 주소창 <b>왼쪽 그림</b>을 눌러 <b>Notifications(알림)</b>를 켜요.');
+    }
+    l.push('여기로 돌아와 앱을 완전히 닫았다가 다시 열어요.');
+    return `<ol>${l.map(t => `<li>${t}</li>`).join('')}</ol><small>확인용: ${w.os} · ${w.br} · ${w.app ? '설치한 앱' : '브라우저'} · ${able() ? Notification.permission : '없음'}</small>`;
+  }
   // 꼭 누른 순간에 부른다
   async function ask() {
     if (!able()) return false;
-    const p = Notification.permission === 'default' ? await Notification.requestPermission() : Notification.permission;
+    if (Notification.permission === 'default') {
+      // 요즘 크롬은 허용 창을 작게 띄우거나 숨겨서, 누를 때까지 답이 오지 않기도 한다. 잠시 기다려도 답이 없으면 켜는 방법을 보여 준다
+      const slow = setTimeout(() => { stuck = true; A.help(); }, 1500);
+      const asked = Notification.requestPermission(); // 누른 순간에 바로 불러야 한다
+      if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); // 전체 화면이면 허용 창이 가려질 수 있다
+      try { await asked; } catch (e) { console.warn('push', e); }
+      clearTimeout(slow);
+    }
+    const p = Notification.permission; stuck = p !== 'granted';
+    if (stuck) { A.help(); return false; }
     A.changed();
-    if (p !== 'granted') return false;
     if (!server()) { A.toast('이제 화면을 내려 두어도 알려 드려요', 'info'); return false; }
     const ok = await sync();
     A.toast(ok ? '이제 앱을 닫아 두어도 알려 드려요' : '알림을 켜지 못했어요. 잠시 뒤 다시 해 주세요', 'info');
@@ -124,5 +153,5 @@
       A.changed(); if (srv) sync();
     }, () => {});
   }
-  window.PushUI = { init, state, ask, sync, has, test, trouble: () => trouble, send, news, admin };
+  window.PushUI = { init, state, ask, sync, has, test, guide, stuck: () => stuck, trouble: () => trouble, send, news, admin };
 })();

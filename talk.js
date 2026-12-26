@@ -171,7 +171,9 @@
   function phoneBox() {
     const st = PushUI.state();
     if (!isOn()) return '';
-    if (st === 'ask') return '<button class="tk-more" data-tk="phone">📱 앱을 닫아도 알림 받기</button>';
+    const more = '<button class="tk-more" data-tk="phone">📱 앱을 닫아도 알림 받기</button>';
+    if (st === 'denied' || st === 'ask' && PushUI.stuck()) return `<div class="tk-help tk-guide"><b>${st === 'denied' ? '알림이 막혀 있어요. 이렇게 켜 주세요' : '허용 창이 안 보이면 이렇게 켜 주세요'}</b>${PushUI.guide()}</div>${st === 'ask' ? more : ''}`;
+    if (st === 'ask') return more;
     if (st === 'fail') return `<p class="tk-help">📱 알림을 허용했는데 켜지 못했어요. (${A.esc(PushUI.trouble())})</p><button class="tk-more" data-tk="phoneTest">다시 해 보기</button>`;
     if (st === 'off') return canPhone() && Notification.permission === 'default' ? '<button class="tk-more" data-tk="phone">📱 화면을 내려 두어도 알림 받기</button>' : '';
     return PHONE_SAY[st] ? `<p class="tk-help">${PHONE_SAY[st]}${st === 'ok' ? ' <button data-tk="phoneTest">시험 알림</button>' : ''}</p>` : '';
@@ -301,7 +303,7 @@
   const PHONE_SAY = {
     kakao: '📱 카카오톡 안에서는 앱을 닫으면 알림이 오지 않아요. 크롬이나 바탕화면 아이콘으로 열어 알림을 허용해 주세요. 돈과 캐릭터는 따로 시작돼요.',
     ios: '📱 아이폰은 사파리에서 [홈 화면에 추가]를 한 뒤, 그 아이콘으로 열면 앱을 닫아도 알림을 받을 수 있어요.',
-    denied: '📱 이 기기에서 알림이 막혀 있어요. 휴대폰 설정이나 브라우저의 사이트 설정에서 이 사이트의 알림을 허용해 주세요.',
+    none: '📱 이 브라우저는 알림을 받을 수 없어요. 크롬으로 열어 주세요. 돈과 캐릭터는 따로 시작돼요.',
     ok: '📱 이 기기는 앱이 열려 있든 닫혀 있든 알림이 와요.'
   };
 
@@ -314,7 +316,7 @@
     const vv = window.visualViewport, fit = () => { layer.style.setProperty('--tkh', vv.height + 'px'); layer.style.setProperty('--tkt', vv.offsetTop + 'px'); const l = layer.querySelector('.tk-log'); if (l) l.scrollTop = l.scrollHeight; };
     if (vv) { vv.addEventListener('resize', fit); vv.addEventListener('scroll', fit); fit(); }
     addEventListener('storage', e => { if (e.key === 'nmpz:msgs' || e.key === 'nmpz:newsSeen') refresh(); });
-    document.addEventListener('visibilitychange', () => { if (document.hidden) return; const o = missed; missed = null; refresh(); if (o && !view && (o.go === 'news' || unread(o.go))) showBar(o, 8000); });
+    document.addEventListener('visibilitychange', () => { if (document.hidden) return; const o = missed; missed = null; refresh(); PushUI.sync(); if (o && !view && (o.go === 'news' || unread(o.go))) showBar(o, 8000); });
     navigator.serviceWorker?.addEventListener('message', e => { if (e.data && e.data.np === 'open') go(String(e.data.go)); });
     if (!window.NP_FIREBASE || !window.firebase) { ready = noticeReady = true; return; } // 예비 서버(MQTT)에서는 소식만 본다
     uid = A.store.get('uid', ''); if (!okUid(uid)) { ready = noticeReady = true; return; }
@@ -326,7 +328,7 @@
   }
   window.TalkUI = {
     init, bell, unread, badge, isOn, refresh, hello,
-    hideBar: () => { bar.innerHTML = ''; }, can: () => !!db, isOpen: () => !!view, closeSheet: close,
+    hideBar: () => { bar.innerHTML = ''; }, can: () => !!db, phoneHelp: () => { if (view && view.w === 'list') refresh(); else openList('msg'); layer.querySelector('.tk-list').scrollTop = 0; }, isOpen: () => !!view, closeSheet: close,
     act(k, id) { if (k === 'bell') openList(); else if (k === 'to') openTalk(id, ''); else if (k === 'onoff') setOn(!isOn()); else if (k === 'phone') askPhone(); }
   };
 })();
