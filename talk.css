@@ -111,3 +111,8 @@
 .tk-msg{margin:0;color:#c62828;text-align:center}.tk-msg:empty{display:none}
 @media(prefers-reduced-motion:reduce){.tk-bell.new,.tk-bell.new i,.tk-bar,.tk-pet em,.tk-pet .av-svg{animation:none}.tk-bell.new{background:#ffe066}}
 .ac-res .btns{margin-top:12px}.ac-res .btns .btn{word-break:keep-all}
+/* 메시지는 글을 세 줄까지 크게, 이모티콘은 그림으로. 게임 중에는 판을 덜 가리게 한 줄로 */
+.tk-bar.msg small{white-space:normal;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;font-size:17px;line-height:1.35;color:var(--ink);overflow-wrap:anywhere}
+.tk-bar.msg span:not(.tk-st){flex:1}
+.tk-bar .tk-st{width:72px;flex:none;margin:2px 0}.tk-bar .tk-pet{padding-bottom:0}.tk-bar .tk-pet b{display:none}.tk-bar .tk-pet em{font-size:20px}
+.playing .tk-bar.msg small{-webkit-line-clamp:1;font-size:15.5px}.playing .tk-bar .tk-st{width:46px}
