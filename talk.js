@@ -74,7 +74,7 @@
     if (had) return;
     refresh();
     if (here) { A.sfx()?.tick(); return; }
-    if (ready && isOn()) alarm({ icon: face(c.av), h: `${c.n}님의 메시지`, b: brief(p.m), go: key });
+    if (ready && isOn()) alarm({ icon: face(c.av), h: `${c.n}님의 메시지`, b: brief(p.m), go: key, msg: 1, pic: p.m.k === 't' ? '' : sticker(p.m) });
   }
   function send(m, id = view.id) {
     const all = load(), who = person(id), c = open(all, id);
@@ -109,8 +109,8 @@
   }
 
   // ---------- 알림 띠 ----------
-  function alarm(o, ms = 6000) {
-    A.sfx()?.correct(); A.buzz([60, 50, 60]);
+  function alarm(o, ms = document.body.classList.contains('playing') ? 6000 : 10000) {
+    A.sfx()?.msg(); A.buzz([60, 50, 60]);
     showBar(o, ms);
     if (document.hidden) missed = o;
     // 열려 있든 내려 두었든 휴대폰 알림도 함께 띄운다. 소식은 알림 서버가 모두에게 보내므로 서버를 쓰는 기기에서는 두 번 울리지 않게 뺀다
@@ -118,7 +118,7 @@
   }
   function showBar(o, ms) {
     clearTimeout(barT);
-    bar.innerHTML = `<div class="tk-bar" role="status"><button data-tk="bar" data-k="${o.go}">${o.icon}<span><b>${A.esc(o.h)}</b><small>${A.esc(o.b)}</small></span></button><button class="tk-x" data-tk="barX" aria-label="알림 닫기">✕</button></div>`;
+    bar.innerHTML = `<div class="tk-bar${o.msg ? ' msg' : ''}" role="status"><button data-tk="bar" data-k="${o.go}">${o.icon}<span><b>${A.esc(o.h)}</b><small>${A.esc(o.b)}</small></span>${o.pic || ''}</button><button class="tk-x" data-tk="barX" aria-label="알림 닫기">✕</button></div>`;
     barT = setTimeout(() => { bar.innerHTML = ''; }, ms);
   }
   // 휴대폰·컴퓨터 알림 (허락했고 브라우저가 할 수 있을 때만). 앱이 완전히 닫혀 있을 때는 sw.js 의 push 가 맡는다
