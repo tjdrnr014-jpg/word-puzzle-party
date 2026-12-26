@@ -8,18 +8,29 @@
   const able = () => 'Notification' in window && 'serviceWorker' in navigator && 'PushManager' in window;
   const b64 = a => btoa(String.fromCharCode(...new Uint8Array(a))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   const raw = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
-  let A, db = null, uid = '', srv = null, sent = '', busy = Promise.resolve();
+  let A, db = null, uid = '', srv = null, sent = '', trouble = '', busy = Promise.resolve();
 
   const server = () => srv && srv.url ? srv : null;
-  // 이 기기에서 할 수 있는 일: ok 받는 중 | ask 허용을 눌러야 함 | denied 막아 둠 | kakao·ios 다른 곳에서 열어야 함 | none 안 됨 | off 서버가 아직 없음
+  // 이 기기에서 할 수 있는 일: ok 받는 중 | wait 켜는 중 | fail 허용했는데 켜지 못함 | ask 허용을 눌러야 함 | denied 막아 둠 | kakao·ios 다른 곳에서 열어야 함 | none 안 됨 | off 서버가 아직 없음
   function state() {
     if (!server()) return 'off';
     if (kakao) return 'kakao';
     if (!able()) return ios ? 'ios' : 'none';
-    return { granted: 'ok', denied: 'denied' }[Notification.permission] || 'ask';
+    if (Notification.permission === 'granted') return sent ? 'ok' : trouble ? 'fail' : 'wait'; // 목록에 정말 올라간 뒤에만 받는 중이라고 한다
+    return Notification.permission === 'denied' ? 'denied' : 'ask';
   }
   // 허용한 기기를 목록에 올리거나, 알림을 껐으면 뺀다. 겹쳐 돌지 않게 차례로 한다
-  function sync() { return busy = busy.then(doSync).catch(e => { console.warn('push', e); return false; }); }
+  function sync() { return busy = busy.then(doSync).then(ok => { trouble = ''; A.changed(); return ok; }, e => { console.warn('push', e); trouble = String(e && e.name || e).slice(0, 40); A.changed(); return false; }); }
+  // 허용한 기기인가 (한 사람이 기기를 여럿 쓰면 하나라도). 모르면 null
+  const has = ids => server() ? Promise.all(ids.map(id => db.ref(SUBS + id + '/t').get())).then(l => l.some(s => s.exists()), () => null) : Promise.resolve(null);
+  // 이 기기로 시험 알림을 보내고 결과를 말로 돌려준다
+  async function test() {
+    if (!(state() === 'ask' ? await ask() : await sync())) return '알림을 켜지 못했어요. 알림을 허용한 뒤 다시 눌러 주세요.';
+    try {
+      const r = (await (await call('/test', { to: uid })).json()).status;
+      return r >= 200 && r < 300 ? '' : r === 429 ? '5초 뒤에 다시 눌러 주세요.' : r === 401 || r === 403 ? '서버의 열쇠가 맞지 않아요. 관리자가 휴대폰 알림에서 [연결하기]를 다시 눌러야 해요.' : `보내지 못했어요. (번호 ${r})`;
+    } catch { return '알림 서버에 닿지 않아요. 잠시 뒤 다시 해 주세요.'; }
+  }
   async function doSync() {
     if (!db || !able()) return false;
     const on = A.isOn() && server() && Notification.permission === 'granted';
@@ -94,13 +105,9 @@
       } else if (w === 'test') {
         const st = state();
         if (!A.isOn()) return say('이 기기는 알림이 꺼져 있어요. ⚙️ 설정에서 먼저 켜 주세요.');
-        if (st !== 'ok' && st !== 'ask') return say(st === 'denied' ? '이 브라우저에서 알림이 막혀 있어요. 주소창 왼쪽 단추를 눌러 알림을 허용해 주세요.' : '이 브라우저는 알림을 받을 수 없어요. 크롬에서 해 주세요.');
+        if (['denied', 'kakao', 'ios', 'none'].includes(st)) return say(st === 'denied' ? '이 브라우저에서 알림이 막혀 있어요. 주소창 왼쪽 단추를 눌러 알림을 허용해 주세요.' : '이 브라우저는 알림을 받을 수 없어요. 크롬에서 해 주세요.');
         say('보내는 중…', true);
-        try {
-          if (!(st === 'ok' ? await sync() : await ask())) return say('알림을 켜지 못했어요. 알림을 허용한 뒤 다시 눌러 주세요.');
-          const r = (await (await call('/test', { to: uid })).json()).status;
-          if (r >= 200 && r < 300) say('보냈어요! 몇 초 안에 알림이 떠요.', true); else say(r === 429 ? '5초 뒤에 다시 눌러 주세요.' : r === 401 || r === 403 ? '코드가 바뀐 것 같아요. [연결하기]를 다시 눌러 주세요.' : `보내지 못했어요. (번호 ${r})`);
-        } catch { say('서버에 닿지 않아요. 잠시 뒤 다시 해 주세요.'); }
+        const bad = await test(); say(bad || '보냈어요! 몇 초 안에 알림이 떠요.', !bad);
       }
     });
     makeCode().then(c => { code = c; const b = document.querySelector('#acLayer [data-x=copy]'); if (b) b.disabled = false; }, () => T.msg('코드를 불러오지 못했어요. 이 창을 닫고 다시 열어 주세요.'));
@@ -117,5 +124,5 @@
       A.changed(); if (srv) sync();
     }, () => {});
   }
-  window.PushUI = { init, state, ask, sync, send, news, admin };
+  window.PushUI = { init, state, ask, sync, has, test, trouble: () => trouble, send, news, admin };
 })();

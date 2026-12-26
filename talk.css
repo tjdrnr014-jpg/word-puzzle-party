@@ -46,6 +46,7 @@
 .tk-row span small{display:block;font-size:14.5px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tk-row em{font:13px "Gowun Dodum";color:var(--muted);display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex:none}
 .tk-more{height:50px;border-radius:16px;background:var(--gold);font:18px "Jua";box-shadow:0 3px 0 #c99a00}
+.tk-help button{font:15px "Jua";color:#1f57d6;text-decoration:underline;text-underline-offset:3px;padding:2px 4px}
 .tk-help{margin:0;background:#fff;border-radius:14px;padding:10px 14px;font-size:14.5px;line-height:1.5;color:var(--muted);word-break:keep-all}
 .pu-steps{margin:6px 0 12px;padding-left:22px;font-size:15.5px;line-height:1.55;word-break:keep-all}.pu-steps li{margin:7px 0}.pu-steps a{color:#1f57d6}.pu-steps .btn{height:42px;font-size:17px;margin:2px 0 8px}
 .tk-none{margin:auto;padding:24px 12px;text-align:center;font:17px/1.6 "Jua";color:var(--muted);word-break:keep-all}

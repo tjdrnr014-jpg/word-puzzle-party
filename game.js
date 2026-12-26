@@ -713,7 +713,7 @@ function renderHome() {
   const invite = `<div class="hm-code"><b>초대받은 방이 있어요</b><button class="btn small" id="joinRoom" ${off ? 'disabled' : ''}>들어가기</button></div>`;
   app.innerHTML = `<div class="menu fit nx home"><div class="menu-in">
     <header class="nx-top"><h1 class="nx-logo">어서와 <b>우리의 게임</b> 이야</h1>${SHARE}<button class="nx-ib" id="openBank" type="button" aria-label="은행">🏦</button><button class="nx-ib" id="homeMenu" type="button" aria-label="설정" aria-expanded="${!!S.homeMenu}">⚙️</button>
-      ${S.homeMenu ? `<div class="nx-menu">${ACCT.isAdmin() ? '<button data-acct="admin">🛠️ 관리자 화면</button><button data-acct="leaveAdmin">🚪 관리자로 나오기</button>' : '<button data-acct="enterAdmin">🛠️ 관리자로 들어가기</button>'}<button id="installBtn">📲 바탕화면 아이콘 만들기</button><button id="fsBtn">⛶ 전체화면</button><button id="speedBtn">⏱ 연출 속도</button><button data-talk="onoff">${TalkUI.isOn() ? '🔕 알림 끄기' : '🔔 알림 켜기'}</button><button id="sndToggle">${sfx() && sfx().isMuted() ? '🔇 소리 켜기' : '🔊 소리 끄기'}</button></div>` : ''}</header>
+      ${S.homeMenu ? `<div class="nx-menu">${ACCT.isAdmin() ? '<button data-acct="admin">🛠️ 관리자 화면</button><button data-acct="leaveAdmin">🚪 관리자로 나오기</button>' : '<button data-acct="enterAdmin">🛠️ 관리자로 들어가기</button>'}<button id="installBtn">📲 바탕화면 아이콘 만들기</button><button id="fsBtn">⛶ 전체화면</button><button id="speedBtn">⏱ 연출 속도</button>${TalkUI.isOn() && PushUI.state() === 'ask' ? '<button data-talk="phone">📱 앱을 닫아도 알림 받기</button>' : ''}<button data-talk="onoff">${TalkUI.isOn() ? '🔕 알림 끄기' : '🔔 알림 켜기'}</button><button id="sndToggle">${sfx() && sfx().isMuted() ? '🔇 소리 켜기' : '🔊 소리 끄기'}</button></div>` : ''}</header>
     <section class="nx-stage hm-stage" style="background:${AV.BGS[av.bg][1]}">
       <p class="hm-say" id="hello">${helloText()}</p>
       <button class="nx-me" id="helloMe" aria-label="내 캐릭터">${LookUI.stage(av, econ() && econ().myLook(), { view: 'stand', pose: 4 })}</button>
@@ -1203,7 +1203,7 @@ app.addEventListener('click', e => {
   if (id === 'exitKeep') { sfx()?.btn(); S.exitModal = false; render(); return; }
   if (id === 'exitLobby') { sfx()?.btn(); exitToLobby(); return; }
   if (id === 'exitEnd') { sfx()?.btn(); exitToHome(); return; }
-  if (id === 'homeMenu') { sfx()?.btn(); saveNick(); S.homeMenu = !S.homeMenu; render(); }
+  if (id === 'homeMenu') { sfx()?.btn(); TalkUI.hideBar(); saveNick(); S.homeMenu = !S.homeMenu; render(); }
   else if (id === 'openLook' || id === 'openLook2') { sfx()?.btn(); if (!O) saveNick(); S.profModal = false; openLook(); }
   else if (t.dataset.next) { sfx()?.tick(); if (!O) saveNick(); const nm = LookUI.next(t.dataset.next); if (S.screen === 'home') document.querySelector('.nx-me')?.classList.add('pop'); if (nm && O) buzz(10); }
   else if (t.dataset.invite) { document.getElementById(STANDALONE ? 'copyLink' : 'copy')?.click(); toast('초대 링크를 복사했어요. 친구에게 보내 주세요!', 'info'); }
