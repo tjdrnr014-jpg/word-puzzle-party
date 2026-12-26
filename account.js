@@ -244,7 +244,9 @@
 
   window.NP_isAdmin = isAdmin; // 꾸미기(look.js)가 관리자 모습을 정할 때 본다
   window.ACCT = {
-    start, isAdmin, enterAdmin: () => enterAdmin(), leaveAdmin, admin: () => admin(), closeSheet: close,
+    start, isAdmin, enterAdmin: () => enterAdmin(), leaveAdmin,
+    putNotice: j => isAdmin() ? again(() => write({ 'orders/notice': { m: 0, j } })) : Promise.reject(new Error('not admin')), // 모두에게 보내는 소식 (talk.js)
+    admin: () => admin(), closeSheet: close,
     use: t => { tools = t; } // game.js 의 도구 { toast, busy(게임 중인가), changed(다시 그리기) }
   };
 })();

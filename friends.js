@@ -39,9 +39,13 @@
     }
     all.forEach(p => { p.on = p.me || on.has(p.id); p.at = !p.me && on.get(p.id) || null; });
     all.sort((a, z) => z.me - a.me || z.on - a.on || z.t - a.t);
-    // 같은 사람이 다른 브라우저로 들어오면 같은 이름이 또 생긴다. 접속 중이 아닌 것은 최근 것 하나만 남긴다
-    const seen = new Set();
-    list = all.filter(p => { const dup = seen.has(p.n); seen.add(p.n); return p.on || !dup && Date.now() - p.t < KEEP_MS; });
+    // 같은 사람이 PC와 휴대폰처럼 다른 브라우저로 들어오면 같은 이름이 또 생긴다. 이름이 같으면 한 사람으로 합치고, 하나라도 켜져 있으면 접속 중이다
+    const one = new Map();
+    for (const p of all) {
+      const was = one.get(p.n);
+      if (was) { if (p.on || Date.now() - p.t < KEEP_MS) was.ids.push(p.id); if (!was.me) was.at = was.at || p.at; } else one.set(p.n, Object.assign(p, { ids: [p.id] }));
+    }
+    list = [...one.values()].filter(p => p.on || Date.now() - p.t < KEEP_MS);
     show();
   }
   function show() {
@@ -57,12 +61,14 @@
   // 첫 화면의 접속자 칸. 접속한 친구는 한 줄씩, 안 온 친구는 아래에 작게
   function strip() {
     if (!ref) return '';
-    const l = (list || []).filter(p => !p.me), on = l.filter(p => p.on), off = l.filter(p => !p.on), face = p => `<i>${AV.svg(p.av, { view: 'face' })}</i>`;
+    const me = (list || []).find(p => p.me), l = (list || []).filter(p => !p.me), on = l.filter(p => p.on), off = l.filter(p => !p.on), face = p => `<i>${AV.svg(p.av, { view: 'face' })}</i>`;
     on.sort((a, z) => !!z.at - !!a.at);
-    return `<section class="card hm-fr" id="friends" aria-label="접속자"><h2>지금 접속한 친구 <small>${on.length}명</small></h2><div class="hm-list">
-      ${on.map(p => `<div class="hm-p"><button class="fr-p on" data-friend="${A.esc(p.id)}">${face(p)}<span><b>${A.esc(p.n)}</b><small>${p.at ? A.esc(spotText(p)) : '첫 화면에 있어요'}</small></span></button>${p.at ? joinBtn(p) : ''}</div>`).join('')
-      || `<p class="hm-none">${!list ? '불러오는 중…' : '아직 접속한 친구가 없어요.<br>방을 만들고 친구를 초대해 보세요!'}</p>`}
-      ${off.length ? `<div class="hm-off">${off.map(p => `<button class="fr-p" data-friend="${A.esc(p.id)}">${face(p)}<span><b>${A.esc(p.n)}</b><small>${ago(p.t)}</small></span></button>`).join('')}</div>` : ''}</div></section>`;
+    const dot = p => `<span class="tk-dot" data-unread="${A.esc(p.id)}">${TalkUI.badge(TalkUI.unread(p.id))}</span>`; // 안 읽은 메시지 수
+    return `<section class="card hm-fr" id="friends" aria-label="접속자"><h2>지금 접속 중 <small>${on.length + (me ? 1 : 0)}명</small></h2><div class="hm-list">
+      ${me ? `<div class="hm-p tk-mine"><button class="fr-p on" data-friend="${A.esc(me.id)}">${face(me)}<span><b>${A.esc(me.n)} (나)</b><small>접속 중</small></span></button></div>` : ''}
+      ${on.map(p => `<div class="hm-p"><button class="fr-p on" data-friend="${A.esc(p.id)}">${face(p)}<span><b>${A.esc(p.n)}</b><small>${p.at ? A.esc(spotText(p)) : '첫 화면에 있어요'}</small></span>${dot(p)}</button>${p.at ? joinBtn(p) : ''}</div>`).join('')
+      || `<p class="hm-none">${!list ? '불러오는 중…' : '아직 접속한 친구가 없어요'}</p>`}
+      ${off.length ? `<div class="hm-off">${off.map(p => `<button class="fr-p" data-friend="${A.esc(p.id)}">${face(p)}<span><b>${A.esc(p.n)}</b><small>${ago(p.t)}</small></span>${dot(p)}</button>`).join('')}</div>` : ''}</div></section>`;
   }
   // 누른 사람의 캐릭터와 보유 금액
   function sheet() {
@@ -76,6 +82,8 @@
       <div class="wallet-box"><div class="wallet-row"><span>보유 금액</span><b>${E.fmtWon(p.money)}</b></div>
         ${p.debt ? `<div class="wallet-row debt"><span>빚</span><b>${E.fmtWon(p.debt)}</b></div>` : ''}
         ${p.br ? `<div class="wallet-row debt"><span>파산 딱지</span><b>${p.br}개</b></div>` : ''}</div>
+      ${!p.me && TalkUI.can() ? `<button class="btn tk-send" data-talk="to" data-to="${A.esc(p.id)}">💬 메시지 보내기</button>` : ''}
+      ${!p.me && !p.on ? '<button class="fr-self" data-self="1">다른 기기에서 쓰던 내 이름이에요</button>' : ''}
       <div class="btns"><button class="btn${p.at ? ' ghost' : ''}" id="friendClose">닫기</button>${p.at ? joinBtn(p) : ''}</div></div></div>`);
   }
 
@@ -86,10 +94,12 @@
     if (!/^u[a-z0-9]{10}$/.test(uid)) { uid = 'u' + rnd(); A.store.set('uid', uid); }
     const db = firebase.database();
     ref = db.ref('rooms/' + ROOM + '/p'); meRef = ref.child(uid);
-    here = ref.child('s' + rnd());
     db.ref('.info/connected').on('value', s => {
       up = s.val() === true; sent = ''; spotSent = '';
       if (!up) return;
+      // 연결할 때마다 새 접속번호를 쓴다. 같은 번호를 다시 쓰면 끊긴 옛 연결이 뒤늦게 정리되면서 지금 접속까지 지워 버린다
+      if (here) here.remove().catch(() => {});
+      here = ref.child('s' + rnd());
       here.onDisconnect().remove();
       tellSpot();
       publish();
@@ -98,7 +108,8 @@
     setInterval(publish, 2000);
   }
   window.FriendsUI = {
-    init, strip, sheet, where,
+    init, strip, sheet, where, ago,
+    get: id => (list || []).find(x => x.ids.includes(id)) || null,
     room: id => { const p = (list || []).find(x => x.id === id); return p && p.at; },
     inRooms: () => (list || []).filter(p => p.at).length
   };
