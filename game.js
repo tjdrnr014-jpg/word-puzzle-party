@@ -124,8 +124,8 @@ function closeGameSheet() {
 }
 // 직전 화면으로. 맨 위에 떠 있는 창부터 하나씩 닫고, 첫 화면이라 더 갈 곳이 없으면 false
 function goBack() {
-  if (window.ACCT?.closeSheet()) return true; // 로그인·관리자 창
-  if (!S) return false; // 로그인 화면
+  if (window.ACCT?.closeSheet()) return true; // 관리자 창
+  if (!S) return false; // 첫 화면이 나오기 전
   if (O && O.open) { O.open = O.typing = false; renderChat(); return true; }
   if (S.potModal) { S.potModal = false; render(); return true; }
   if (S.profModal || S.installModal || S.bankModal || S.speedModal) {
@@ -707,16 +707,16 @@ function helloText() {
   return helloN ? `${nm}${HELLO.more[(helloN - 1) % HELLO.more.length]}` : `${nm}${HELLO.time(new Date().getHours())} ${wait ? `<b>${wait}명이 방에서 놀고 있어요!</b>` : '반가워요!'}`;
 }
 function renderHome() {
-  const off = roomState !== 'ok', av = LookUI.mine(), acc = window.ACCT?.me();
+  const off = roomState !== 'ok', av = LookUI.mine();
   // 초대 링크(#방코드)로 온 사람에게만 나온다
   const invite = `<div class="hm-code"><b>초대받은 방이 있어요</b><button class="btn small" id="joinRoom" ${off ? 'disabled' : ''}>들어가기</button></div>`;
   app.innerHTML = `<div class="menu fit nx home"><div class="menu-in">
     <header class="nx-top"><h1 class="nx-logo">어서와 <b>우리의 게임</b> 이야</h1>${SHARE}<button class="nx-ib" id="openBank" type="button" aria-label="은행">🏦</button><button class="nx-ib" id="homeMenu" type="button" aria-label="설정" aria-expanded="${!!S.homeMenu}">⚙️</button>
-      ${S.homeMenu ? `<div class="nx-menu">${ACCT.isAdmin() ? '<button data-acct="admin">🛠️ 관리자 화면</button><button data-acct="leaveAdmin">🚪 관리자로 나오기</button>' : '<button data-acct="enterAdmin">🛠️ 관리자로 들어가기</button>'}<button id="installBtn">📲 바탕화면 아이콘 만들기</button><button id="fsBtn">⛶ 전체화면</button><button id="speedBtn">⏱ 연출 속도</button><button id="sndToggle">${sfx() && sfx().isMuted() ? '🔇 소리 켜기' : '🔊 소리 끄기'}</button>${acc ? '<button data-acct="askPw">🔑 비밀번호 바꾸기</button>' : ''}</div>` : ''}</header>
+      ${S.homeMenu ? `<div class="nx-menu">${ACCT.isAdmin() ? '<button data-acct="admin">🛠️ 관리자 화면</button><button data-acct="leaveAdmin">🚪 관리자로 나오기</button>' : '<button data-acct="enterAdmin">🛠️ 관리자로 들어가기</button>'}<button id="installBtn">📲 바탕화면 아이콘 만들기</button><button id="fsBtn">⛶ 전체화면</button><button id="speedBtn">⏱ 연출 속도</button><button id="sndToggle">${sfx() && sfx().isMuted() ? '🔇 소리 켜기' : '🔊 소리 끄기'}</button></div>` : ''}</header>
     <section class="nx-stage hm-stage" style="background:${AV.BGS[av.bg][1]}">
       <p class="hm-say" id="hello">${helloText()}</p>
       <button class="nx-me" id="helloMe" aria-label="내 캐릭터">${LookUI.stage(av, econ() && econ().myLook(), { view: 'stand', pose: 4 })}</button>
-      <div class="nx-side l">${walletBadgeHTML()}${acc ? '<button class="nx-pill" data-acct="askLogout">로그아웃</button>' : ''}</div>
+      <div class="nx-side l">${walletBadgeHTML()}</div>
       <div class="nx-side"><button class="nx-pill hi" id="openLook">🎨 꾸미기</button>${ACCT.isAdmin() ? '<button class="nx-pill" data-acct="admin">🛠️ 관리자</button>' : ''}</div>
     </section>
     ${FriendsUI.strip()}
@@ -1246,13 +1246,13 @@ POT.init({ app, esc, store, toast, sfx, render, pushPresence, players, nameOf, S
 }));
 
 window.ACCT?.use({
-  toast, busy: () => isGameActive(), leave: () => { if (O) leaveRoom(); },
+  toast, busy: () => isGameActive(),
   changed: () => { if (O) pushPresence(); if (S && ['home', 'lobby'].includes(S.screen)) render(); }
 });
 LookUI.init({ app, esc, store, toast, sfx, econ, myChar, saveNick, S: () => S, changed: lookChanged, close: closeLook });
 
 // 새 버전으로 바꿔도 되는 때인지 index.html 이 물어본다
-window.NP_BUSY = () => !S ? !!window.ACCT?.typing() : !!O || S.screen !== 'home' || document.activeElement?.tagName === 'INPUT';
+window.NP_BUSY = () => !S ? document.activeElement?.tagName === 'INPUT' : !!O || S.screen !== 'home' || document.activeElement?.tagName === 'INPUT';
 
 function boot(data) {
   S = Object.assign(freshState(), data && data.screen ? data : {});
@@ -1277,7 +1277,7 @@ function boot(data) {
   if (!use) { roomState = 'none'; render(); return; }
   use('room').then(r => { roomNS = r; roomState = r ? 'ok' : 'none'; if (S.screen === 'home' || S.screen === 'create') render(); }, () => { roomState = 'none'; render(); });
 }
-// 로그인이 끝난 뒤에 첫 화면을 그린다
+// 들어올 수 있는 사람인지 확인한 뒤에 첫 화면을 그린다 (account.js)
 const open = data => ACCT.start(app).then(() => { LookUI.syncAdmin?.(); boot(data); });
 window.claude?.hot?.ready ? window.claude.hot.ready(open) : open(window.claude?.hot?.data ?? {});
 }

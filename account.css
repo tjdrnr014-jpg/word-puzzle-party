@@ -1,4 +1,4 @@
-/* 로그인 · 관리자 창 · 첫 화면 (account.js, game.js 의 renderHome, friends.js) */
+/* 관리자 창 · 첫 화면 (account.js, game.js 의 renderHome, friends.js) */
 /* 첫 화면 */
 .hm-stage{flex:1 1 300px;max-height:none}
 .hm-stage .nx-me{inset:max(72px,calc(100% - 318px)) 0 8px}
@@ -29,35 +29,32 @@
 @media(max-height:640px){.hm-list{max-height:164px}.nx .hm-fr{min-height:92px;padding:7px 9px!important}.hm-stage .nx-me{inset:56px 0 4px}.hm-say{font-size:16px;padding:6px 13px;top:7px}.hm-stage .nx-side{top:62px}.nx .hm-make{height:48px;font-size:22px}.hm-p .fr-p{min-height:42px}.hm-p .fr-p i{width:34px;height:34px}.nx .btn.fr-join{height:40px;font-size:15px}}
 @media(prefers-reduced-motion:reduce){.hm-say{animation:none}}
 
-/* 로그인 화면 */
-.ac-login .menu-in{justify-content:center}
-.ac-login .nx-logo{flex:none;text-align:center;font-size:clamp(24px,7.4vw,32px)}
-.ac-stage{flex:0 1 230px;min-height:96px}
-.ac-stage .nx-me{inset:50px 0 4px}
-.ac-say{position:absolute;left:0;right:0;top:9px;margin:0 auto;width:max-content;max-width:calc(100% - 16px);z-index:2;background:#fff;border-radius:16px;padding:7px 14px;font:16px "Jua"}
+/* 들어올 수 없을 때 */
+.ac-gate .menu-in{justify-content:center}
+.ac-gate .nx-logo{flex:none;text-align:center;font-size:clamp(24px,7.4vw,32px)}
+.ac-stage{flex:0 1 260px;min-height:110px}.ac-stage .nx-me{inset:12px 0 6px}
+.nx.ac-gate .card{text-align:center;padding:18px 16px}.nx.ac-gate .card h2{font-size:24px}.ac-gate .card p{margin:0;font-size:16px;line-height:1.5;word-break:keep-all}
+.ac-link{flex:none;align-self:center;color:#fff;font:16px "Jua";padding:8px;text-decoration:underline;text-underline-offset:4px}
+
+/* 관리자 창 */
 .ac-form{display:flex;flex-direction:column;gap:9px}
 .ac-form label{display:flex;flex-direction:column;gap:3px;font:15px "Jua";color:var(--muted);text-align:left}
 .ac-form input{font:18px "Gowun Dodum";color:var(--ink);background:#fff;border:2px solid #cfd7ef;border-radius:12px;padding:9px 12px;width:100%;min-width:0}
 .ac-form input:focus{outline:none;border-color:var(--p0)}
-.ac-form .err{margin:0}.ac-form .err:empty{display:none}
 .ac-note{margin:0;text-align:center;font-size:14px;color:var(--muted);word-break:keep-all}
-.ac-tabs{display:flex;gap:5px;background:#e4e8f8;border-radius:14px;padding:4px}
-.ac-tabs button{flex:1;height:42px;border-radius:11px;font:17px "Jua";color:var(--muted)}
-.ac-tabs [aria-pressed=true]{background:#fff;color:#1f57d6;box-shadow:0 2px 0 #c3cae4}
-
-@media(max-height:660px){.ac-stage{display:none}.ac-login .menu-in{justify-content:flex-start}.ac-form{gap:7px}}
-
-/* 로그인·관리자 창 */
 #acLayer .modal{z-index:40}
 .ac-res h2{font-size:28px;margin-bottom:8px}
 .ac-res .sub{word-break:keep-all;line-height:1.5}
 .ac-msg{margin:4px 0 8px;text-align:center;font-size:15px;color:#c62828;word-break:keep-all}.ac-msg.good{color:#2b8a3e}.ac-msg:empty{display:none}
 .ac-lim{display:flex;align-items:center;justify-content:space-between;gap:8px;font:17px "Jua"}
 .ac-lim small{display:block;font:13px "Gowun Dodum";color:var(--muted)}
-.ac-lim div{display:flex;align-items:center;gap:8px}.ac-lim b{font-weight:400;font-size:20px;min-width:44px;text-align:center}
-.ac-lim button{width:40px;height:40px;border-radius:12px;background:var(--gold);font-size:20px}.ac-lim button:disabled{opacity:.4}
+.ac-lim div{display:flex;align-items:center;gap:8px}
+.ac-lim button{height:40px;padding:0 13px;border-radius:12px;background:var(--gold);font:17px "Jua";white-space:nowrap}.ac-lim button:disabled{opacity:.4}
 .ac-list{display:flex;flex-direction:column;gap:6px;margin:8px 0}
 .ac-row{display:flex;align-items:center;justify-content:space-between;gap:8px;background:#fff;border-radius:14px;padding:8px 10px}
+.ac-res h3{margin:12px 0 0 4px;font:17px "Jua"}
+.ac-row i{width:38px;height:38px;flex:none}.ac-row i .av-svg{border-radius:50%;background:#eaf1ff}
+.ac-row div{flex:1;min-width:0}
 .ac-row b{font:18px "Jua";font-weight:400}
 .ac-row em{font:12px "Jua";font-style:normal;background:var(--gold);border-radius:8px;padding:2px 7px;margin-left:6px}
 .ac-row small{display:block;font-size:13px;color:var(--muted)}
