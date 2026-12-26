@@ -1,5 +1,5 @@
 // 간단한 서비스 워커: PWA 설치(바탕화면 아이콘) 및 기본 캐시 지원
-const CACHE = 'np-party-v53';
+const CACHE = 'np-party-v54';
 const CORE = [
   './',
   './index.html',
@@ -104,11 +104,7 @@ self.addEventListener('activate', e => {
 self.addEventListener('push', e => {
   let m; try { m = e.data.json(); } catch { m = null; }
   m = m || { h: '우리의 게임', b: '새 알림이 있어요', go: 'msg' };
-  const apple = /iPhone|iPad|Macintosh.*Safari/.test(self.navigator.userAgent) && !/Chrome/.test(self.navigator.userAgent); // 애플은 받은 알림을 꼭 보여야 한다
-  e.waitUntil(self.clients.matchAll({ type: 'window' }).then(l => {
-    if (!apple && m.go !== 'msg' && l.some(c => c.visibilityState === 'visible')) return; // 보고 있는 화면에는 띠로 나온다
-    return self.registration.showNotification(String(m.h), { body: String(m.b || ''), icon: 'img/icon-192.png', tag: 'np-' + m.go, renotify: true, vibrate: [80, 60, 80], data: { go: m.go } });
-  }));
+  e.waitUntil(self.registration.showNotification(String(m.h), { body: String(m.b || ''), icon: 'img/icon-192.png', tag: 'np-' + m.go, renotify: true, vibrate: [80, 60, 80], data: { go: m.go } }));
 });
 self.addEventListener('notificationclick', e => {
   e.notification.close();
