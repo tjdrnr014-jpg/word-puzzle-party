@@ -125,6 +125,7 @@ function closeGameSheet() {
 // 직전 화면으로. 맨 위에 떠 있는 창부터 하나씩 닫고, 첫 화면이라 더 갈 곳이 없으면 false
 function goBack() {
   if (window.ACCT?.closeSheet()) return true; // 관리자 창
+  if (window.TalkUI?.closeSheet()) return true; // 메시지·알림 창
   if (!S) return false; // 첫 화면이 나오기 전
   if (O && O.open) { O.open = O.typing = false; renderChat(); return true; }
   if (S.potModal) { S.potModal = false; render(); return true; }
@@ -278,7 +279,7 @@ async function enterRoom(code, create, kind, rname) {
   if (S.char == null) { openLook(true); return; }
   code = code.toLowerCase().replace(/[^a-z0-9]/g, '');
   if (code.length < 4) { S.err = '방 코드 4자리를 넣어 주세요.'; render(); return; }
-  if (code === '0000') { S.err = '방 코드가 맞지 않아요.'; render(); return; } // 접속자 현황을 담는 자리 (friends.js)
+  if (/^[01]/.test(code)) { S.err = '방 코드가 맞지 않아요.'; render(); return; } // 접속자 현황(friends.js)과 메시지(talk.js)를 담는 자리
   if (!create && S.joinCode && S.joinCode !== '*' && code !== S.joinCode) { S.err = '방 코드가 맞지 않아요.'; render(); return; }
   if (!create && !kind && S.rooms) { const r = S.rooms.find(r => r.code === code); if (r) { kind = r.k; rname = r.nm; } }
   S.err = '방에 들어가는 중…'; render();
@@ -579,7 +580,7 @@ function render() {
   renderBankModal();
   renderSpeedModal();
   POT.modal(); POT.watch(isGameActive() && (O.mg || O.club || O.quiz || O.trip || O.whack || O.bishi || O.land));
-  FriendsUI.sheet();
+  FriendsUI.sheet(); TalkUI.hello();
   document.body.classList.toggle('looking', S.screen === 'look');
   // 설치한 앱에서는 세계 땅부자만 가로로 돌릴 수 있게 하고, 다른 화면은 세로로 잡아 둔다 (브라우저에서는 조용히 넘어간다)
   const turnable = S.screen === 'land'; if (S.turnable !== turnable) { S.turnable = turnable; try { const o = window.screen.orientation; if (turnable) o.unlock(); else o.lock('portrait')?.catch?.(() => {}); } catch { } }
@@ -712,12 +713,12 @@ function renderHome() {
   const invite = `<div class="hm-code"><b>초대받은 방이 있어요</b><button class="btn small" id="joinRoom" ${off ? 'disabled' : ''}>들어가기</button></div>`;
   app.innerHTML = `<div class="menu fit nx home"><div class="menu-in">
     <header class="nx-top"><h1 class="nx-logo">어서와 <b>우리의 게임</b> 이야</h1>${SHARE}<button class="nx-ib" id="openBank" type="button" aria-label="은행">🏦</button><button class="nx-ib" id="homeMenu" type="button" aria-label="설정" aria-expanded="${!!S.homeMenu}">⚙️</button>
-      ${S.homeMenu ? `<div class="nx-menu">${ACCT.isAdmin() ? '<button data-acct="admin">🛠️ 관리자 화면</button><button data-acct="leaveAdmin">🚪 관리자로 나오기</button>' : '<button data-acct="enterAdmin">🛠️ 관리자로 들어가기</button>'}<button id="installBtn">📲 바탕화면 아이콘 만들기</button><button id="fsBtn">⛶ 전체화면</button><button id="speedBtn">⏱ 연출 속도</button><button id="sndToggle">${sfx() && sfx().isMuted() ? '🔇 소리 켜기' : '🔊 소리 끄기'}</button></div>` : ''}</header>
+      ${S.homeMenu ? `<div class="nx-menu">${ACCT.isAdmin() ? '<button data-acct="admin">🛠️ 관리자 화면</button><button data-acct="leaveAdmin">🚪 관리자로 나오기</button>' : '<button data-acct="enterAdmin">🛠️ 관리자로 들어가기</button>'}<button id="installBtn">📲 바탕화면 아이콘 만들기</button><button id="fsBtn">⛶ 전체화면</button><button id="speedBtn">⏱ 연출 속도</button><button data-talk="onoff">${TalkUI.isOn() ? '🔕 알림 끄기' : '🔔 알림 켜기'}</button><button id="sndToggle">${sfx() && sfx().isMuted() ? '🔇 소리 켜기' : '🔊 소리 끄기'}</button></div>` : ''}</header>
     <section class="nx-stage hm-stage" style="background:${AV.BGS[av.bg][1]}">
       <p class="hm-say" id="hello">${helloText()}</p>
       <button class="nx-me" id="helloMe" aria-label="내 캐릭터">${LookUI.stage(av, econ() && econ().myLook(), { view: 'stand', pose: 4 })}</button>
       <div class="nx-side l">${walletBadgeHTML()}</div>
-      <div class="nx-side"><button class="nx-pill hi" id="openLook">🎨 꾸미기</button>${ACCT.isAdmin() ? '<button class="nx-pill" data-acct="admin">🛠️ 관리자</button>' : ''}</div>
+      <div class="nx-side"><button class="nx-pill hi" id="openLook">🎨 꾸미기</button>${TalkUI.bell()}${ACCT.isAdmin() ? '<button class="nx-pill" data-acct="admin">🛠️ 관리자</button>' : ''}</div>
     </section>
     ${FriendsUI.strip()}
     ${S.joinCode ? invite : ''}${S.err || S.roomsErr && roomState === 'none' ? `<p class="hm-err" role="alert">${esc(S.err || S.roomsErr)}</p>` : ''}
@@ -1136,6 +1137,12 @@ app.addEventListener('click', e => {
   }
   if (id === 'installClose') { sfx()?.btn(); S.installModal = false; render(); return; }
   if (t.dataset.friend) { sfx()?.btn(); saveNick(); S.friend = t.dataset.friend; render(); return; }
+  if (t.dataset.talk) { sfx()?.btn(); if (S.screen === 'home') { saveNick(); render(); } TalkUI.act(t.dataset.talk, t.dataset.to); return; }
+  if (t.dataset.self) { // 다른 기기에서 쓰던 내 이름: 이 기기의 이름을 맞추면 한 사람으로 보인다
+    const p = FriendsUI.get(S.friend); sfx()?.btn();
+    if (p && confirm(`이 기기의 이름을 '${p.n}'(으)로 바꿀까요?\n친구들에게 한 사람으로 보여요. 돈과 캐릭터는 기기마다 따로예요.`)) { S.nick = p.n; store.set('nick', p.n); econ()?.setMyName(p.n); S.friend = ''; toast(`이제 ${p.n}님으로 보여요`, 'plus'); }
+    render(); return;
+  }
   if (id === 'friendClose') { sfx()?.btn(); S.friend = ''; render(); return; }
   if (id === 'openProfile') { sfx()?.btn(); S.profModal = true; S.profMsg = ''; render(); return; }
   if (id === 'profClose') { sfx()?.btn(); S.profModal = false; render(); return; }
@@ -1252,7 +1259,7 @@ window.ACCT?.use({
 LookUI.init({ app, esc, store, toast, sfx, econ, myChar, saveNick, S: () => S, changed: lookChanged, close: closeLook });
 
 // 새 버전으로 바꿔도 되는 때인지 index.html 이 물어본다
-window.NP_BUSY = () => !S ? document.activeElement?.tagName === 'INPUT' : !!O || S.screen !== 'home' || document.activeElement?.tagName === 'INPUT';
+window.NP_BUSY = () => !S ? document.activeElement?.tagName === 'INPUT' : !!O || S.screen !== 'home' || TalkUI.isOpen() || document.activeElement?.tagName === 'INPUT';
 
 function boot(data) {
   S = Object.assign(freshState(), data && data.screen ? data : {});
@@ -1267,6 +1274,7 @@ function boot(data) {
     setTimeout(watchList, 5000);
   });
   FriendsUI.init({ app, esc, store, econ, render, hello: helloText, S: () => S });
+  TalkUI.init({ esc, store, econ, sfx, toast, buzz, emoImg, emoSound, EMO_L, S: () => S });
   if (window.NP_LOBBY) watchList();
   else S.roomsErr = '접속한 친구를 볼 수 없어요. 친구의 초대 링크로 들어가 주세요.';
   render();

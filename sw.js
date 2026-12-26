@@ -1,5 +1,5 @@
 // 간단한 서비스 워커: PWA 설치(바탕화면 아이콘) 및 기본 캐시 지원
-const CACHE = 'np-party-v49';
+const CACHE = 'np-party-v50';
 const CORE = [
   './',
   './index.html',
@@ -71,6 +71,9 @@ const CORE = [
   './look.js',
   './look.css',
   './friends.js',
+  './news.js',
+  './talk.js',
+  './talk.css',
   './faces/0-0.webp',
   './faces/0-1.webp',
   './faces/0-2.webp',
@@ -94,6 +97,12 @@ self.addEventListener('install', e => {
 });
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()));
+});
+// 휴대폰·컴퓨터 알림을 누르면 열려 있는 화면으로 가서 그 메시지를 연다 (talk.js)
+self.addEventListener('notificationclick', e => {
+  e.notification.close();
+  const go = e.notification.data && e.notification.data.go;
+  e.waitUntil(self.clients.matchAll({ type: 'window' }).then(l => l[0] ? l[0].focus().then(c => c.postMessage({ np: 'open', go })) : self.clients.openWindow('./')));
 });
 self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET') return;
