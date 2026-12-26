@@ -15,7 +15,7 @@
 
   let A, db = null, uid = '', mem = null, notices = [], ready = false, noticeReady = false, greet = false;
   let view = null; // 열려 있는 창 { w: 'list'|'talk'|'write', tab, id, pick, pet, fresh, from }
-  let barT = 0;
+  let barT = 0, missed = null; // missed 화면을 내려 둔 사이에 온 마지막 알림
 
   // ---------- 저장 ----------
   const load = () => { const v = A.store.get('msgs', null); return v && typeof v === 'object' ? v : mem || {}; };
@@ -112,18 +112,20 @@
   function alarm(o, ms = 6000) {
     A.sfx()?.correct(); A.buzz([60, 50, 60]);
     showBar(o, ms);
-    if (document.hidden) phone(o);
+    if (document.hidden) missed = o;
+    // 열려 있든 내려 두었든 휴대폰 알림도 함께 띄운다. 소식은 알림 서버가 모두에게 보내므로 서버를 쓰는 기기에서는 두 번 울리지 않게 뺀다
+    if (o.go !== 'news' || PushUI.state() !== 'ok') phone(o);
   }
   function showBar(o, ms) {
     clearTimeout(barT);
     bar.innerHTML = `<div class="tk-bar" role="status"><button data-tk="bar" data-k="${o.go}">${o.icon}<span><b>${A.esc(o.h)}</b><small>${A.esc(o.b)}</small></span></button><button class="tk-x" data-tk="barX" aria-label="알림 닫기">✕</button></div>`;
     barT = setTimeout(() => { bar.innerHTML = ''; }, ms);
   }
-  // 화면을 내려 두었을 때는 휴대폰·컴퓨터 알림으로 (허락했고 브라우저가 할 수 있을 때만. 사이트를 닫으면 오지 않는다)
+  // 휴대폰·컴퓨터 알림 (허락했고 브라우저가 할 수 있을 때만). 앱이 완전히 닫혀 있을 때는 sw.js 의 push 가 맡는다
   const canPhone = () => 'Notification' in window && 'serviceWorker' in navigator;
   function phone(o) {
     if (!canPhone() || Notification.permission !== 'granted') return;
-    navigator.serviceWorker.ready.then(r => r.showNotification(o.h, { body: o.b, icon: 'img/icon-192.png', tag: 'np-' + o.go, data: { go: o.go } })).catch(() => {});
+    navigator.serviceWorker.ready.then(r => r.showNotification(o.h, { body: o.b, icon: 'img/icon-192.png', tag: 'np-' + o.go, renotify: true, vibrate: [80, 60, 80], data: { go: o.go } })).catch(() => {});
   }
   // 들어왔을 때 한 번: 기다리던 메시지와 새 소식을 알린다 (메시지는 알림을 꺼 두어도 알린다)
   function hello() {
@@ -300,7 +302,7 @@
     kakao: '📱 카카오톡 안에서는 앱을 닫으면 알림이 오지 않아요. 크롬이나 바탕화면 아이콘으로 열어 알림을 허용해 주세요. 돈과 캐릭터는 따로 시작돼요.',
     ios: '📱 아이폰은 사파리에서 [홈 화면에 추가]를 한 뒤, 그 아이콘으로 열면 앱을 닫아도 알림을 받을 수 있어요.',
     denied: '📱 이 기기에서 알림이 막혀 있어요. 휴대폰 설정이나 브라우저의 사이트 설정에서 이 사이트의 알림을 허용해 주세요.',
-    ok: '📱 이 기기는 앱을 닫아도 알림이 와요.'
+    ok: '📱 이 기기는 앱이 열려 있든 닫혀 있든 알림이 와요.'
   };
 
   function init(tools) {
@@ -312,7 +314,7 @@
     const vv = window.visualViewport, fit = () => { layer.style.setProperty('--tkh', vv.height + 'px'); layer.style.setProperty('--tkt', vv.offsetTop + 'px'); const l = layer.querySelector('.tk-log'); if (l) l.scrollTop = l.scrollHeight; };
     if (vv) { vv.addEventListener('resize', fit); vv.addEventListener('scroll', fit); fit(); }
     addEventListener('storage', e => { if (e.key === 'nmpz:msgs' || e.key === 'nmpz:newsSeen') refresh(); });
-    document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
+    document.addEventListener('visibilitychange', () => { if (document.hidden) return; const o = missed; missed = null; refresh(); if (o && !view && (o.go === 'news' || unread(o.go))) showBar(o, 8000); });
     navigator.serviceWorker?.addEventListener('message', e => { if (e.data && e.data.np === 'open') go(String(e.data.go)); });
     if (!window.NP_FIREBASE || !window.firebase) { ready = noticeReady = true; return; } // 예비 서버(MQTT)에서는 소식만 본다
     uid = A.store.get('uid', ''); if (!okUid(uid)) { ready = noticeReady = true; return; }
