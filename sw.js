@@ -1,5 +1,5 @@
 // 간단한 서비스 워커: PWA 설치(바탕화면 아이콘) 및 기본 캐시 지원
-const CACHE = 'np-party-v50';
+const CACHE = 'np-party-v51';
 const CORE = [
   './',
   './index.html',
@@ -73,6 +73,7 @@ const CORE = [
   './friends.js',
   './news.js',
   './talk.js',
+  './push.js',
   './talk.css',
   './faces/0-0.webp',
   './faces/0-1.webp',
@@ -99,10 +100,20 @@ self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()));
 });
 // 휴대폰·컴퓨터 알림을 누르면 열려 있는 화면으로 가서 그 메시지를 연다 (talk.js)
+// 알림 서버(push-server.js)가 보낸 알림. 앱이 닫혀 있어도 온다
+self.addEventListener('push', e => {
+  let m; try { m = e.data.json(); } catch { m = null; }
+  m = m || { h: '우리의 게임', b: '새 알림이 있어요', go: 'msg' };
+  const apple = /iPhone|iPad|Macintosh.*Safari/.test(self.navigator.userAgent) && !/Chrome/.test(self.navigator.userAgent); // 애플은 받은 알림을 꼭 보여야 한다
+  e.waitUntil(self.clients.matchAll({ type: 'window' }).then(l => {
+    if (!apple && m.go !== 'msg' && l.some(c => c.visibilityState === 'visible')) return; // 보고 있는 화면에는 띠로 나온다
+    return self.registration.showNotification(String(m.h), { body: String(m.b || ''), icon: 'img/icon-192.png', tag: 'np-' + m.go, renotify: true, vibrate: [80, 60, 80], data: { go: m.go } });
+  }));
+});
 self.addEventListener('notificationclick', e => {
   e.notification.close();
   const go = e.notification.data && e.notification.data.go;
-  e.waitUntil(self.clients.matchAll({ type: 'window' }).then(l => l[0] ? l[0].focus().then(c => c.postMessage({ np: 'open', go })) : self.clients.openWindow('./')));
+  e.waitUntil(self.clients.matchAll({ type: 'window' }).then(l => l[0] ? l[0].focus().then(c => c.postMessage({ np: 'open', go })) : self.clients.openWindow(go ? './?open=' + encodeURIComponent(go) : './')));
 });
 self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET') return;
