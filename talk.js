@@ -131,9 +131,9 @@
     greet = true;
     const all = load(), from = Object.keys(all).filter(id => unreadOf(all[id])), n = unread(), nn = newNews();
     if (n) showBar({ icon: '<i class="tk-face">💌</i>', h: '메시지가 왔어요!', b: from.length === 1 ? `${all[from[0]].n}님이 ${n}개를 보냈어요` : `친구 ${from.length}명이 ${n}개를 보냈어요`, go: from.length === 1 ? from[0] : 'msg' }, 12000);
+    // 앱을 닫아도 알림을 받을지 하루에 한 번만 물어본다
+    else if (isOn() && PushUI.state() === 'ask' && Date.now() - A.store.get('pushAsk2', 0) > 86400e3) { A.store.set('pushAsk2', Date.now()); showBar({ icon: '<i class="tk-face">📱</i>', h: '앱을 닫아도 알림 받기', b: '여기를 누르고 [허용]하세요', go: 'phone' }, 15000); }
     else if (nn.length && isOn()) showBar({ icon: '<i class="tk-face">📢</i>', h: `새 소식이 ${nn.length}개 있어요`, b: nn[0].h, go: 'news' }, 8000);
-    // 앱을 닫아도 알림을 받을지 사흘에 한 번만 물어본다
-    else if (isOn() && PushUI.state() === 'ask' && Date.now() - A.store.get('pushAsk', 0) > 3 * 86400e3) { A.store.set('pushAsk', Date.now()); showBar({ icon: '<i class="tk-face">📱</i>', h: '앱을 닫아도 알림 받기', b: '여기를 누르고 [허용]하세요', go: 'phone' }, 15000); }
   }
 
   // ---------- 화면 ----------
@@ -160,9 +160,19 @@
   const head = (t, x = '') => `<div class="tk-head"><button data-tk="close" aria-label="닫기">←</button><b>${t}</b>${x}</div>`;
 
   function openList(tab) {
+    bar.innerHTML = '';
     view = { w: 'list', tab: tab || (unread() || !newNews().length ? 'msg' : 'news'), fresh: newNews().map(n => n.id) };
     layer.innerHTML = `<div class="tk-back"><div class="tk-win" role="dialog" aria-label="알림">${head('알림', `<button class="tk-sw" data-tk="onoff"></button>`)}<div class="tk-tabs"></div><div class="tk-list"></div></div></div>`;
     refresh();
+  }
+  // 이 기기가 앱을 닫아도 알림을 받는지. 알림 창 맨 위에 늘 보인다
+  function phoneBox() {
+    const st = PushUI.state();
+    if (!isOn()) return '';
+    if (st === 'ask') return '<button class="tk-more" data-tk="phone">📱 앱을 닫아도 알림 받기</button>';
+    if (st === 'fail') return `<p class="tk-help">📱 알림을 허용했는데 켜지 못했어요. (${A.esc(PushUI.trouble())})</p><button class="tk-more" data-tk="phoneTest">다시 해 보기</button>`;
+    if (st === 'off') return canPhone() && Notification.permission === 'default' ? '<button class="tk-more" data-tk="phone">📱 화면을 내려 두어도 알림 받기</button>' : '';
+    return PHONE_SAY[st] ? `<p class="tk-help">${PHONE_SAY[st]}${st === 'ok' ? ' <button data-tk="phoneTest">시험 알림</button>' : ''}</p>` : '';
   }
   function drawList() {
     const all = load(), v = view;
@@ -174,14 +184,11 @@
       const ids = Object.keys(all).filter(id => all[id].l.length).sort((a, z) => all[z].l.at(-1).t - all[a].l.at(-1).t);
       h = ids.map(id => { const c = all[id], m = c.l.at(-1); return `<button class="tk-row" data-tk="talk" data-k="${id}">${face(c.av)}<span><b>${A.esc(c.n || '친구')}</b><small>${m.me ? '나: ' : ''}${A.esc(brief(m))}</small></span><em>${when(m.t)}${badge(unreadOf(c))}</em></button>`; }).join('')
         || '<p class="tk-none">아직 주고받은 메시지가 없어요.<br>첫 화면에서 친구를 눌러 메시지를 보내 보세요!</p>';
-      const st = PushUI.state();
-      if (isOn()) h += st === 'ask' ? '<button class="tk-more" data-tk="phone">📱 앱을 닫아도 알림 받기</button>'
-        : PHONE_SAY[st] ? `<p class="tk-help">${PHONE_SAY[st]}</p>`
-        : st === 'off' && canPhone() && Notification.permission === 'default' ? '<button class="tk-more" data-tk="phone">📱 화면을 내려 두어도 알림 받기</button>' : '';
     } else {
       const boss = window.ACCT?.isAdmin();
       h = (boss ? '<button class="tk-more" data-tk="write">✏️ 모두에게 소식 보내기</button>' : '') + news().map(n => `<article class="tk-news"><p><u class="${n.k}">${n.k === 'boss' ? '관리자' : n.k === 'tip' ? '팁' : '업데이트'}</u>${v.fresh.includes(n.id) ? '<u class="fresh">NEW</u>' : ''}<small>${n.day ? day(n.t) : when(n.t)}</small>${boss && n.k === 'boss' ? `<button data-tk="del" data-k="${A.esc(n.id)}">${v.del === n.id ? '정말 지우기' : '지우기'}</button>` : ''}</p><b>${A.esc(n.h)}</b><div>${A.esc(n.b)}</div></article>`).join('');
     }
+    h = phoneBox() + h;
     const l = layer.querySelector('.tk-list'); if (l.dataset.h !== h) { l.innerHTML = h; l.dataset.h = h; }
   }
 
@@ -196,11 +203,13 @@
     view.pets = AV.PETS.map((_, i) => i).filter(usable).sort((a, z) => (z === my.pet) - (a === my.pet) || (z === my.pet2) - (a === my.pet2) || a - z);
     bar.innerHTML = '';
     refresh();
+    const v = view; // 받는 친구가 휴대폰 알림을 아직 안 켰으면 알려 준다
+    PushUI.has(p ? p.ids : c.u || [id]).then(on => { if (view === v && on === false) { v.quiet = true; drawLog(); } });
   }
   function drawLog() {
     const all = load(), c = all[view.id] || { l: [] }, log = layer.querySelector('.tk-log'), p = person(view.id);
     if (!document.hidden && unreadOf(c)) { c.l.forEach(m => { m.r = 1; }); save(all); const b = document.getElementById('tkBell'); if (b) b.outerHTML = bell(); document.querySelectorAll('[data-unread]').forEach(e => { e.innerHTML = badge(unread(e.dataset.unread)); }); }
-    layer.querySelector('.tk-head small').textContent = !p ? '' : p.on ? '접속 중' : `${FriendsUI.ago(p.t)} 접속`;
+    layer.querySelector('.tk-head small').textContent = !p ? '' : p.on ? '접속 중' : `${FriendsUI.ago(p.t)} 접속${view.quiet ? ' · 휴대폰 알림 안 켬' : ''}`;
     let last = '';
     const h = c.l.map(m => {
       const d = day(m.t), sep = d !== last ? `<p class="tk-day">${d}</p>` : ''; last = d;
@@ -253,6 +262,7 @@
     else if (w === 'barX') bar.innerHTML = '';
     else if (w === 'onoff') setOn(!isOn());
     else if (w === 'phone') askPhone();
+    else if (w === 'phoneTest') { b.disabled = true; PushUI.test().then(bad => { A.toast(bad || '보냈어요! 몇 초 안에 알림이 떠요', 'info'); b.disabled = false; refresh(); }); }
     else if (w === 'tab') { view.tab = k; drawList(); refresh(); layer.querySelector('.tk-list').scrollTop = 0; }
     else if (w === 'talk') openTalk(k, 'msg');
     else if (w === 'write') openWrite();
@@ -314,7 +324,7 @@
   }
   window.TalkUI = {
     init, bell, unread, badge, isOn, refresh, hello,
-    can: () => !!db, isOpen: () => !!view, closeSheet: close,
-    act(k, id) { if (k === 'bell') openList(); else if (k === 'to') openTalk(id, ''); else if (k === 'onoff') setOn(!isOn()); }
+    hideBar: () => { bar.innerHTML = ''; }, can: () => !!db, isOpen: () => !!view, closeSheet: close,
+    act(k, id) { if (k === 'bell') openList(); else if (k === 'to') openTalk(id, ''); else if (k === 'onoff') setOn(!isOn()); else if (k === 'phone') askPhone(); }
   };
 })();
