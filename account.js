@@ -196,6 +196,7 @@
     sheet(`<h2>관리자</h2>
       <div class="wallet-box ac-lim"><span>모두 ${limit}자리<small>${ppl.length}명 · 빈자리 ${free}</small></span><div><button data-x="less" ${free ? '' : 'disabled'}>－ 빼기</button><button data-x="more" ${limit >= MAX_LIMIT ? 'disabled' : ''}>＋ 추가</button></div></div>
       <p class="ac-note">빈자리가 있으면 새 친구가 바로 들어올 수 있어요.</p>
+      <div class="wallet-box ac-lim"><span>🎤 음성 채팅<small>${VoiceChat.isOn() ? '켜져 있어요' : '꺼져 있어요'}</small></span><div><button data-x="relay">중계</button><button data-x="voice">${VoiceChat.isOn() ? '끄기' : '켜기'}</button></div></div>
       <div class="ac-list">${ppl.map(p => row(p, `<button data-x="money" data-k="${p.id}">금액</button>${p.me ? '' : `<button class="red" data-x="kick" data-k="${p.id}">내보내기</button>`}`)).join('')}</div>
       ${out.length ? `<h3>내보낸 사람</h3><div class="ac-list">${out.map(p => row(p, `<button data-x="back" data-k="${p.id}">다시 추가</button>`)).join('')}</div>` : ''}
       <p class="ac-msg good" role="alert">${esc(note || '')}</p>
@@ -206,6 +207,8 @@
       else if (w === 'less') job(() => save(ids(), Math.max(ppl.length, limit - 1)), '빈자리를 하나 뺐어요.');
       else if (w === 'pw') askPw();
       else if (w === 'push') PushUI.admin({ sheet, msg, val, back: () => admin(), put: j => again(() => write({ 'orders/push': { m: 0, j } })) }); // push.js
+      else if (w === 'relay') VoiceChat.admin({ sheet, msg, back: () => admin() }); // voice-chat.js
+      else if (w === 'voice') { const go = !VoiceChat.isOn(); job(() => again(() => write({ 'orders/voice': { m: go ? 1 : 0 } })), go ? '음성 채팅을 켰어요. 이제 방에서 쓸 수 있어요.' : '음성 채팅을 껐어요. 하고 있던 사람도 바로 끊겼어요.'); }
       else if (p && w === 'money') askMoney(p);
       else if (p && w === 'kick') askKick(p);
       else if (p && w === 'back') job(() => save(ids().concat(p.id), Math.min(MAX_LIMIT, Math.max(limit, ppl.length + 1))), `${p.n || '그 사람'}님을 다시 추가했어요.`);

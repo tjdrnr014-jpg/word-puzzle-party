@@ -72,6 +72,17 @@ async function news(from) {
   const to = Object.keys(subs || {}).filter(id => okUid(id) && id !== from && !(people && people[id] && people[id].x)).slice(0, 30);
   await Promise.all(to.map(id => { const s = subOf(subs[id]); return s && push(id, s, { h: String(n.h).slice(0, 30), b: String(n.b || '관리자가 소식을 보냈어요').slice(0, 300), go: 'news' }); }));
 }
+// 음성 채팅에서 바로 연결되지 않는 사람을 이어 주는 중계 서버(Cloudflare TURN)의 4시간짜리 열쇠.
+// Worker 설정에 TURN_ID 와 TURN_KEY 를 넣었을 때만, 음성 채팅이 켜져 있을 때 들어올 수 있는 사람에게만 준다
+async function ice(uid, env) {
+  if (!env.TURN_ID || !env.TURN_KEY || !okUid(uid)) return [];
+  const [on, seat] = await Promise.all([db('orders/voice/m'), db(`people/${uid}/s`)]);
+  if (on !== 1 || !seat) return [];
+  const r = await fetch(`https://rtc.live.cloudflare.com/v1/turn/keys/${encodeURIComponent(env.TURN_ID.trim())}/credentials/generate-ice-servers`, { method: 'POST', headers: { Authorization: 'Bearer ' + env.TURN_KEY.trim(), 'Content-Type': 'application/json' }, body: '{"ttl":14400}' });
+  const o = r.ok ? await r.json() : null;
+  // 53번은 브라우저가 막아서 기다리기만 하게 된다
+  return (o && [].concat(o.iceServers || []) || []).map(s => ({ ...s, urls: [].concat(s.urls).filter(u => !/:53(\?|$)/.test(u)) })).filter(s => s.urls.length);
+}
 const tested = new Map();
 async function test(uid) {
   if (!okUid(uid)) return 0;
@@ -92,6 +103,7 @@ export default {
     const q = parse((await req.text()).slice(0, 2000)) || {};
     if (path === '/send' && Array.isArray(q.to)) { ctx.waitUntil(letters(q.to)); return say({ ok: true }); }
     if (path === '/news') { ctx.waitUntil(news(q.from)); return say({ ok: true }); }
+    if (path === '/ice') return say({ iceServers: await ice(q.u, env).catch(() => []) });
     if (path === '/test') return say({ status: await test(q.to) });
     return say({ ok: false }, 404);
   }

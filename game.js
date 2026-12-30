@@ -223,7 +223,7 @@ const nameOf = slot => { if (isCpu(slot)) return econ() ? econ().cpuName(slot) :
 
 function pushPresence() {
   if (!O || !O.room) return;
-  const pres = { n: O.name, s: O.slot, st: O.st, h: O.host, ch: O.mine, ci: myChar(), av: LookUI.code(), lk: econ() ? econ().myLook() : null, k: O.kind, rn: O.rname, pw: POT.me(), c: O.host ? { pot: POT.host(), stake: stakeOf(O.kind), cpuAdd: S.cpuAdd, q: O.kind === 'quiz' ? QuizUI.hostOpt() : O.kind === 'trip' ? TripUI.hostOpt() : ClubUI.isClub(O.kind) ? ClubUI.hostOpt() : O.kind === 'whack' ? WhackUI.hostOpt() : O.kind === 'bishi' ? BishiUI.hostOpt() : O.kind === 'land' ? LandUI.hostOpt() : null } : null, mv: null };
+  const pres = { n: O.name, s: O.slot, st: O.st, h: O.host, ch: O.mine, ci: myChar(), av: LookUI.code(), lk: econ() ? econ().myLook() : null, k: O.kind, rn: O.rname, pw: POT.me(), vc: VoiceChat.presence(), c: O.host ? { pot: POT.host(), stake: stakeOf(O.kind), cpuAdd: S.cpuAdd, q: O.kind === 'quiz' ? QuizUI.hostOpt() : O.kind === 'trip' ? TripUI.hostOpt() : ClubUI.isClub(O.kind) ? ClubUI.hostOpt() : O.kind === 'whack' ? WhackUI.hostOpt() : O.kind === 'bishi' ? BishiUI.hostOpt() : O.kind === 'land' ? LandUI.hostOpt() : null } : null, mv: null };
   pres.qz = null; pres.qm = O.kind === 'quiz' ? QuizUI.meta() : null;
   pres.tq = null; pres.tm = O.kind === 'trip' ? TripUI.meta() : null;
   pres.cq = null; pres.cm = ClubUI.isClub(O.kind) ? ClubUI.meta() : null;
@@ -310,6 +310,7 @@ function leaveRoom() {
     if (settled > 0) S.err = `유저에게 빌린 ${econ().fmtWon(settled)}을 은행에서 자동 대출해 상환했어요.`;
   }
   dropGames();
+  VoiceChat.stop(); VoiceChat.clear();
   if (O && O.room) O.room.leave().catch(() => {});
   FriendsUI.where(null);
   if (STANDALONE) setUrl(location.pathname);
@@ -325,6 +326,7 @@ function learnKind() {
 function onPeersUpdate() {
   if (!O) return;
   readChat();
+  VoiceChat.sync();
   learnKind();
   let dirty = false;
   const others = O.peers.filter(p => !p.sameTab);
@@ -778,7 +780,7 @@ function renderLobby() {
   for (let i = 0; i < free; i++) seats.push(`<button class="nx-p empty" data-invite="1"><i></i><b>초대하기</b></button>`);
   const av = avOf(hostP ? hostP.presence.s : O.slot);
   app.innerHTML = `<div class="menu fit nx lobby lob-${O.kind}${mode ? ' lob-quiz' : ''}${S.pickGame ? ' picking' : ''}"><div class="menu-in">
-    <div class="nx-bar"><button class="back" id="leave">← 방 나가기</button>${SHARE}</div>
+    <div class="nx-bar"><button class="back" id="leave">← 방 나가기</button>${VoiceChat.isOn() ? '<button class="vc-lob" id="chatOpen2">🎤 음성 채팅</button>' : ''}${SHARE}</div>
     <div class="rtitle">${gameIcon(O.kind)}<span><b>${esc(O.rname || G.name)}</b><small>${esc(G.name)}${ps.length > max ? ` · 이 게임은 ${max}명까지, 나머지는 구경` : ''}</small></span>${O.host ? `<button class="swbtn" id="swGame">${S.pickGame ? '닫기' : '게임 바꾸기'}</button>` : ''}</div>
     ${O.host && S.pickGame ? `<div class="gamerow">${Object.keys(MG.games).map(k => `<button class="gsw${k === O.kind ? ' on' : ''}" data-switch="${k}">${gameIcon(k)}<small>${shortName(k)}</small></button>`).join('')}</div>` : ''}
     <div class="nx-code"><small>방 코드</small><div class="codebox">${O.code.toUpperCase().split('').map(ch => `<span>${esc(ch)}</span>`).join('')}</div><button class="hint" id="copy">복사</button>${STANDALONE ? '<button class="btn small" id="copyLink">초대 링크</button>' : ''}</div>
@@ -1058,15 +1060,18 @@ function renderChat(focus) {
   const draft = inp ? inp.value : '', hadFocus = inp && document.activeElement === inp;
   if (!O.open) {
     chatBox.innerHTML = `<button class="chatbtn" id="chatOpen" aria-label="채팅 열기"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/></svg>${O.unread ? `<b>${O.unread > 9 ? '9+' : O.unread}</b>` : ''}</button>`;
+    VoiceChat.paint();
     return;
   }
   chatBox.innerHTML = `<div class="chatpanel" role="dialog" aria-label="채팅">
     <div class="chathead"><span>채팅 · 이모티콘</span><button id="chatClose" aria-label="채팅 닫기">✕</button></div>
+    <div id="vcBox"></div>
     <div class="emogrid">${EMO.map((e, i) => e.c === myChar() ? `<button data-emo="${i}" aria-label="${e.l}">${LookUI.mine().base >= 4 ? AV.svg(LookUI.mine(), { view: 'face', ex: e.k }) : emoImg(i)}<small>${e.l}</small></button>` : '').join('')}</div>
     <div class="quick">${QUICK.map(q => `<button data-quick="${esc(q)}">${esc(q)}</button>`).join('')}</div>
     ${O.typing ? `<form class="chatform" id="chatForm"><input id="chatIn" maxlength="80" placeholder="메시지 보내기" autocomplete="off" value="${esc(draft)}"><button class="btn small">보내기</button></form>`
       : '<div class="chatform"><button class="btn small typebtn" id="typeBtn">✏️ 글 쓰기</button></div>'}
   </div>`;
+  VoiceChat.paint();
   if (O.typing && (focus === 'type' || hadFocus)) document.getElementById('chatIn').focus();
 }
 
@@ -1276,6 +1281,7 @@ function boot(data) {
   FriendsUI.init({ app, esc, store, econ, render, hello: helloText, S: () => S });
   PushUI.init({ esc, store, toast, isOn: TalkUI.isOn, changed: () => TalkUI.refresh(), help: () => TalkUI.phoneHelp() });
   TalkUI.init({ home: () => setUrl(location.pathname + location.hash), esc, store, econ, sfx, toast, buzz, emoImg, emoSound, EMO_L, S: () => S });
+  VoiceChat.init({ esc, toast, sfx, O: () => O, peer: myPeer, push: pushPresence, changed: () => { if (S.screen === 'lobby') render(); } });
   if (window.NP_LOBBY) watchList();
   else S.roomsErr = '접속한 친구를 볼 수 없어요. 친구의 초대 링크로 들어가 주세요.';
   render();
