@@ -126,6 +126,7 @@ function closeGameSheet() {
 function goBack() {
   if (window.ACCT?.closeSheet()) return true; // 관리자 창
   if (window.TalkUI?.closeSheet()) return true; // 메시지·알림 창
+  if (VoiceChat.closeSheet()) return true; // 수다방 창
   if (!S) return false; // 첫 화면이 나오기 전
   if (O && O.open) { O.open = O.typing = false; renderChat(); return true; }
   if (S.potModal) { S.potModal = false; render(); return true; }
@@ -310,7 +311,7 @@ function leaveRoom() {
     if (settled > 0) S.err = `유저에게 빌린 ${econ().fmtWon(settled)}을 은행에서 자동 대출해 상환했어요.`;
   }
   dropGames();
-  VoiceChat.stop(); VoiceChat.clear();
+  VoiceChat.leave();
   if (O && O.room) O.room.leave().catch(() => {});
   FriendsUI.where(null);
   if (STANDALONE) setUrl(location.pathname);
@@ -582,7 +583,7 @@ function render() {
   renderBankModal();
   renderSpeedModal();
   POT.modal(); POT.watch(isGameActive() && (O.mg || O.club || O.quiz || O.trip || O.whack || O.bishi || O.land));
-  FriendsUI.sheet(); TalkUI.hello();
+  FriendsUI.sheet(); TalkUI.hello(); VoiceChat.paint();
   document.body.classList.toggle('looking', S.screen === 'look');
   // 설치한 앱에서는 세계 땅부자만 가로로 돌릴 수 있게 하고, 다른 화면은 세로로 잡아 둔다 (브라우저에서는 조용히 넘어간다)
   const turnable = S.screen === 'land'; if (S.turnable !== turnable) { S.turnable = turnable; try { const o = window.screen.orientation; if (turnable) o.unlock(); else o.lock('portrait')?.catch?.(() => {}); } catch { } }
@@ -723,6 +724,7 @@ function renderHome() {
       <div class="nx-side"><button class="nx-pill hi" id="openLook">🎨 꾸미기</button>${TalkUI.bell()}${ACCT.isAdmin() ? '<button class="nx-pill" data-acct="admin">🛠️ 관리자</button>' : ''}</div>
     </section>
     ${FriendsUI.strip()}
+    <div id="vcLounge"></div>
     ${S.joinCode ? invite : ''}${S.err || S.roomsErr && roomState === 'none' ? `<p class="hm-err" role="alert">${esc(S.err || S.roomsErr)}</p>` : ''}
     <button class="btn hm-make" id="mkRoom" ${off ? 'disabled' : ''}>${roomState === 'wait' ? '연결 확인 중…' : roomState === 'none' ? '연결 안 됨' : '방 만들기'}</button>
   </div></div>`;
@@ -1264,7 +1266,7 @@ window.ACCT?.use({
 LookUI.init({ app, esc, store, toast, sfx, econ, myChar, saveNick, S: () => S, changed: lookChanged, close: closeLook });
 
 // 새 버전으로 바꿔도 되는 때인지 index.html 이 물어본다
-window.NP_BUSY = () => !S ? document.activeElement?.tagName === 'INPUT' : !!O || S.screen !== 'home' || TalkUI.isOpen() || document.activeElement?.tagName === 'INPUT';
+window.NP_BUSY = () => !S ? document.activeElement?.tagName === 'INPUT' : !!O || S.screen !== 'home' || VoiceChat.inCall() || TalkUI.isOpen() || document.activeElement?.tagName === 'INPUT';
 
 function boot(data) {
   S = Object.assign(freshState(), data && data.screen ? data : {});
@@ -1281,7 +1283,7 @@ function boot(data) {
   FriendsUI.init({ app, esc, store, econ, render, hello: helloText, S: () => S });
   PushUI.init({ esc, store, toast, isOn: TalkUI.isOn, changed: () => TalkUI.refresh(), help: () => TalkUI.phoneHelp() });
   TalkUI.init({ home: () => setUrl(location.pathname + location.hash), esc, store, econ, sfx, toast, buzz, emoImg, emoSound, EMO_L, S: () => S });
-  VoiceChat.init({ esc, toast, sfx, O: () => O, peer: myPeer, push: pushPresence, changed: () => { if (S.screen === 'lobby') render(); } });
+  VoiceChat.init({ esc, toast, sfx, O: () => O, ns: () => roomNS, name: () => (S.nick || '친구').slice(0, 8), saveNick, push: pushPresence, changed: () => { if (S.screen === 'lobby') render(); } });
   if (window.NP_LOBBY) watchList();
   else S.roomsErr = '접속한 친구를 볼 수 없어요. 친구의 초대 링크로 들어가 주세요.';
   render();

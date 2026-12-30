@@ -16,3 +16,16 @@
 .chatbtn.vc-say{outline:3px solid #2fb344}
 /* 대기실 맨 위 줄. 오른쪽은 채팅 단추 자리 */
 .vc-lob{margin-left:auto;margin-right:56px;height:36px;border-radius:18px;background:#fff;color:var(--ink);font:16px "Jua";padding:0 14px;white-space:nowrap}
+/* 수다방: 첫 화면의 한 줄과 창 */
+#vcLounge{flex:none}#vcLounge:empty{display:none}
+.vc-row{display:flex;align-items:center;gap:6px;background:#fff;border-radius:16px;padding:6px 8px 6px 12px;border:2px solid transparent}
+.vc-row.on{border-color:#2fb344}
+.vc-who{flex:1;min-width:0;text-align:left;color:var(--ink)}
+.vc-who b{display:block;font:17px "Jua";font-weight:400}
+.vc-who small{display:block;font:13px "Gowun Dodum";color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vc-who span{border-radius:7px;padding:0 3px}.vc-who span.say{background:#d3f9d8;color:#2b8a3e}
+.vc-row .vc-b{flex:none;padding:0 11px;font-size:15px}
+#vcLayer .modal{z-index:40}
+.vc-res .vc-in{border:0;padding:4px 0 12px}.vc-res .sub{word-break:keep-all}
+.vc-where{display:flex;align-items:center;justify-content:space-between;gap:6px;margin:0;font:14px "Jua"}
+.vc-where button{flex:none;height:32px;border-radius:10px;background:#e4e8f8;color:var(--ink);font:14px "Jua";padding:0 10px}
