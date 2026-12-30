@@ -1283,7 +1283,7 @@ function boot(data) {
   FriendsUI.init({ app, esc, store, econ, render, hello: helloText, S: () => S });
   PushUI.init({ esc, store, toast, isOn: TalkUI.isOn, changed: () => TalkUI.refresh(), help: () => TalkUI.phoneHelp() });
   TalkUI.init({ home: () => setUrl(location.pathname + location.hash), esc, store, econ, sfx, toast, buzz, emoImg, emoSound, EMO_L, S: () => S });
-  VoiceChat.init({ esc, toast, sfx, O: () => O, ns: () => roomNS, name: () => (S.nick || '친구').slice(0, 8), saveNick, push: pushPresence, changed: () => { if (S.screen === 'lobby') render(); } });
+  VoiceChat.init({ esc, store, toast, sfx, O: () => O, ns: () => roomNS, name: () => (S.nick || '친구').slice(0, 8), saveNick, push: pushPresence, changed: () => { if (S.screen === 'lobby') render(); } });
   if (window.NP_LOBBY) watchList();
   else S.roomsErr = '접속한 친구를 볼 수 없어요. 친구의 초대 링크로 들어가 주세요.';
   render();

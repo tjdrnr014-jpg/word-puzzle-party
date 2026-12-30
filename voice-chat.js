@@ -66,7 +66,17 @@
     if (far) { const m = me; room.onPeers(c => { if (me === m) { m.peers = c.peers; sync(); } }); m.peers = room.peers(); }
     me.timer = setInterval(tick, 250);
     if (track) useTrack(track);
+    if (far) A.store.set('lounge', 1); // 나가기를 누를 때까지 다음 접속에도 다시 들어간다
     push(); sync(); paint();
+  }
+  // 지난번에 수다방에 있었으면 다시 들어간다. 모르는 사이 말소리가 나가지 않게 마이크는 늘 끈 채로
+  async function back(n = 0) {
+    if (!on || me || busy || !can() || !A.store.get('lounge', 0)) return;
+    if (!A.ns()) { if (n < 30) setTimeout(back, 1000, n + 1); return; }
+    if (members('lounge').length >= MAX) return A.toast('수다방이 꽉 차서 이번에는 들어가지 못했어요', 'info');
+    await join(false, 'lounge');
+    if (me && me.where === 'lounge') A.toast('☕ 수다방에 다시 들어왔어요. 마이크는 꺼져 있어요', 'info');
+    else if (on && !me && n < 30) { err = ''; paint(); setTimeout(back, 10000, n + 10); }
   }
   function stop(keep) { // keep 이면 마이크를 끄지 않고 돌려준다
     const m = me; if (!m) return null;
@@ -228,7 +238,7 @@
   function row() {
     if (!on) return '';
     const all = members('lounge'), self = myId(), inn = me && me.where === 'lounge';
-    return `<div class="vc-row${all.length ? ' on' : ''}"><button class="vc-who" data-vc="open"><b>☕ 수다방</b><small>${all.length ? all.map(p => `<span data-vp="${A.esc(p.peer)}">${A.esc(p.peer === self ? '나' : nameOf(p))}</span>`).join(' ') : '방에 안 들어가도 말할 수 있어요'}</small></button>${inn
+    return `<div class="vc-row${all.length ? ' on' : ''}"><button class="vc-who" data-vc="open"><b>☕ 수다방</b><small>${needTap && inn ? '누르면 소리가 나요' : all.length ? all.map(p => `<span data-vp="${A.esc(p.peer)}">${A.esc(p.peer === self ? '나' : nameOf(p))}</span>`).join(' ') : '방에 안 들어가도 말할 수 있어요'}</small></button>${inn
       ? `<button class="vc-b ${me.mic ? 'live' : 'go'}" data-vc="mic" aria-label="마이크 ${me.mic ? '끄기' : '켜기'}"${busy ? ' disabled' : ''}>🎤 ${me.mic ? '끄기' : '켜기'}</button><button class="vc-b" data-vc="out">나가기</button>` : '<button class="vc-b go" data-vc="open">🎤 들어가기</button>'}</div>`;
   }
   const layer = document.createElement('div'); layer.id = 'vcLayer';
@@ -248,7 +258,7 @@
     const t = e.target.closest('[data-vc]'); if (!t || !t.closest('#vcBox,#vcLounge,#vcLayer') || t.disabled) return;
     const w = t.dataset.vc, here = t.closest('#vcBox') ? 'room' : 'lounge'; A.sfx()?.btn();
     if (w === 'open') { A.saveNick(); err = ''; open = true; paint(); } else if (w === 'shut') closeSheet(); else if (w === 'move') move();
-    else if (w === 'talk') join(true, here); else if (w === 'hear') join(false, here); else if (w === 'mic') flip(); else if (w === 'out') { err = ''; stop(); }
+    else if (w === 'talk') join(true, here); else if (w === 'hear') join(false, here); else if (w === 'mic') flip(); else if (w === 'out') { err = ''; A.store.set('lounge', 0); stop(); }
     else if (w === 'hush') { const id = t.dataset.vp, l = links.get(id); if (hush.has(id)) hush.delete(id); else hush.add(id); if (l && l.el) l.el.muted = hush.has(id); paint(); }
   });
 
@@ -279,7 +289,7 @@
     try { pc.addTransceiver('audio'); await pc.setLocalDescription(await pc.createOffer()); } catch { end(false); }
   });
 
-  function init(tools) { // { esc, toast, sfx, O, ns(방 연결 도구), name(내 이름), saveNick, push(방에 알리기), changed }
+  function init(tools) { // { esc, store, toast, sfx, O, ns(방 연결 도구), name(내 이름), saveNick, push(방에 알리기), changed }
     A = tools;
     if (!window.NP_FIREBASE || !window.firebase) return;
     db = firebase.database();
@@ -287,13 +297,15 @@
       const was = on; on = s.val() === 1;
       if (was && !on) { err = ''; if (me) { stop(); A.toast('관리자가 음성 채팅을 껐어요', 'info'); } }
       if (on && !watch) { // 누가 수다방에 있는지 본다. 나는 참여할 때만 올라간다
+        let first = true;
         watch = db.ref('rooms/' + LOUNGE + '/p');
-        watch.on('value', v => { seen = []; v.forEach(c => { try { const o = JSON.parse(c.child('j').val()); if (o && typeof o === 'object') seen.push({ peer: c.key, sameTab: false, presence: o }); } catch {} }); paint(); }, () => {});
+        watch.on('value', v => { seen = []; v.forEach(c => { try { const o = JSON.parse(c.child('j').val()); if (o && typeof o === 'object') seen.push({ peer: c.key, sameTab: false, presence: o }); } catch {} }); paint(); if (first) { first = false; back(); } }, () => {});
       } else if (!on && watch) { watch.off(); watch = null; seen = []; open = false; }
       if (known && was === on) return;
       known = true; A.changed(); sync();
     }, () => {});
   }
   // leave 게임 방을 나갈 때: 그 방의 음성만 끝내고 수다방은 이어 간다
-  window.VoiceChat = { init, sync, presence, paint, admin, closeSheet, isOn: () => on, inCall: () => !!me || busy, leave: () => { err = ''; if (me && me.where === 'room') stop(); } };
+  window.VoiceChat = { init, sync, presence, paint, admin, closeSheet, isOn: () => on, inCall: () => busy || !!me && (me.mic || links.size > 0), // 혼자 듣고만 있으면 새 버전으로 바뀌어도 된다. 다시 들어온다
+    leave: () => { err = ''; if (me && me.where === 'room') stop(); } };
 })();
