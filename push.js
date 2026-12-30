@@ -92,6 +92,9 @@
   const send = to => { if (server()) call('/send', { to }, { keepalive: true }).catch(() => {}); };
   const news = () => { if (server()) call('/news', { from: uid }, { keepalive: true }).catch(() => {}); };
 
+  // 음성 채팅의 중계 서버 정보 (voice-chat.js). 서버가 없거나 옛 코드면 빈 목록
+  const ice = async () => { if (!server()) return []; try { const r = await call('/ice', { u: uid }, { signal: AbortSignal.timeout(4000) }), o = r.ok ? await r.json() : null; return o && Array.isArray(o.iceServers) ? o.iceServers : []; } catch { return []; } };
+
   // ---------- 관리자: 알림 서버 연결 (account.js 의 창에 그린다) ----------
   let code = '';
   async function makeCode() {
@@ -153,5 +156,5 @@
       A.changed(); if (srv) sync();
     }, () => {});
   }
-  window.PushUI = { init, state, ask, sync, has, test, guide, stuck: () => stuck, trouble: () => trouble, send, news, admin };
+  window.PushUI = { init, state, ask, sync, has, test, guide, stuck: () => stuck, trouble: () => trouble, send, news, ice, admin };
 })();
