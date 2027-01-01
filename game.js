@@ -577,6 +577,7 @@ function render() {
   else if (S.screen === 'quiz') { if (O && O.quiz) QuizUI.render(); else { S.screen = 'lobby'; renderLobby(); } }
   else { S.screen = 'lobby'; renderLobby(); }
   if (keep) { const el = document.getElementById(keep[0]); if (el) { el.value = keep[1]; el.focus(); try { el.setSelectionRange(keep[2], keep[2]); } catch {} } }
+  tallyPlay();
   renderExitModal();
   renderInstallModal();
   renderProfileModal();
@@ -733,14 +734,42 @@ function renderHome() {
 // 게임 목록에 쓰는 짧은 이름
 const shortName = k => MG.games[k].s || MG.games[k].name.replace(' 마스터', '').replace('퍼즐·', '');
 
-// 방 만들기: 게임 고르기
+// 방 만들기: 게임 고르기. 친구 모두가 많이 한 1·2·3위를 크게, 나머지는 접어 둔다
+const NEWEST = ['numt', 'onec', 'dice2', 'bell', 'code', 'land', 'bishi', 'whack']; // 나중에 만든 게임부터. 새 게임은 맨 앞에 더한다
+const TOP_DEF = ['land', 'gostop', 'quiz']; // 횟수가 같으면 이 순서, 그다음은 게임 목록 순서
+// 내가 자리에 앉아 시작한 판을 한 번씩 센다. plays 는 게임마다 내가 한 횟수, playGid 는 새로고침해도 같은 판을 또 세지 않으려고 둔다
+function tallyPlay() {
+  const q = O && (O.mg || O.quiz || O.trip || O.club || O.whack || O.bishi || O.land), sp = q && q.spec;
+  if (!sp || sp.gid === S.tallied) return;
+  S.tallied = sp.gid;
+  const k = O.quiz === q ? 'quiz' : O.trip === q ? 'trip' : O.whack === q ? 'whack' : O.bishi === q ? 'bishi' : O.land === q ? 'land' : sp.kind;
+  if (!MG.games[k] || !(O.slot >= 0) || !sp.pl.includes(O.slot) || store.get('playGid', '') === sp.gid) return;
+  const c = store.get('plays', null) || {}; c[k] = (+c[k] || 0) + 1;
+  store.set('plays', c); store.set('playGid', sp.gid);
+}
+// 화면을 보는 동안 순서가 바뀌지 않게 게임 고르기를 열 때 한 번만 정한다
+function pickGames() {
+  const all = Object.keys(MG.games), sum = FriendsUI.plays(), mine = store.get('plays', null) || {};
+  const def = k => TOP_DEF.includes(k) ? TOP_DEF.indexOf(k) : TOP_DEF.length + all.indexOf(k);
+  const top = all.slice().sort((a, z) => (sum[z] || 0) - (sum[a] || 0) || def(a) - def(z)).slice(0, 3);
+  const fresh = NEWEST.find(k => MG.games[k] && !top.includes(k));
+  // 추천: 내가 가장 적게 한(보통 안 해 본) 게임 중에서 날마다 하나
+  const left = all.filter(k => !top.includes(k) && k !== fresh), low = Math.min(...left.map(k => +mine[k] || 0)), pool = left.filter(k => (+mine[k] || 0) === low);
+  const d = new Date(), day = Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400e3);
+  return { top, fresh, rec: pool[day % pool.length], rest: all.filter(k => !top.includes(k)) };
+}
 function renderCreate() {
-  const def = (S.nick || '플레이어') + '의 방';
+  const def = (S.nick || '플레이어') + '의 방', P = S.picks = S.picks || pickGames(), open = !!S.moreGames;
+  const ppl = G => `<em>${G.min === 1 ? '1~' + G.max : G.max === 2 ? '2' : '2~' + G.max}명</em>`;
+  const card = (k, cls, tag) => `<button class="gtop ${cls}" data-game="${k}"><u>${tag}</u>${gameIcon(k)}<b>${shortName(k)}</b>${cls === 'first' ? `<small>${MG.games[k].desc}</small>` : ''}${cls.startsWith('mini') ? '' : ppl(MG.games[k])}</button>`;
   app.innerHTML = `<div class="menu fit nx create"><div class="menu-in">
     <div class="sharebar"><button class="back" id="toHome">← 처음으로</button>${SHARE}</div>
     <h1 class="title small">게임 고르기</h1>
     <label class="namebar"><span>방 이름</span><input id="rname" maxlength="20" placeholder="${esc(def)}" value="${esc(S.rname)}"></label>
-    <div class="games">${Object.keys(MG.games).map(k => { const G = MG.games[k]; return `<button class="gcard" data-game="${k}">${gameIcon(k)}<b>${shortName(k)}</b><small>${G.desc}</small><em>${G.min === 1 ? '1~' + G.max : G.max === 2 ? '2' : '2~' + G.max}명</em></button>`; }).join('')}</div>
+    <div class="gt-1">${card(P.top[0], 'first', '🥇 1위')}<div>${card(P.fresh, 'mini', '✨ 새로운 게임')}${card(P.rec, 'mini rec', '👍 추천 게임')}</div></div>
+    <div class="gt-2">${card(P.top[1], '', '🥈 2위')}${card(P.top[2], '', '🥉 3위')}</div>
+    <button class="gt-more" id="moreGames" aria-expanded="${open}">${open ? '접기 ▲' : `다른 게임 ${P.rest.length}개 더 보기 ▼`}</button>
+    ${open ? `<div class="games">${P.rest.map(k => `<button class="gcard" data-game="${k}">${gameIcon(k)}<b>${shortName(k)}</b></button>`).join('')}</div>` : ''}
     ${S.err ? `<p class="err">${esc(S.err)}</p>` : ''}
   </div></div>`;
 }
@@ -1214,7 +1243,8 @@ app.addEventListener('click', e => {
   else if (id === 'openLook' || id === 'openLook2') { sfx()?.btn(); if (!O) saveNick(); S.profModal = false; openLook(); }
   else if (t.dataset.next) { sfx()?.tick(); if (!O) saveNick(); const nm = LookUI.next(t.dataset.next); if (S.screen === 'home') document.querySelector('.nx-me')?.classList.add('pop'); if (nm && O) buzz(10); }
   else if (t.dataset.invite) { document.getElementById(STANDALONE ? 'copyLink' : 'copy')?.click(); toast('초대 링크를 복사했어요. 친구에게 보내 주세요!', 'info'); }
-  else if (id === 'mkRoom') { sfx()?.btn(); saveNick(); if (needChar()) return; S.err = ''; S.screen = 'create'; render(); }
+  else if (id === 'mkRoom') { sfx()?.btn(); saveNick(); if (needChar()) return; S.err = ''; S.picks = null; S.moreGames = false; S.screen = 'create'; render(); }
+  else if (id === 'moreGames') { sfx()?.btn(); S.rname = document.getElementById('rname').value; S.moreGames = !S.moreGames; render(); if (S.moreGames) document.getElementById('moreGames').scrollIntoView({ block: 'start', behavior: 'smooth' }); }
   else if (id === 'toHome') { sfx()?.btn(); S.err = ''; S.screen = 'home'; render(); }
   else if (t.dataset.game) { sfx()?.btn(); if (S.screen === 'home') { saveNick(); S.rname = ''; } if (needChar()) return; const el = document.getElementById('rname'); S.rname = el ? el.value.trim().slice(0, 20) : ''; enterRoom(newCode(), true, t.dataset.game, S.rname || (S.nick || '플레이어') + '의 방'); }
   else if (t.dataset.acct) { sfx()?.btn(); render(); window.ACCT[t.dataset.acct](); }

@@ -1,6 +1,6 @@
 // 접속자 현황: 이 사이트를 쓰는 사람들의 이름, 접속/비접속, 캐릭터, 보유 금액.
 // 방 코드로는 만들어지지 않는 np-0000 자리에 저장해서 Firebase 규칙을 바꾸지 않아도 된다.
-//   u + 기기번호 : 그 사람의 마지막 모습 { n 이름, av 캐릭터, lk 재산 } (나가도 남는다, t 는 마지막 접속)
+//   u + 기기번호 : 그 사람의 마지막 모습 { n 이름, av 캐릭터, lk 재산, gp 게임마다 한 횟수 } (나가도 남는다, t 는 마지막 접속)
 //   s + 접속번호 : 지금 열려 있는 화면 { u 기기번호, r 들어가 있는 방 코드, k 게임, nm 방 이름, p 게임 중 } (연결이 끊기면 서버가 지운다)
 (function () {
   'use strict';
@@ -8,7 +8,9 @@
   const rnd = () => Math.random().toString(36).slice(2, 12).padEnd(10, '0');
   let A, uid = '', list = null, sent = '', ref = null, meRef = null, up = false, here = null, spot = null, spotSent = '';
 
-  const mine = () => ({ n: String(A.S().nick || '').trim().slice(0, 8), av: LookUI.code(), lk: A.econ() ? A.econ().myLook() : {} });
+  const mine = () => ({ n: String(A.S().nick || '').trim().slice(0, 8), av: LookUI.code(), lk: A.econ() ? A.econ().myLook() : {}, gp: A.store.get('plays', null) || {} });
+  let gp = {}; // 나를 뺀 모두의 횟수. 오래 안 온 사람과 이름이 같은 다른 브라우저도 더한다
+  const addUp = (to, from) => { if (from && typeof from === 'object') for (const k in from) if (Object.hasOwn(MG.games, k)) to[k] = (to[k] || 0) + Math.min(99999, Math.max(0, Math.floor(+from[k]) || 0)); return to; };
   // 이름·모습·금액이 바뀌었을 때만 보낸다
   function publish() {
     if (!up) return;
@@ -27,12 +29,13 @@
     here.set({ j, t: firebase.database.ServerValue.TIMESTAMP }).catch(() => { if (spotSent === j) spotSent = ''; });
   }
   function read(v) {
-    const on = new Map(), all = [];
+    const on = new Map(), all = []; gp = {};
     for (const id in v) {
       let p; try { p = JSON.parse(v[id].j); } catch { continue; }
       if (!p || typeof p !== 'object') continue;
       if (id[0] === 's') { const r = /^[a-z0-9]{4}$/.test(p.r) ? { r: p.r, k: String(p.k || ''), nm: String(p.nm || '').slice(0, 20), p: !!p.p } : null; if (r || !on.has(String(p.u))) on.set(String(p.u), r); }
       else if (id[0] === 'u' && typeof p.n === 'string' && p.n.trim()) {
+        if (id !== uid) addUp(gp, p.gp);
         const lk = p.lk && typeof p.lk === 'object' ? p.lk : {}, won = k => Math.max(0, Math.round(+lk[k] || 0));
         all.push({ id, me: id === uid, n: p.n.trim().slice(0, 8), av: AV.dec(p.av) || AV.preset(0), eq: lk.eq && typeof lk.eq === 'object' ? lk.eq : {}, money: won('money'), debt: won('bankDebt') + won('peerDebt'), br: won('bankrupt'), t: +v[id].t || 0 });
       }
@@ -109,6 +112,7 @@
   }
   window.FriendsUI = {
     init, strip, sheet, where, ago,
+    plays: () => addUp(Object.assign({}, gp), A && A.store.get('plays', null)), // 게임마다 친구 모두가 한 횟수
     get: id => (list || []).find(x => x.ids.includes(id)) || null,
     room: id => { const p = (list || []).find(x => x.id === id); return p && p.at; },
     inRooms: () => (list || []).filter(p => p.at).length
