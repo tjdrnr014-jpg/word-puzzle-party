@@ -192,11 +192,12 @@
 
   // ---------- 그리기 ----------
   function paint() { // 바탕에 바뀐 조각을 붙여 두 그림을 만든다
-    const p = P(Q.r), cs = root && root.querySelectorAll('.sp-pane canvas'); if (!cs || p.ok !== 2) return; root.style.setProperty('--ar', p.p.w / p.p.h); Q.drawn = Q.r;
-    cs.forEach((c, k) => { c.width = p.p.w; c.height = p.p.h; const g = c.getContext('2d'); if (p.flip !== flipped(k)) { g.translate(p.p.w, 0); g.scale(-1, 1); } g.drawImage(p.im[0], 0, 0); p.d.forEach(d => { if (d.s === k) { const q = d.q; g.drawImage(p.im[1], q[5], q[6], q[3], q[4], q[1], q[2], q[3], q[4]); } }); }); fit(); view(1); root.querySelectorAll('.sp-marks').forEach(e => { e.textContent = ''; });
+    const p = P(Q.r), cs = root && root.querySelectorAll('.sp-pane canvas'); if (!cs || p.ok !== 2) return; fit(); Q.drawn = Q.r; Q.shown = new Set();
+    cs.forEach((c, k) => { c.width = p.p.w; c.height = p.p.h; const g = c.getContext('2d'); if (p.flip !== flipped(k)) { g.translate(p.p.w, 0); g.scale(-1, 1); } g.translate(-p.x0, 0); g.drawImage(p.im[0], 0, 0); p.d.forEach(d => { if (d.s === k) { const q = d.q; g.drawImage(p.im[1], q[5], q[6], q[3], q[4], q[1], q[2], q[3], q[4]); } }); }); view(1); root.querySelectorAll('.sp-marks').forEach(e => { e.textContent = ''; });
   }
-  function fit() { // 두 그림을 가장 크게 놓을 수 있는 쪽으로 (위아래 또는 나란히)
-    const s = root && root.querySelector('.sp-stage'); if (!s) return; const p = P(Q.r).p, ar = p.w / p.h, W = s.clientWidth, H = s.clientHeight, g = 6, a = Math.min(W, (H - g) / 2 * ar), b = Math.min((W - g) / 2, H * ar), side = b > a; s.classList.toggle('side', side); s.style.setProperty('--w', Math.floor(side ? b : a) + 'px'); s.style.setProperty('--h', Math.floor((side ? b : a) / ar) + 'px');
+  function fit() { // 두 그림을 가장 크게 놓을 수 있는 쪽으로 (위아래 또는 나란히). 남는 너비만큼 그림의 양옆을 더 보여 준다
+    const s = root && root.querySelector('.sp-stage'); if (!s || !s.clientWidth) return; const q = P(Q.r), h = q.p.h, W = s.clientWidth, H = s.clientHeight, g = 6, k = (w, t) => Math.min(t / h, w / q.cw), a = k(W, (H - g) / 2), b = k((W - g) / 2, H), side = b > a, z = side ? b : a;
+    if (G.frame(q, (side ? (W - g) / 2 : W) / z)) Q.drawn = -1; s.classList.toggle('side', side); s.style.setProperty('--w', Math.floor(q.p.w * z) + 'px'); s.style.setProperty('--h', Math.floor(h * z) + 'px');
   }
   const LOOP = 'M9 55C3 24 30 3 60 6C90 9 101 37 96 61C91 88 58 99 33 94C11 89 0 66 12 38';
   function mark(k, d, cls, col, label) {
