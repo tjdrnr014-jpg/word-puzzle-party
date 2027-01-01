@@ -85,6 +85,7 @@ function isGameActive() {
   if (S.screen === 'whack' && O && O.whack && !O.whack.over) return true;
   if (S.screen === 'bishi' && O && O.bishi && !O.bishi.over) return true;
   if (S.screen === 'land' && O && O.land && !O.land.over) return true;
+  if (S.screen === 'spot' && O && O.spot && !O.spot.over) return true;
   if (S.screen === 'quiz' && O && O.quiz && !O.quiz.over) return true;
   if (S.screen === 'trip' && O && O.trip && !O.trip.over) return true;
   if (S.screen === 'club' && O && O.club && !O.club.over) return true;
@@ -119,7 +120,7 @@ window.addEventListener('popstate', e => {
 // 지금 보이는 창(설명서, 놀이 방법 고르기 등)을 닫는다. 다른 게임에 남은 창 표시는 세지 않는다
 function closeGameSheet() {
   if (!O || (S.screen === 'home' || S.screen === 'create' || S.screen === 'look')) return false;
-  const ui = O.kind === 'quiz' ? QuizUI : O.kind === 'trip' ? TripUI : O.kind === 'whack' ? WhackUI : O.kind === 'bishi' ? BishiUI : O.kind === 'land' ? LandUI : ClubUI.isClub(O.kind) ? ClubUI : null;
+  const ui = O.kind === 'quiz' ? QuizUI : O.kind === 'trip' ? TripUI : O.kind === 'whack' ? WhackUI : O.kind === 'bishi' ? BishiUI : O.kind === 'land' ? LandUI : O.kind === 'spot' ? SpotUI : ClubUI.isClub(O.kind) ? ClubUI : null;
   return !!ui && ui.closeSheet();
 }
 // 직전 화면으로. 맨 위에 떠 있는 창부터 하나씩 닫고, 첫 화면이라 더 갈 곳이 없으면 false
@@ -136,7 +137,7 @@ function goBack() {
   if (S.exitModal) { S.exitModal = false; render(); return true; }
   if (S.friend) { S.friend = ''; render(); return true; }
   if (closeGameSheet()) { render(); return true; }
-  if (S.screen === 'mg' || S.screen === 'whack' || S.screen === 'bishi' || S.screen === 'land' || S.screen === 'quiz' || S.screen === 'trip' || S.screen === 'club') {
+  if (S.screen === 'mg' || S.screen === 'whack' || S.screen === 'bishi' || S.screen === 'land' || S.screen === 'spot' || S.screen === 'quiz' || S.screen === 'trip' || S.screen === 'club') {
     if (isGameActive()) { S.exitModal = 'end'; render(); return true; }
     exitToLobby(); return true;
   }
@@ -152,8 +153,8 @@ function goBack() {
 }
 function exitToLobby() {
   S.exitModal = false;
-  if (O && (O.mg || O.whack || O.bishi || O.land || O.quiz || O.trip || O.club)) {
-    O.skip = O.quiz ? O.quiz.gid : O.trip ? O.trip.gid : O.club ? O.club.gid : O.whack ? O.whack.gid : O.bishi ? O.bishi.gid : O.land ? O.land.gid : O.mg.spec.gid;
+  if (O && (O.mg || O.whack || O.bishi || O.land || O.spot || O.quiz || O.trip || O.club)) {
+    O.skip = O.quiz ? O.quiz.gid : O.trip ? O.trip.gid : O.club ? O.club.gid : O.whack ? O.whack.gid : O.bishi ? O.bishi.gid : O.land ? O.land.gid : O.spot ? O.spot.gid : O.mg.spec.gid;
     if (O.mg && O.mg.cpuT) clearTimeout(O.mg.cpuT);
     O.mg = null; dropGames(); S.screen = 'lobby'; pushPresence(); render();
   } else if (O) { S.screen = 'lobby'; render(); }
@@ -224,14 +225,17 @@ const nameOf = slot => { if (isCpu(slot)) return econ() ? econ().cpuName(slot) :
 
 function pushPresence() {
   if (!O || !O.room) return;
-  const pres = { n: O.name, s: O.slot, st: O.st, h: O.host, ch: O.mine, ci: myChar(), av: LookUI.code(), lk: econ() ? econ().myLook() : null, k: O.kind, rn: O.rname, pw: POT.me(), vc: VoiceChat.presence(), c: O.host ? { pot: POT.host(), stake: stakeOf(O.kind), cpuAdd: S.cpuAdd, q: O.kind === 'quiz' ? QuizUI.hostOpt() : O.kind === 'trip' ? TripUI.hostOpt() : ClubUI.isClub(O.kind) ? ClubUI.hostOpt() : O.kind === 'whack' ? WhackUI.hostOpt() : O.kind === 'bishi' ? BishiUI.hostOpt() : O.kind === 'land' ? LandUI.hostOpt() : null } : null, mv: null };
+  const pres = { n: O.name, s: O.slot, st: O.st, h: O.host, ch: O.mine, ci: myChar(), av: LookUI.code(), lk: econ() ? econ().myLook() : null, k: O.kind, rn: O.rname, pw: POT.me(), vc: VoiceChat.presence(), c: O.host ? { pot: POT.host(), stake: stakeOf(O.kind), cpuAdd: S.cpuAdd, q: O.kind === 'quiz' ? QuizUI.hostOpt() : O.kind === 'trip' ? TripUI.hostOpt() : ClubUI.isClub(O.kind) ? ClubUI.hostOpt() : O.kind === 'whack' ? WhackUI.hostOpt() : O.kind === 'bishi' ? BishiUI.hostOpt() : O.kind === 'land' ? LandUI.hostOpt() : O.kind === 'spot' ? SpotUI.hostOpt() : null } : null, mv: null };
   pres.qz = null; pres.qm = O.kind === 'quiz' ? QuizUI.meta() : null;
   pres.tq = null; pres.tm = O.kind === 'trip' ? TripUI.meta() : null;
   pres.cq = null; pres.cm = ClubUI.isClub(O.kind) ? ClubUI.meta() : null;
   pres.wq = null; pres.wm = O.kind === 'whack' ? WhackUI.meta() : null;
   pres.bq = null; pres.bm = O.kind === 'bishi' ? BishiUI.meta() : null;
   pres.lq = null; pres.lm = O.kind === 'land' ? LandUI.meta() : null;
-  if (O.land) {
+  pres.sq = null;
+  if (O.spot) {
+    Object.assign(pres, { gid: O.spot.gid, g: O.host ? O.spot.spec : null, sq: SpotUI.presence() });
+  } else if (O.land) {
     Object.assign(pres, { gid: O.land.gid, g: O.host ? O.land.spec : null, lq: LandUI.presence() });
   } else if (O.bishi) {
     Object.assign(pres, { gid: O.bishi.gid, g: O.host ? O.bishi.spec : null, bq: BishiUI.presence() });
@@ -249,7 +253,7 @@ function pushPresence() {
   O.room.presence(pres).catch(() => {});
   // 방 목록에 보일 정보 (바뀌었을 때만 보낸다)
   if (O.room.meta) {
-    const meta = { k: O.kind, nm: O.rname || '', h: O.host ? 1 : 0, p: (O.mg && !O.mg.st.over) || (O.quiz && !O.quiz.over) || (O.trip && !O.trip.over) || (O.club && !O.club.over) || (O.whack && !O.whack.over) || (O.bishi && !O.bishi.over) || (O.land && !O.land.over) ? 1 : 0, s: O.slot >= 0 ? 1 : 0 };
+    const meta = { k: O.kind, nm: O.rname || '', h: O.host ? 1 : 0, p: (O.mg && !O.mg.st.over) || (O.quiz && !O.quiz.over) || (O.trip && !O.trip.over) || (O.club && !O.club.over) || (O.whack && !O.whack.over) || (O.bishi && !O.bishi.over) || (O.land && !O.land.over) || (O.spot && !O.spot.over) ? 1 : 0, s: O.slot >= 0 ? 1 : 0 };
     const ms = JSON.stringify(meta);
     FriendsUI.where(O, meta.p);
     if (ms !== O.metaStr) { O.metaStr = ms; O.room.meta(meta); }
@@ -288,7 +292,7 @@ async function enterRoom(code, create, kind, rname) {
   try { room = await roomNS.join('np-' + code); } catch (e) { S.err = '방에 들어가지 못했어요. 잠시 뒤 다시 해 주세요.'; render(); return; }
   if (STANDALONE) setUrl('#' + code);
   O = { room, code, st: 0, slot: -1, host: create, name: nick || '플레이어', peers: [], ready: false, chat: [], mine: [], seen: {}, open: false, unread: 0,
-    kind: kindOf(kind), joinAt: Date.now(), typing: false, rname: String(rname || '').slice(0, 20), mg: null, quiz: null, trip: null, club: null, whack: null, bishi: null, land: null, pot: null, round: 0, skip: '', metaStr: '' };
+    kind: kindOf(kind), joinAt: Date.now(), typing: false, rname: String(rname || '').slice(0, 20), mg: null, quiz: null, trip: null, club: null, whack: null, bishi: null, land: null, spot: null, pot: null, round: 0, skip: '', metaStr: '' };
   EMO.forEach((e, i) => { if (e.c === myChar()) new Image().src = `img/emo/${e.c}-${e.k}.webp`; }); // 내 이모티콘 미리 받아 두기
   S.err = ''; S.code = code; S.screen = 'lobby'; S.joinCode = '';
   room.onPeers(ch => { if (O && O.room === room) { O.peers = ch.peers.filter(p => p.kind === 'viewer'); onPeersUpdate(); } }, () => { if (O && O.room === room) { S.err = '연결이 끊겼어요.'; leaveRoom(); } });
@@ -347,7 +351,7 @@ function onPeersUpdate() {
     const h = others.filter(p => p.presence.h).sort((a, z) => a.presence.s - z.presence.s)[0];
     const spec = h && h.presence.g;
     // 판이 끝난 뒤 방장이 대기실로 가면 같이 대기실로
-    if (h && !spec && ((O.mg && O.mg.st.over) || (O.quiz && O.quiz.over) || (O.trip && O.trip.over) || (O.club && O.club.over && !O.club.alone) || (O.whack && O.whack.over) || (O.bishi && O.bishi.over) || (O.land && O.land.over))) {
+    if (h && !spec && ((O.mg && O.mg.st.over) || (O.quiz && O.quiz.over) || (O.trip && O.trip.over) || (O.club && O.club.over && !O.club.alone) || (O.whack && O.whack.over) || (O.bishi && O.bishi.over) || (O.land && O.land.over) || (O.spot && O.spot.over))) {
       if (O.mg && O.mg.cpuT) clearTimeout(O.mg.cpuT);
       O.mg = null; dropGames(); S.screen = 'lobby'; pushPresence(); render(); return;
     }
@@ -361,6 +365,8 @@ function onPeersUpdate() {
       if (typeof spec.gid === 'string' && spec.gid !== O.skip && O.ready && BishiUI.follow(spec)) return;
     } else if (spec && spec.kind === 'land') {
       if (typeof spec.gid === 'string' && spec.gid !== O.skip && O.ready && LandUI.follow(spec)) return;
+    } else if (spec && spec.kind === 'spot') {
+      if (typeof spec.gid === 'string' && spec.gid !== O.skip && O.ready && SpotUI.follow(spec)) return;
     } else if (spec && ClubUI.isClub(spec.kind)) {
       if (typeof spec.gid === 'string' && spec.gid !== O.skip && O.ready && ClubUI.follow(spec)) return;
     } else if (spec && typeof spec.gid === 'string' && spec.gid !== O.skip && spec.kind && MG.games[spec.kind] && Array.isArray(spec.pl) && (!O.mg || O.mg.spec.gid !== spec.gid)) {
@@ -383,10 +389,11 @@ function onPeersUpdate() {
   if (O.bishi) BishiUI.merge();
   if (O.kind === 'bishi') BishiUI.learn();
   if (O.land) LandUI.merge();
+  if (O.spot) SpotUI.merge();
   if (O.kind === 'land') LandUI.learn();
   ClubUI.learn();
   if (dirty) pushPresence();
-  if (S.screen === 'lobby' || S.screen === 'mg' || S.screen === 'whack' || S.screen === 'bishi' || S.screen === 'land' || S.screen === 'quiz' || S.screen === 'trip' || S.screen === 'club') render();
+  if (S.screen === 'lobby' || S.screen === 'mg' || S.screen === 'whack' || S.screen === 'bishi' || S.screen === 'land' || S.screen === 'spot' || S.screen === 'quiz' || S.screen === 'trip' || S.screen === 'club') render();
 }
 function myPeer() { const me = O.peers.find(p => p.sameTab); return me ? me.peer : ''; }
 
@@ -398,6 +405,7 @@ function hostStartMini() {
   if (O.kind === 'whack') { WhackUI.hostStart(); return; }
   if (O.kind === 'bishi') { BishiUI.hostStart(); return; }
   if (O.kind === 'land') { LandUI.hostStart(); return; }
+  if (O.kind === 'spot') { SpotUI.hostStart(); return; }
   if (O.kind === 'quiz') { QuizUI.hostStart(); return; }
   if (O.kind === 'trip') { TripUI.hostStart(); return; }
   if (ClubUI.isClub(O.kind)) { ClubUI.hostStart(); return; }
@@ -555,7 +563,7 @@ function miniMove(v) {
 }
 
 function dropGames() { // 열려 있던 새 게임 판을 닫는다
-  window.QuizUI?.drop(); window.TripUI?.drop(); window.ClubUI?.drop(); window.WhackUI?.drop(); window.BishiUI?.drop(); window.LandUI?.drop();
+  window.QuizUI?.drop(); window.TripUI?.drop(); window.ClubUI?.drop(); window.WhackUI?.drop(); window.BishiUI?.drop(); window.LandUI?.drop(); window.SpotUI?.drop();
 }
 
 // ---------- 화면 그리기 ----------
@@ -572,6 +580,7 @@ function render() {
   else if (S.screen === 'whack') { if (O && O.whack) WhackUI.render(); else { S.screen = 'lobby'; renderLobby(); } }
   else if (S.screen === 'bishi') { if (O && O.bishi) BishiUI.render(); else { S.screen = 'lobby'; renderLobby(); } }
   else if (S.screen === 'land') { if (O && O.land) LandUI.render(); else { S.screen = 'lobby'; renderLobby(); } }
+  else if (S.screen === 'spot') { if (O && O.spot) SpotUI.render(); else { S.screen = 'lobby'; renderLobby(); } }
   else if (S.screen === 'club') { if (O && O.club) ClubUI.render(); else { S.screen = 'lobby'; renderLobby(); } }
   else if (S.screen === 'trip') { if (O && O.trip) TripUI.render(); else { S.screen = 'lobby'; renderLobby(); } }
   else if (S.screen === 'quiz') { if (O && O.quiz) QuizUI.render(); else { S.screen = 'lobby'; renderLobby(); } }
@@ -583,12 +592,12 @@ function render() {
   renderProfileModal();
   renderBankModal();
   renderSpeedModal();
-  POT.modal(); POT.watch(isGameActive() && (O.mg || O.club || O.quiz || O.trip || O.whack || O.bishi || O.land));
+  POT.modal(); POT.watch(isGameActive() && (O.mg || O.club || O.quiz || O.trip || O.whack || O.bishi || O.land || O.spot));
   FriendsUI.sheet(); TalkUI.hello(); VoiceChat.paint();
   document.body.classList.toggle('looking', S.screen === 'look');
   // 설치한 앱에서는 세계 땅부자만 가로로 돌릴 수 있게 하고, 다른 화면은 세로로 잡아 둔다 (브라우저에서는 조용히 넘어간다)
   const turnable = S.screen === 'land'; if (S.turnable !== turnable) { S.turnable = turnable; try { const o = window.screen.orientation; if (turnable) o.unlock(); else o.lock('portrait')?.catch?.(() => {}); } catch { } }
-  document.body.classList.toggle('playing', S.screen === 'mg' || S.screen === 'quiz' || S.screen === 'trip' || S.screen === 'club' || S.screen === 'whack' || S.screen === 'bishi' || S.screen === 'land');
+  document.body.classList.toggle('playing', S.screen === 'mg' || S.screen === 'quiz' || S.screen === 'trip' || S.screen === 'club' || S.screen === 'whack' || S.screen === 'bishi' || S.screen === 'land' || S.screen === 'spot');
 }
 
 
@@ -735,14 +744,14 @@ function renderHome() {
 const shortName = k => MG.games[k].s || MG.games[k].name.replace(' 마스터', '').replace('퍼즐·', '');
 
 // 방 만들기: 게임 고르기. 친구 모두가 많이 한 1·2·3위를 크게, 나머지는 접어 둔다
-const NEWEST = ['numt', 'onec', 'dice2', 'bell', 'code', 'land', 'bishi', 'whack']; // 나중에 만든 게임부터. 새 게임은 맨 앞에 더한다
+const NEWEST = ['spot', 'numt', 'onec', 'dice2', 'bell', 'code', 'land', 'bishi', 'whack']; // 나중에 만든 게임부터. 새 게임은 맨 앞에 더한다
 const TOP_DEF = ['land', 'gostop', 'quiz']; // 횟수가 같으면 이 순서, 그다음은 게임 목록 순서
 // 내가 자리에 앉아 시작한 판을 한 번씩 센다. plays 는 게임마다 내가 한 횟수, playGid 는 새로고침해도 같은 판을 또 세지 않으려고 둔다
 function tallyPlay() {
-  const q = O && (O.mg || O.quiz || O.trip || O.club || O.whack || O.bishi || O.land), sp = q && q.spec;
+  const q = O && (O.mg || O.quiz || O.trip || O.club || O.whack || O.bishi || O.land || O.spot), sp = q && q.spec;
   if (!sp || sp.gid === S.tallied) return;
   S.tallied = sp.gid;
-  const k = O.quiz === q ? 'quiz' : O.trip === q ? 'trip' : O.whack === q ? 'whack' : O.bishi === q ? 'bishi' : O.land === q ? 'land' : sp.kind;
+  const k = O.quiz === q ? 'quiz' : O.trip === q ? 'trip' : O.whack === q ? 'whack' : O.bishi === q ? 'bishi' : O.land === q ? 'land' : O.spot === q ? 'spot' : sp.kind;
   if (!MG.games[k] || !(O.slot >= 0) || !sp.pl.includes(O.slot) || store.get('playGid', '') === sp.gid) return;
   const c = store.get('plays', null) || {}; c[k] = (+c[k] || 0) + 1;
   store.set('plays', c); store.set('playGid', sp.gid);
@@ -781,6 +790,7 @@ function optionCard() {
   if (O.kind === 'whack') return WhackUI.optionCard(true);
   if (O.kind === 'bishi') return BishiUI.optionCard(true);
   if (O.kind === 'land') return LandUI.optionCard(true);
+  if (O.kind === 'spot') return SpotUI.optionCard(true);
   if (O.kind === 'gostop') return `<section class="card rulecard"><h2>규칙</h2><p class="sub" style="text-align:left;margin:0">점 100원. 2인 맞고(7점·피박7장↓), 3인 고스톱(3점·피박5장↓), 4인은 광팔이 포함. 고박·멍따·광박·흔들기·총통 정식 룰!</p></section>`;
   return '';
 }
@@ -788,7 +798,7 @@ function optionCard() {
 // 지금 고른 놀이가 판돈을 거는 겨루기인가. 방장이 아니면 방장이 고른 놀이로 본다
 function isStaked() {
   if (O.kind === 'gostop') return true;
-  const ui = O.kind === 'quiz' ? QuizUI : O.kind === 'trip' ? TripUI : O.kind === 'whack' ? WhackUI : O.kind === 'bishi' ? BishiUI : O.kind === 'land' ? LandUI : ClubUI;
+  const ui = O.kind === 'quiz' ? QuizUI : O.kind === 'trip' ? TripUI : O.kind === 'whack' ? WhackUI : O.kind === 'bishi' ? BishiUI : O.kind === 'land' ? LandUI : O.kind === 'spot' ? SpotUI : ClubUI;
   if (O.host) return ui.staked();
   const h = players().find(p => p.presence.h), q = h && h.presence.c && h.presence.c.q;
   return !!(q && Object.hasOwn(MODES_OF(ui), q.m) && ui.staked(q.m));
@@ -798,7 +808,7 @@ const MODES_OF = ui => ui === ClubUI ? ClubUI.MODES[O.kind] : ui.MODES;
 function renderLobby() {
   const G = MG.games[O.kind], max = G.max;
   const ps = players(), watchers = O ? O.peers.filter(p => !(p.presence.s >= 0)).length : 0;
-  const mode = O.kind === 'quiz' || O.kind === 'trip' || O.kind === 'whack' || O.kind === 'bishi' || O.kind === 'land' || ClubUI.isClub(O.kind); // 놀이 방법을 고르는 게임 (컴퓨터 수는 거기서 정한다)
+  const mode = O.kind === 'quiz' || O.kind === 'trip' || O.kind === 'whack' || O.kind === 'bishi' || O.kind === 'land' || O.kind === 'spot' || ClubUI.isClub(O.kind); // 놀이 방법을 고르는 게임 (컴퓨터 수는 거기서 정한다)
   const hostP = ps.find(p => p.presence.h), hc = hostP && hostP.presence.c, cpuN = O.host ? S.cpuAdd || 0 : hc && hc.cpuAdd || 0;
   const maxCpu = Math.max(0, max - ps.length), curCpu = mode ? 0 : Math.max(ps.length < 2 ? 1 : 0, Math.min(maxCpu, cpuN));
   const staked = isStaked();
@@ -825,7 +835,7 @@ function renderLobby() {
       })() : ''}
     ${O.host ? '' : POT.note(staked)}
     ${O.host ? optionCard() + `<button class="btn" id="hostGo">${ps.length > 1 ? '다함께 시작' : '시작하기'}</button>`
-      : O.kind === 'quiz' ? QuizUI.optionCard(false) : O.kind === 'trip' ? TripUI.optionCard(false) : ClubUI.isClub(O.kind) ? ClubUI.optionCard(false) : O.kind === 'whack' ? WhackUI.optionCard(false) : O.kind === 'bishi' ? BishiUI.optionCard(false) : O.kind === 'land' ? LandUI.optionCard(false) : `<section class="card"><h2>방장을 기다리는 중</h2><p class="sub" style="text-align:left;margin:0">방장이 시작하면 바로 게임이 열려요.</p></section>`}
+      : O.kind === 'quiz' ? QuizUI.optionCard(false) : O.kind === 'trip' ? TripUI.optionCard(false) : ClubUI.isClub(O.kind) ? ClubUI.optionCard(false) : O.kind === 'whack' ? WhackUI.optionCard(false) : O.kind === 'bishi' ? BishiUI.optionCard(false) : O.kind === 'land' ? LandUI.optionCard(false) : O.kind === 'spot' ? SpotUI.optionCard(false) : `<section class="card"><h2>방장을 기다리는 중</h2><p class="sub" style="text-align:left;margin:0">방장이 시작하면 바로 게임이 열려요.</p></section>`}
   </div></div>`;
   if (O.kind === 'quiz') QuizUI.sheets();
   if (O.kind === 'trip') TripUI.sheets();
@@ -833,6 +843,7 @@ function renderLobby() {
   if (O.kind === 'whack') WhackUI.sheets();
   if (O.kind === 'bishi') BishiUI.sheets();
   if (O.kind === 'land') LandUI.sheets();
+  if (O.kind === 'spot') SpotUI.sheets();
 }
 
 // 카드 게임 화면
@@ -1281,10 +1292,10 @@ function saveNick() {
   const el = document.getElementById('nick');
   if (el) { S.nick = el.value.trim().slice(0, 8); store.set('nick', S.nick); econ()?.setMyName(S.nick); }
 }
-addEventListener('resize', () => { if (!S) return; if (S.screen === 'mg' || S.screen === 'quiz' || S.screen === 'trip' || S.screen === 'club' || S.screen === 'whack' || S.screen === 'bishi' || S.screen === 'land') render(); });
-// 낱말 퍼즐·퀴즈(quiz-ui.js), 타일 여행(trip-ui.js), 오셀로·오목·빙고(club-ui.js), 두더지 팡팡(whack-ui.js), 비시바시게임(bishi-ui.js), 세계 땅부자(land-ui.js)가 쓰는 도구
+addEventListener('resize', () => { if (!S) return; if (S.screen === 'mg' || S.screen === 'quiz' || S.screen === 'trip' || S.screen === 'club' || S.screen === 'whack' || S.screen === 'bishi' || S.screen === 'land' || S.screen === 'spot') render(); });
+// 낱말 퍼즐·퀴즈(quiz-ui.js), 타일 여행(trip-ui.js), 오셀로·오목·빙고(club-ui.js), 두더지 팡팡(whack-ui.js), 비시바시게임(bishi-ui.js), 세계 땅부자(land-ui.js), 틀린그림찾기(spot-ui.js)가 쓰는 도구
 POT.init({ app, esc, store, toast, sfx, render, pushPresence, players, nameOf, S: () => S, O: () => O });
-[window.QuizUI, window.TripUI, window.ClubUI, window.WhackUI, window.BishiUI, window.LandUI].forEach(ui => ui?.init({
+[window.QuizUI, window.TripUI, window.ClubUI, window.WhackUI, window.BishiUI, window.LandUI, window.SpotUI].forEach(ui => ui?.init({
   app, esc, store, fmt, toast, buzz, sfx, voice, econ, render, pushPresence, players, nameOf, colorOf, charOfSlot, avOf, faceOf, sndBtn, banner, playResultFX, myChar, stakeOf, wonStr,
   S: () => S, O: () => O, clearGames: () => { dropGames(); O.mg = null; S.pickGame = false; }
 }));
