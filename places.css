@@ -1,0 +1,23 @@
+/* 놀이 장소 배경 (img/place). 글자 퍼즐은 꾸미기에서 배경을 고르면 그 배경이 나온다 */
+.cb.omok2,.cb.oth2,.cb.bingo2,.cb.poker2,.cb.holdem2,.qz.bg-topic:not(.night),.tbl-gostop{--dk:42,24,10;
+  background:linear-gradient(rgba(var(--dk),.72),rgba(var(--dk),.5) 66px,rgba(var(--dk),0) 132px),linear-gradient(0deg,rgba(var(--dk),.62),rgba(var(--dk),.42) 130px,rgba(var(--dk),0) 215px),var(--pic) center top/cover no-repeat #6b4023}
+.cb.omok2{--pic:url(img/place/omok.webp)}
+.cb.oth2{--pic:url(img/place/othello.webp)}
+.cb.bingo2{--pic:url(img/place/bingo.webp)}
+.cb.poker2{--pic:url(img/place/poker.webp)}
+.cb.holdem2{--pic:url(img/place/holdem.webp);--dk:18,16,30}
+.qz.bg-topic:not(.night){--pic:url(img/place/word.webp)}
+.cb.omok2::before,.cb.oth2::before,.cb.bingo2::before,.cb.poker2::before,.cb.holdem2::before,.qz.bg-topic:not(.night)::before{display:none}
+/* 그림 위에서도 글자가 잘 보이게 */
+:is(.omok2,.oth2,.bingo2,.poker2,.holdem2,.bg-topic:not(.night)) :is(.cb-go:disabled,.pk-pre:not(.on),.qz-helps button){background:rgba(38,22,10,.68)}
+:is(.omok2,.oth2,.bingo2,.poker2,.holdem2) .mn-strip p{background:rgba(38,22,10,.72)}
+:is(.omok2,.oth2,.bingo2,.poker2,.holdem2) :is(.cb-tell,.qz-items,.pk-rz),.bingo2 .cb-call{text-shadow:0 1px 3px #000,0 0 5px #000a}
+.bingo2 .cb-call .cb-tell{width:max-content;max-width:94%;margin-left:auto;margin-right:auto;padding:1px 14px;border-radius:99px;background:rgba(38,22,10,.68)}
+.qz.bg-topic:not(.night) .qz-tpc{background:rgba(38,22,10,.72)}
+/* 고스톱: 장판 위 */
+.tbl-gostop{--pic:url(img/place/gostop.webp);background:var(--pic) center top/cover no-repeat #d8ab55}
+.tbl-gostop .gbar{background:rgba(38,22,10,.72)}
+.tbl-gostop .ghand2{background:rgba(70,40,12,.4)}
+.tbl-gostop .glog{left:50%;right:auto;transform:translateX(-50%);max-width:96%;padding:2px 12px;border-radius:99px;background:rgba(38,22,10,.72);text-shadow:none}
+.bingo2 .cb-left{width:max-content;max-width:94%;margin:4px auto 0;padding:1px 14px;border-radius:99px;background:rgba(38,22,10,.72);opacity:1}
+@media (min-aspect-ratio:1/1){.tbl-gostop{background-position:center 78%}}
