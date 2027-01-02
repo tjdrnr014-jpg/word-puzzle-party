@@ -141,6 +141,7 @@ function goBack() {
     leaveRoom(); return true;
   }
   if (S.screen === 'create') { S.err = ''; S.screen = 'home'; render(); return true; }
+  if (S.screen === 'look' && LookUI.closeStudio()) return true; // 디자인 앱
   if (S.screen === 'look') { saveNick(); closeLook(O ? 'lobby' : 'home'); return true; }
   if (S.homeMenu) { S.homeMenu = false; render(); return true; }
   if (S.joinCode) { S.joinCode = ''; S.err = ''; render(); return true; }

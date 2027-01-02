@@ -38,6 +38,29 @@
   const save = () => { A.store.set('look', { a: AV.enc(me), d: dressed ? 1 : 0 }); if (A.S()) A.changed(); }; // 첫 화면이 뜨기 전이면 저장만 한다
   const mine = () => me || AV.preset(0);
 
+  // ---------- 캐릭터 디자인 앱 (character.html) ----------
+  // 게임 위에 그대로 띄워서 방에 있어도 나가지지 않는다. 디자인 앱이 저장 칸 'look' 에 쓰고 알려 주면 다시 읽는다
+  const studio = () => document.getElementById('lkStudio');
+  function openStudio() {
+    if (studio()) return;
+    if (me) save();
+    const f = document.createElement('iframe'); f.id = 'lkStudio'; f.title = '캐릭터 디자인'; f.src = 'character.html?in=game'; document.body.appendChild(f);
+  }
+  function closeStudio() { const f = studio(); if (!f) return false; f.remove(); return true; }
+  function reload() {
+    const s = A.store.get('look', null), n = s && AV.dec(s.a);
+    if (!n || me && AV.enc(n) === AV.enc(me)) return;
+    if (me) { L.undo.push(Object.assign({}, me)); if (L.undo.length > 40) L.undo.shift(); }
+    me = n; dressed = !!s.d;
+    if (!A.S()) return;
+    A.changed(); if (A.S().screen === 'look') { render(true); pop(); }
+  }
+  window.addEventListener('message', e => {
+    if (e.origin !== location.origin || !studio() || e.source !== studio().contentWindow || !e.data) return;
+    if (e.data.np === 'look') { A.saveNick(); closeStudio(); reload(); A.toast('디자인한 캐릭터를 입었어요!', 'ok'); } else if (e.data.np === 'lookClose') closeStudio();
+  });
+  window.addEventListener('storage', e => { if (A && e.key === 'nmpz:look') reload(); }); // 디자인 앱을 다른 창에서 열어 두고 보냈을 때
+
   // ---------- 고르는 것들 ----------
   const NAMES = {
     face: ['계란형', '둥근형', '각진형', '브이라인', '긴 얼굴', '볼살 통통', '하트형'], eye: ['또렷한 눈', '날렵한 눈', '가는 눈', '순한 눈', '고양이 눈', '동그란 눈', '왕눈이', '웃는 눈'],
@@ -123,7 +146,7 @@
     const nm = document.getElementById('nick'), nick = nm ? nm.value : A.S().nick;
     L.key = key;
     A.app.innerHTML = `<div class="lk" id="lk">
-      <div class="lk-top"><button class="back" data-lk="done">← ${L.first ? '첫 화면' : '돌아가기'}</button><b>${L.first ? '내 캐릭터 만들기' : '캐릭터 꾸미기'}</b><span></span></div>
+      <div class="lk-top"><button class="back" data-lk="done">← ${L.first ? '첫 화면' : '돌아가기'}</button><b>${L.first ? '내 캐릭터 만들기' : '캐릭터 꾸미기'}</b><span><button class="lk-studio" data-lk="studio">디자인 앱</button></span></div>
       <div class="lk-stage" style="background:${AV.BGS[me.bg][1]}">
         <div class="lk-av" id="lkAv">${stage(me, A.econ() && A.econ().myLook())}</div>
         <label class="lk-name"><input id="nick" maxlength="8" placeholder="이름을 적어 주세요" value="${A.esc(nick)}" autocomplete="off"><i>✏️</i></label>
@@ -147,7 +170,7 @@
   function takeBase(c) { // 이미 옷을 골랐으면 옷은 두고 얼굴만 바꾼다
     const p = AV.preset(c);
     if (dressed) { me.base = c; me.sex = p.sex; if (!AV.PHOTO_GLASS.includes(me.glass)) me.glass = 0; if (!PHOTO_EXPR.includes(me.expr)) me.expr = 0; return; }
-    const keep = {}; ['skin', 'face', 'hair', 'hcol', 'eye', 'ecol', 'brow', 'nose', 'lip', 'cheek', 'beard', 'pet', 'pet2'].forEach(k => { keep[k] = me[k]; });
+    const keep = {}; ['skin', 'face', 'hair', 'hcol', 'eye', 'ecol', 'brow', 'nose', 'lip', 'cheek', 'beard', 'pet', 'pet2', 'x'].forEach(k => { keep[k] = me[k]; });
     me = Object.assign(p, keep);
   }
   function takeNew(s) {
@@ -160,6 +183,7 @@
     const [w, k, i] = v.split(':');
     A.saveNick();
     if (w === 'done') { A.sfx()?.btn(); L.first = false; if (!A.store.get('look', null)) save(); A.close(L.back); return; }
+    if (w === 'studio') { A.sfx()?.btn(); openStudio(); return; }
     if (w === 'cat') { A.sfx()?.btn(); L.cat = k; render(true); return; }
     if (w === 'sub') { A.sfx()?.btn(); L.sub[L.cat] = k; render(true); return; }
     if (w === 'recs') { A.sfx()?.btn(); L.seed++; render(true); return; }
@@ -174,7 +198,7 @@
     else if (w === 'rand') change(() => { if (me.base === 5) { const r = AV.random(Math.random, null, usable); Object.assign(me, { skin: r.skin, ecol: r.ecol, tcol: [1, 14, 9, 0, 3, 7][r.tcol % 6], hatc: r.hatc, expr: r.expr, pose: r.pose, bg: r.bg, pet: r.pet || me.pet, pet2: r.pet2 }); } else randomAll(); });
     else if (w === 'set') {
       if (lockOf(k, +i)) return;
-      change(() => { me[k] = +i; if (k === 'sex' && AV.WOMH.includes(me.hair) !== !!me.sex) me.hair = me.sex ? 10 : 1; if (['top', 'bot', 'shoe', 'hat', 'glass', 'hand', 'back', 'neck', 'ear', 'tcol', 'bcol', 'scol', 'hatc'].includes(k)) dressed = true; });
+      change(() => { me[k] = +i; me.x = AV.unfree(me.x, k); if (k === 'sex' && AV.WOMH.includes(me.hair) !== !!me.sex) me.hair = me.sex ? 10 : 1; if (['top', 'bot', 'shoe', 'hat', 'glass', 'hand', 'back', 'neck', 'ear', 'tcol', 'bcol', 'scol', 'hatc'].includes(k)) dressed = true; });
     }
   }
   // 첫 화면·대기실에서 바로 표정/자세 넘기기
@@ -190,7 +214,8 @@
       A.app.addEventListener('click', e => { const b = e.target.closest('[data-lk]'); if (b && !b.disabled) { e.stopImmediatePropagation(); act(b.dataset.lk); } }, true);
       return load();
     },
-    render, stage, next, mine, syncAdmin,
+    render, stage, next, mine, syncAdmin, closeStudio,
+    lists: { NAMES, COLORS, COLN, BODY, LIPN, PHOTO_EXPR }, // 디자인 앱도 같은 목록을 쓴다
     open(back, first) { L.back = back; L.first = !!first; L.undo = []; if (first) { L.cat = 'who'; if (!me) me = A.S().char == null ? AV.make({ base: 4 }) : AV.preset(A.myChar()); if (!me.pet && !A.store.get('petGift', 0)) { me.pet = anyPet(); A.store.set('petGift', 1); } } const r = document.getElementById('lk'); if (r) r.remove(); },
     code: () => AV.enc(mine()), has: () => !!me
   };
