@@ -1,4 +1,4 @@
-// 캐릭터 그리기: 얼굴·머리·몸·옷·소품을 번호로 받아 SVG 로 그린다. (이미지 파일은 기본 캐릭터 네 명의 얼굴 faces/ 만 쓴다)
+// 캐릭터 그리기: 얼굴·머리·몸·옷·소품을 번호로 받아 SVG 로 그린다. (이미지 파일은 기본 캐릭터 네 명의 얼굴 faces/ 와 그림 옷 clothes/ 만 쓴다)
 // 모습은 칸마다 36진수 한 글자인 짧은 글(FIELDS 순서)로 저장하고 방에서도 그대로 주고받는다.
 (function (root) {
   'use strict';
@@ -285,9 +285,17 @@
 
   // 윗옷: [이름, 소매(0 없음·1 짧게·2 길게), 원피스 치마, 필요한 재산]
   const TOPS = [['기본 티', 1], ['줄무늬 티', 1], ['하트 티', 1], ['스마일 티', 1], ['민소매', 0], ['셔츠', 2], ['카라 티', 1], ['후드티', 2], ['니트', 2], ['가디건', 2], ['청재킷', 2], ['가죽 재킷', 2], ['야구점퍼', 2], ['패딩', 2],
-    ['멜빵', 1], ['교복', 2], ['축구복', 1], ['하와이안', 1], ['한복 저고리', 2], ['산타 옷', 2], ['원피스', 1, 1], ['땡땡이 원피스', 0, 1], ['한복 드레스', 2, 2], ['정장', 2], ['긴 코트', 2, 3], ['공주 드레스', 1, 2], ['임금님 옷', 2, 2], ['의사 가운', 2, 3], ['태권도복', 2]];
-  const TNEED = { 23: 1e7, 24: 1.5e7, 25: 2.5e7, 26: 2.5e7 };
+    ['멜빵', 1], ['교복', 2], ['축구복', 1], ['하와이안', 1], ['한복 저고리', 2], ['산타 옷', 2], ['원피스', 1, 1], ['땡땡이 원피스', 0, 1], ['한복 드레스', 2, 2], ['정장', 2], ['긴 코트', 2, 3], ['공주 드레스', 1, 2], ['임금님 옷', 2, 2], ['의사 가운', 2, 3], ['태권도복', 2], ['예쁜 원피스', 1, 1], ['명품 정장', 2], ['럭셔리 코트', 2]];
+  // 그림으로 된 옷: 번호 → [파일, 그림 너비, 그림 높이, 어깨 너비(그림 안), 소매 색, 바지와 신발까지 한 벌]. 얼굴과 팔은 그대로 두고 몸만 그림으로 덮는다
+  const PIC = { 29: ['dress', 180, 190, 103, '#ec7d7c', 0], 30: ['suit', 118, 191, 93, '#2b3560', 1], 31: ['coat', 105, 193, 84, '#d19a5e', 1] };
+  function picTop(k, G) {
+    const [f, iw, ih, sh, sc, set] = PIC[k], a = SH - 10, sx = (G.w * 2 + 3) / sh, w = iw * sx, h = set ? G.fy + 4 - a : G.wy + 32 + (G.fy - G.wy) * .22 - a;
+    const im = `<image href="clothes/${f}.webp" x="${(C - w / 2).toFixed(1)}" y="${a}" width="${w.toFixed(1)}" height="${h.toFixed(1)}" preserveAspectRatio="none"/>`;
+    return { body: set ? im : '', skirt: set ? '' : im, sleeve: TOPS[k][1], sc, cuff: k === 30 ? '#fff' : null, set };
+  }
+  const TNEED = { 23: 1e7, 24: 1.5e7, 25: 2.5e7, 26: 2.5e7, 29: 5e6, 30: 1e7, 31: 1.5e7 };
   function topSvg(o, G) {
+    if (PIC[o.top]) return picTop(o.top, G);
     const k = o.top, n = COL[o.tcol], c = k === 10 ? mix('#5f8fca', n, .25) : k === 19 ? '#d8313a' : k === 27 ? '#fbfcff' : k === 28 ? '#ffffff' : n, L = dk(c, .58), D = dk(c, .16), H = lt(c, .35);
     const { w, waist: q, hip, wy } = G, a = SH - 6, skirtK = TOPS[k][2] || 0, id = 't' + (++uid);
     const hem = skirtK ? wy : wy + 7, hq = q + (skirtK ? 0 : (hip - q) * .55) + 2;
@@ -558,7 +566,7 @@
     }
     const hg = x => x && !noHead ? g(`translate(${C * (1 - hs)},${(SH - 4) * (1 - hs)}) scale(${hs})`, x) : '';
     const item = o.hand ? handItem(o.hand, AR.x2, AR.y2) : '', itemOver = HANG.includes(o.hand);
-    const body = `<g transform="translate(0,${G.dy.toFixed(1)})">${def ? `<defs>${def}</defs>` : ''}${clipD}${opt.view === 'head' ? '' : backSvg(o.back, G) + (butler && opt.view !== 'body' ? butlerBack(o, G) : '')}${hg(back)}${legSvg(o, G, dress)}${neck}${T.skirt}${AL.up ? '' : arm(-1, AL)}${AR.up ? '' : (itemOver ? '' : item) + arm(1, AR) + (itemOver ? item : '')}${T.body}${neckSvg(o, G)}${hg(head)}${AL.up ? arm(-1, AL) : ''}${AR.up ? (itemOver ? '' : item) + arm(1, AR) + (itemOver ? item : '') : ''}</g>`;
+    const body = `<g transform="translate(0,${G.dy.toFixed(1)})">${def ? `<defs>${def}</defs>` : ''}${clipD}${opt.view === 'head' ? '' : backSvg(o.back, G) + (butler && opt.view !== 'body' ? butlerBack(o, G) : '')}${hg(back)}${T.set ? '' : legSvg(o, G, dress)}${neck}${T.skirt}${AL.up ? '' : arm(-1, AL)}${AR.up ? '' : (itemOver ? '' : item) + arm(1, AR) + (itemOver ? item : '')}${T.body}${neckSvg(o, G)}${hg(head)}${AL.up ? arm(-1, AL) : ''}${AR.up ? (itemOver ? '' : item) + arm(1, AR) + (itemOver ? item : '') : ''}</g>`;
     const top = G.dy + (SH - 4) * (1 - hs);
     const vb = opt.view === 'face' ? `12 ${(top - 18).toFixed(0)} 236 236` : opt.view === 'body' ? `50 ${(G.dy + SH - 14).toFixed(0)} 160 ${(G.fy - SH + 24).toFixed(0)}` : opt.view === 'hat' ? `6 ${(top - 56).toFixed(0)} 248 248` : opt.view === 'top' ? `62 ${(G.dy + SH - 22).toFixed(0)} 136 112` : opt.view === 'bust' ? `4 ${(top - 40).toFixed(0)} 252 ${(G.dy + G.wy - top + 58).toFixed(0)}` : opt.view === 'stand' ? '34 -14 192 398' : '0 -46 260 432';
     const small = opt.view && opt.view !== 'full' && opt.view !== 'stand', shadow = small ? '' : el(C, 374, 62, 8, '#1a1030', '', 0, 'opacity=".16"') + [[o.pet, 1], [o.pet2, -1]].map(v => v[0] ? el(C + v[1] * 93, 375, 31, 5.5, '#1a1030', '', 0, 'opacity=".16"') : '').join('');
@@ -578,6 +586,6 @@
     return cpuMemo[key] = o;
   }
 
-  root.AV = { cpu, FIELDS, COUNT, COL, SKIN, HCOL, ECOL, LIP, HAIR, EXPR, POSE, TOPS, NEED, BOTS, SHOES, HATS, GLASS, PHOTO_GLASS, EARS, NECKS, HANDS, BACKS, PETS, BGS, FUR, CATEYE, BUTLER, MENH, WOMH, make, enc, dec, preset, random, svg, EX };
+  root.AV = { cpu, FIELDS, COUNT, COL, SKIN, HCOL, ECOL, LIP, HAIR, EXPR, POSE, TOPS, PIC, NEED, BOTS, SHOES, HATS, GLASS, PHOTO_GLASS, EARS, NECKS, HANDS, BACKS, PETS, BGS, FUR, CATEYE, BUTLER, MENH, WOMH, make, enc, dec, preset, random, svg, EX };
   if (typeof module !== 'undefined') module.exports = root.AV;
 })(typeof window !== 'undefined' ? window : globalThis);

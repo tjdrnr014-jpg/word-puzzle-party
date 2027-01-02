@@ -90,7 +90,9 @@
     if (cat === 'body') return `<div class="lk-rows">${me.base === 4 ? seg('sex', '성별', ['남자', '여자']) : ''}${BODY.map(b => seg(...b)).join('')}</div>`;
     const subs = me.base === 5 && cat === 'deco' ? SUBS.deco.filter(s => ['glass', 'hand', 'back'].includes(s[0])) : SUBS[cat], [k, , ck, view] = subs.find(s => s[0] === L.sub[cat]) || subs[0];
     const chips = subs.length > 1 ? `<div class="lk-subs">${subs.map(s => `<button class="${s[0] === k ? 'on' : ''}" data-lk="sub:${s[0]}">${s[1]}</button>`).join('')}</div>` : '';
-    const cols = ck ? `<div class="lk-cols" role="group" aria-label="${COLN[ck]}">${COLORS[ck].map((c, i) => `<button class="${me[ck] === i ? 'on' : ''}" style="--c:${c}" data-lk="set:${ck}:${i}" aria-label="${COLN[ck]} ${i + 1}"></button>`).join('')}</div>` : '';
+    const pic = AV.PIC[me.top]; // 그림 옷은 한 벌이라 아래옷(과 신발)을 따로 고르지 않는다
+    if (pic && (k === 'bot' || k === 'shoe' && pic[5])) return `${chips}<div class="lk-ask"><p>'${NAMES.top[me.top]}'에는 ${pic[5] ? '바지와 신발까지' : '치마까지'} 들어 있어요.<br>윗옷을 바꾸면 따로 고를 수 있어요.</p></div>`;
+    const cols = ck && !(k === 'top' && pic) ? `<div class="lk-cols" role="group" aria-label="${COLN[ck]}">${COLORS[ck].map((c, i) => `<button class="${me[ck] === i ? 'on' : ''}" style="--c:${c}" data-lk="set:${ck}:${i}" aria-label="${COLN[ck]} ${i + 1}"></button>`).join('')}</div>` : '';
     let body;
     if (view === 'econ') {
       const E = A.econ(), m = E ? E.me() : null;
@@ -101,7 +103,7 @@
       if (me.base < 4 && k === 'expr') ids = PHOTO_EXPR;
       if (me.base < 4 && k === 'glass') ids = AV.PHOTO_GLASS;
       if (k === 'hair') ids.sort((a, z) => (AV.WOMH.includes(z) === !!me.sex) - (AV.WOMH.includes(a) === !!me.sex) || a - z);
-      if (k === 'top' && me.sex) ids.sort((a, z) => [20, 21, 22, 25].includes(z) - [20, 21, 22, 25].includes(a) || a - z);
+      if (k === 'top') { const w = i => (AV.PIC[i] ? 2 : 0) + (me.sex && [20, 21, 22, 25].includes(i) ? 1 : 0); ids.sort((a, z) => w(z) - w(a) || a - z); } // 그림 옷을 맨 앞에
       body = ids.map(i => {
         const lock = lockOf(k, i), t = Object.assign({}, me, { [k]: i }), nm = k === 'lip' ? LIPN[i] : NAMES[k][i];
         if (k === 'hand' || k === 'back') { t.pet = t.pet2 = 0; }
