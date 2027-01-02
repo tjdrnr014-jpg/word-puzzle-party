@@ -1,4 +1,4 @@
-// 캐릭터 디자인 앱. 그림은 avatar.js, 고르는 목록은 look.js 의 것을 게임과 함께 쓴다.
+// 캐릭터 디자인 앱 (컴퓨터 전용). 그림은 avatar.js, 고르는 목록은 look.js 의 것을 게임과 함께 쓴다.
 // 게임과 같은 주소에 있어서 저장 칸 'nmpz:look' 에 쓰면 게임 캐릭터가 바로 바뀐다. 게임 안에서는 look.js 가 이 화면을 띄운다.
 (function () {
   'use strict';
@@ -8,6 +8,12 @@
     get(k, d) { try { const v = localStorage.getItem('nmpz:' + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
     set(k, v) { try { localStorage.setItem('nmpz:' + k, JSON.stringify(v)); return true; } catch { return false; } }
   };
+  // 휴대폰과 태블릿에서는 안내만 보여 준다
+  if (!window.LookUI.isPC()) {
+    app.className = 'phone';
+    app.innerHTML = `<div>${AV.svg(AV.make({ base: 4, sex: 0, top: 0, tcol: 8, pose: 4, expr: 14 }), { view: 'stand' })}<h1>컴퓨터에서 열어 주세요</h1><p>캐릭터 디자인 앱은 컴퓨터용이에요. 컴퓨터에서 만든 캐릭터는 휴대폰 게임의 <b>꾸미기 → PC에서 받기</b>로 가져올 수 있어요.</p>${DEMO ? '' : '<a class="go" href="./">게임으로 가기</a>'}</div>`;
+    return;
+  }
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const won = n => n >= 1e8 ? n / 1e8 + '억' : Math.floor(n / 1e4) + '만';
 
@@ -15,8 +21,7 @@
   const econ = store.get('econ:v1', null), maxMoney = econ && econ.me && +econ.me.maxMoney || 0;
   const lockOf = (k, i) => { const n = AV.NEED[k] && AV.NEED[k][i]; return n && n > maxMoney ? n : 0; };
   const fresh = s => AV.make({ base: 4, sex: s, hair: s ? 10 : 1, lip: s ? 1 : 0, expr: 14, pet: 0 });
-  // 아직 못 쓰는 물건과 관리자 모습은 뺀다 (코드로 불러왔을 때)
-  function allow(o) { o = AV.make(o); if (o.base === 5) o = Object.assign(fresh(0), { pet: o.pet, pet2: o.pet2 }); for (const k in AV.NEED) if (lockOf(k, o[k])) o[k] = 0; return o; }
+  const allow = o => window.LookUI.allow(o, maxMoney);
   const game = () => { const s = store.get('look', null); return s && s.a || ''; };
   let me, undo = [], redo = [];
   { const d = store.get('studio', null), g = game(); me = allow(d && d.from === g && AV.dec(d.a) || AV.dec(g) || (DEMO ? demo() : fresh(0))); }
@@ -94,7 +99,7 @@
       <div class="side"><div class="pal">${AV.ART.map((c, i) => i ? `<button class="${U.tool !== 'era' && U.col === i ? 'on' : ''}" style="--c:${c}" data-a="col:${i}" aria-label="색 ${i}"></button>` : '').join('')}</div>
       <div class="tools">${[['pen', '펜'], ['fill', '채우기'], ['era', '지우개']].map(t => `<button class="${U.tool === t[0] ? 'on' : ''}" data-a="tool:${t[0]}">${t[1]}</button>`).join('')}<button class="${U.mirror ? 'on' : ''}" data-a="mirror" aria-pressed="${U.mirror}">좌우 똑같이</button><button data-a="wipe">모두 지우기</button></div></div></div>
       <div class="row"><b>무늬 자리</b><div class="seg">${['가슴에 작게', '가슴에 크게', '옷 전체'].map((t, i) => `<button class="${m === i ? 'on' : ''}" data-a="mode:${i}">${t}</button>`).join('')}</div></div>
-      <div class="row"><b>견본</b><label class="photo">사진으로 만들기<input type="file" id="photo" accept="image/*"></label></div>
+      <div class="row"><b>견본</b><small>펜 B · 채우기 G · 지우개 E 또는 오른쪽 단추 · 되돌리기 Ctrl+Z</small><label class="photo">사진으로 만들기<input type="file" id="photo" accept="image/*"></label></div>
       <div class="grid five">${SAMPLE.map((s, i) => `<button class="it" data-a="sample:${i}">${thumb(s[1])}<small>${s[0]}</small></button>`).join('')}</div>`;
   }
   function paintPad() {
@@ -105,12 +110,12 @@
     if (U.mirror) { g.strokeStyle = '#2f6fed'; g.lineWidth = 2; g.setLineDash([6, 6]); g.beginPath(); g.moveTo(160, 0); g.lineTo(160, 320); g.stroke(); g.setLineDash([]); g.lineWidth = 1; }
   }
   const spot = e => { const r = e.target.getBoundingClientRect(), x = Math.floor((e.clientX - r.left) / r.width * 16), y = Math.floor((e.clientY - r.top) / r.height * 16); return x < 0 || y < 0 || x > 15 || y > 15 ? null : [x, y]; };
-  const dot = (x, y) => { const c = U.tool === 'era' ? 0 : U.col; px[y * 16 + x] = c; if (U.mirror) px[y * 16 + 15 - x] = c; };
+  const dot = (x, y) => { const c = rub || U.tool === 'era' ? 0 : U.col; px[y * 16 + x] = c; if (U.mirror) px[y * 16 + 15 - x] = c; };
   function pour(x, y) { const from = px[y * 16 + x], to = U.col; if (from === to) return; const q = [[x, y]]; while (q.length) { const [a, b] = q.pop(); if (a < 0 || b < 0 || a > 15 || b > 15 || px[b * 16 + a] !== from) continue; px[b * 16 + a] = to; q.push([a + 1, b], [a - 1, b], [a, b + 1], [a, b - 1]); } }
-  let pen = null;
+  let pen = null, rub = false;
   function padDown(e) {
-    const s = spot(e); if (!s) return; e.preventDefault(); mark();
-    if (U.tool === 'fill') { pour(...s); if (U.mirror) pour(15 - s[0], s[1]); }
+    const s = spot(e); if (!s) return; e.preventDefault(); mark(); rub = e.button === 2; // 마우스 오른쪽 단추는 지우개
+    if (U.tool === 'fill' && !rub) { pour(...s); if (U.mirror) pour(15 - s[0], s[1]); }
     else { dot(...s); pen = s; try { e.target.setPointerCapture(e.pointerId); } catch {} }
     paintPad(); wear();
   }
@@ -139,7 +144,7 @@
     const l = bag();
     return `<div class="row"><b>보관함</b><button class="mini" data-a="stash">지금 캐릭터 보관하기</button></div>
       ${l.length ? `<div class="grid bag">${l.map((x, i) => `<div class="it${x.a === AV.enc(me) ? ' on' : ''}"><button data-a="wear:${i}" aria-label="${esc(x.n)} 꺼내기">${AV.svg(AV.dec(x.a), { view: 'stand', solo: 1 })}</button><input id="bag-${i}" data-name="${i}" maxlength="10" value="${esc(x.n)}" aria-label="이름"><button class="del" data-a="drop:${i}">${U.ask === i ? '정말 지우기' : '지우기'}</button></div>`).join('')}</div>` : '<p class="note">아직 보관한 캐릭터가 없어요. 마음에 드는 모습을 30개까지 모아 두고 바꿔 입을 수 있어요.</p>'}
-      <div class="row"><b>다른 기기로 옮기기</b></div>
+      <div class="row"><b>캐릭터 코드로 옮기기</b></div>
       <div class="code"><input id="code" value="" placeholder="캐릭터 코드를 붙여 넣어 주세요" autocomplete="off" aria-label="캐릭터 코드"><button class="mini" data-a="load">불러오기</button><button class="mini" data-a="copy">내 코드 복사</button></div>`;
   }
 
@@ -174,11 +179,11 @@
   let lastKey = '';
   function render() {
     if (!document.getElementById('av')) {
-      app.innerHTML = `<header>${IN ? '<button data-a="close">← 게임으로</button>' : DEMO ? '<span></span>' : '<a href="./">← 게임으로</a>'}<h1>캐릭터 디자인</h1><button data-a="png">그림 저장</button></header>
+      app.innerHTML = `<header>${IN ? '<button data-a="close">← 게임으로</button>' : DEMO ? '<span></span>' : '<a href="./">← 게임으로</a>'}<h1>캐릭터 디자인</h1><div><button id="install" data-a="install" hidden>컴퓨터에 설치</button><button data-a="png">그림 저장</button></div></header>
         <section class="stage"><div id="room"><div id="av"></div></div>
           <div class="views" role="group" aria-label="보는 방법">${[['full', '전신'], ['face', '얼굴'], ['game', '게임에서']].map(v => `<button data-a="view:${v[0]}">${v[1]}</button>`).join('')}</div>
           <div class="acts"><button id="undo" data-a="undo">되돌리기</button><button id="redo" data-a="redo">다시 하기</button><button data-a="rand">랜덤</button></div></section>
-        <section class="work"><nav>${TABS.map(t => `<button data-a="tab:${t[0]}">${t[1]}</button>`).join('')}</nav><div id="body"></div><footer><button data-a="stash">보관하기</button><button id="send" class="go" data-a="send"></button></footer></section><div id="dlg" hidden></div>`;
+        <section class="work"><nav>${TABS.map(t => `<button data-a="tab:${t[0]}">${t[1]}</button>`).join('')}</nav><div id="body"></div><footer><button data-a="stash">보관하기</button><button data-a="phone">휴대폰으로 보내기</button><button id="send" class="go" data-a="send"></button></footer></section><div id="dlg" hidden></div>`;
     }
     const b = document.getElementById('body'), key = U.tab + (U.sub[U.tab] || ''), top = key === lastKey ? b.scrollTop : 0, chip = b.querySelector('.chips'), cx = chip && key.startsWith(U.tab) ? chip.scrollLeft : 0, cols = [...b.querySelectorAll('.cols')].map(x => x.scrollLeft);
     b.innerHTML = body(); b.scrollTop = top;
@@ -187,6 +192,7 @@
     lastKey = key; app.dataset.tab = U.tab;
     app.querySelectorAll('nav button').forEach(x => x.classList.toggle('on', x.dataset.a === 'tab:' + U.tab)); near(app.querySelector('nav'));
     app.querySelectorAll('.views button').forEach(x => { const on = x.dataset.a === 'view:' + U.view; x.classList.toggle('on', on); x.setAttribute('aria-pressed', on); });
+    document.getElementById('install').hidden = !setup;
     stage(); paintPad();
   }
   const near = l => { const o = l.querySelector('.on'); if (o && (o.offsetLeft - l.offsetLeft < l.scrollLeft || o.offsetLeft - l.offsetLeft + o.offsetWidth > l.scrollLeft + l.clientWidth)) l.scrollLeft = o.offsetLeft - l.offsetLeft - l.clientWidth / 2 + o.offsetWidth / 2; };
@@ -205,8 +211,27 @@
   async function showPng() {
     let u; try { u = await png(); } catch { say('그림을 만들지 못했어요. 다시 눌러 주세요.'); return; }
     const d = document.getElementById('dlg'); d.hidden = false;
-    d.innerHTML = `<div role="dialog" aria-label="그림 저장"><img src="${u}" alt="내 캐릭터"><p>배경이 투명한 그림이에요.${DEMO ? ' 그림을 길게 누르거나 오른쪽 단추로 눌러 저장해 주세요.' : ' 저장이 안 되면 그림을 길게 눌러 주세요.'}</p><div><button data-a="shut">닫기</button>${DEMO ? '' : `<a class="go" href="${u}" download="my-character.png">저장하기</a>`}</div></div>`;
+    d.innerHTML = `<div role="dialog" aria-label="그림 저장"><img src="${u}" alt="내 캐릭터"><p>배경이 투명한 그림이에요.${DEMO ? ' 그림을 마우스 오른쪽 단추로 눌러 저장해 주세요.' : ''}</p><div><button data-a="shut">닫기</button>${DEMO ? '' : `<a class="go" href="${u}" download="my-character.png">저장하기</a>`}</div></div>`;
   }
+
+  // ---------- 휴대폰으로 보내기 (look-send.js) ----------
+  let gift = null, turn = 0;
+  function shut() { turn++; if (gift) { gift.stop(); gift = null; } const d = document.getElementById('dlg'); if (d) d.hidden = true; }
+  async function toPhone() {
+    shut(); const my = turn, d = document.getElementById('dlg');
+    const box = h => { d.hidden = false; d.innerHTML = `<div role="dialog" aria-label="휴대폰으로 보내기"><h2>휴대폰으로 보내기</h2>${h}</div>`; };
+    const STEP = '<ol><li>휴대폰에서 게임을 열고 <b>꾸미기</b>를 눌러요.</li><li>오른쪽 위 <b>PC에서 받기</b>를 눌러요.</li><li>이 숫자를 적으면 캐릭터가 바뀌어요.</li></ol>', CLOSE = '<button data-a="shut">닫기</button>';
+    if (DEMO) { box(`<strong class="num">123 456</strong>${STEP}<p>체험판이라 이 숫자는 보기예요.</p><div>${CLOSE}</div>`); return; }
+    box(`<p>숫자를 만드는 중…</p><div>${CLOSE}</div>`);
+    try {
+      const g = await window.LookSend.give(AV.enc(me), ok => { if (my !== turn) return; gift = null; box(ok ? `<p class="big">휴대폰에서 받았어요!</p><div>${CLOSE}</div>` : `<p>10분이 지나서 숫자를 쓸 수 없어요.</p><div>${CLOSE}<button class="go" data-a="phone">새 숫자 받기</button></div>`); });
+      if (my !== turn) { g.stop(); return; }
+      gift = g; box(`<strong class="num">${g.n.slice(0, 3)} ${g.n.slice(3)}</strong>${STEP}<p>숫자는 10분 동안, 이 창을 닫기 전까지 쓸 수 있어요.</p><div>${CLOSE}</div>`);
+    } catch (e) { console.warn('look', e.message); if (my === turn) box(`<p>연결하지 못했어요. 인터넷을 확인하고 다시 눌러 주세요.</p><div>${CLOSE}<button class="go" data-a="phone">다시 하기</button></div>`); }
+  }
+  // 컴퓨터 바탕화면에 앱으로 설치 (크롬, 엣지)
+  let setup = null;
+  addEventListener('beforeinstallprompt', e => { e.preventDefault(); if (IN) return; setup = e; const b = document.getElementById('install'); if (b) b.hidden = false; });
 
   // ---------- 누르기 ----------
   function stash() {
@@ -229,6 +254,8 @@
   function act(v) {
     const [w, k, i] = v.split(':');
     if (w !== 'drop') U.ask = -1;
+    if (w === 'phone') { toPhone(); return; }
+    if (w === 'install') { setup?.prompt(); setup = null; render(); return; }
     if (w === 'tab') { U.tab = k; if (k === 'draw' || k === 'wear' || k === 'body') { if (U.view === 'face') U.view = 'full'; } else if (k === 'face' || k === 'hair') { if (U.view === 'full') U.view = 'face'; } render(); }
     else if (w === 'sub') { U.sub[U.tab] = k; render(); }
     else if (w === 'view') { U.view = k; render(); }
@@ -249,15 +276,18 @@
     else if (w === 'stash') stash();
     else if (w === 'wear') { const x = bag()[+k]; if (x) change(() => { me = allow(AV.dec(x.a)); px = artOf(); }); }
     else if (w === 'drop') { if (U.ask !== +k) { U.ask = +k; render(); return; } U.ask = -1; const l = bag(); l.splice(+k, 1); store.set('looks', l); render(); }
-    else if (w === 'copy') { const c = AV.enc(me); Promise.resolve().then(() => navigator.clipboard.writeText(c)).then(() => say('캐릭터 코드를 복사했어요'), () => { const e = document.getElementById('code'); e.value = c; e.select(); say('코드를 길게 눌러 복사해 주세요'); }); }
+    else if (w === 'copy') { const c = AV.enc(me); Promise.resolve().then(() => navigator.clipboard.writeText(c)).then(() => say('캐릭터 코드를 복사했어요'), () => { const e = document.getElementById('code'); e.value = c; e.select(); say('Ctrl+C를 눌러 복사해 주세요'); }); }
     else if (w === 'load') { const o = AV.dec(document.getElementById('code').value.trim()); if (!o) { say('코드가 맞지 않아요. 처음부터 끝까지 복사했는지 봐 주세요.'); return; } const a = allow(o), cut = AV.enc(a) !== AV.enc(o); change(() => { me = a; px = artOf(); }); say(cut ? '불러왔어요. 아직 못 쓰는 물건은 뺐어요.' : '코드로 불러왔어요'); }
     else if (w === 'png') showPng();
-    else if (w === 'shut') document.getElementById('dlg').hidden = true;
+    else if (w === 'shut') shut();
     else if (w === 'send') send();
     else if (w === 'close') window.parent.postMessage({ np: 'lookClose' }, location.origin);
   }
-  app.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b && !b.disabled) act(b.dataset.a); else if (e.target.id === 'dlg') e.target.hidden = true; });
+  app.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b && !b.disabled) act(b.dataset.a); else if (e.target.id === 'dlg') shut(); });
   // 밀대와 색 고르기: 움직이는 동안은 그림만 바꾸고, 놓으면 목록까지 다시 그린다
+  app.addEventListener('contextmenu', e => { if (e.target.id === 'pad') e.preventDefault(); });
+  app.addEventListener('dragover', e => e.preventDefault());
+  app.addEventListener('drop', e => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f && U.tab === 'draw') fromPhoto(f); }); // 사진 끌어다 놓기
   let live = false;
   app.addEventListener('input', e => {
     const t = e.target, d = t.dataset;
@@ -276,8 +306,10 @@
   app.addEventListener('pointermove', e => { if (e.target.id === 'pad') padMove(e); });
   for (const x of ['pointerup', 'pointercancel']) app.addEventListener(x, () => { if (pen || U.tab === 'draw') { pen = null; keep(); } });
   addEventListener('keydown', e => {
-    if (e.key === 'Escape') document.getElementById('dlg').hidden = true;
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !/text/.test(e.target.type || '')) { e.preventDefault(); e.shiftKey ? jump(redo, undo) : jump(undo, redo); }
+    const text = /^(text|)$/.test(e.target.type || '') && e.target.tagName === 'INPUT';
+    if (e.key === 'Escape') shut();
+    if (U.tab === 'draw' && !text && !e.ctrlKey && !e.metaKey && !e.altKey) { const t = { b: 'pen', g: 'fill', e: 'era' }[e.key.toLowerCase()] || { KeyB: 'pen', KeyG: 'fill', KeyE: 'era' }[e.code]; if (t) act('tool:' + t); } // 한글 자판이어도 되게 자리로도 본다
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !text) { e.preventDefault(); e.shiftKey ? jump(redo, undo) : jump(undo, redo); }
   });
   addEventListener('storage', e => { if (e.key === 'nmpz:look') stage(); });
 

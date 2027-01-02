@@ -40,13 +40,46 @@
 
   // ---------- 캐릭터 디자인 앱 (character.html) ----------
   // 게임 위에 그대로 띄워서 방에 있어도 나가지지 않는다. 디자인 앱이 저장 칸 'look' 에 쓰고 알려 주면 다시 읽는다
+  // 디자인 앱은 컴퓨터에서만 연다. 휴대폰과 태블릿에서는 컴퓨터가 보여 주는 숫자로 받는다 (look-send.js)
+  const isPC = () => !/Android|iPhone|iPad|iPod|Mobile|KAKAOTALK/i.test(navigator.userAgent) && !(/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+  // 아직 못 쓰는 물건과 관리자 모습은 뺀다 (다른 기기에서 가져왔을 때)
+  function allow(o, max) {
+    o = AV.make(o); if (o.base === 5) o = AV.make({ base: 4, pet: o.pet, pet2: o.pet2 });
+    for (const k in AV.NEED) if (AV.NEED[k][o[k]] > max) o[k] = 0;
+    return o;
+  }
+  const getBox = () => document.getElementById('lkGet');
+  function openGet() {
+    if (getBox()) return;
+    const d = document.createElement('div'); d.id = 'lkGet'; d.className = 'modal';
+    d.innerHTML = `<form class="res" role="dialog" aria-label="컴퓨터에서 받기"><h2>컴퓨터에서 받기</h2><p class="sub">컴퓨터에서 게임을 열고 <b>꾸미기 → 디자인 앱</b>에서 캐릭터를 만든 다음, <b>휴대폰으로 보내기</b>를 눌러 나온 숫자 6개를 적어 주세요.</p>
+      <input id="lkNum" inputmode="numeric" autocomplete="one-time-code" maxlength="7" placeholder="숫자 6개" aria-label="숫자 6개"><p class="lk-msg" role="alert"></p><div class="btns"><button type="button" class="btn ghost" id="lkGetX">닫기</button><button class="btn" id="lkGetGo">받기</button></div></form>`;
+    document.body.appendChild(d);
+    const say = t => { d.querySelector('.lk-msg').textContent = t; }, go = d.querySelector('#lkGetGo'), inp = d.querySelector('#lkNum');
+    d.querySelector('#lkGetX').onclick = closeGet;
+    d.querySelector('form').onsubmit = async e => {
+      e.preventDefault(); const n = inp.value.replace(/\D/g, ''); if (go.disabled) return;
+      if (n.length !== 6) return say('숫자 6개를 모두 적어 주세요.');
+      go.disabled = true; say('받는 중…');
+      try {
+        const code = await window.LookSend.take(n);
+        if (!d.isConnected) return;
+        if (!code) { go.disabled = false; return say('숫자가 맞지 않거나 시간이 지났어요. 컴퓨터에 나온 숫자를 다시 봐 주세요.'); }
+        const o = AV.dec(code), a = allow(o, maxMoney()), cut = AV.enc(a) !== AV.enc(o);
+        A.saveNick(); change(() => { me = a; dressed = true; }); window.LookSend.done(n); closeGet();
+        A.toast(cut ? '캐릭터를 받았어요. 이 기기에서 아직 못 쓰는 물건은 뺐어요.' : '컴퓨터에서 만든 캐릭터를 입었어요!', 'ok');
+      } catch (err) { console.warn('look', err.message); go.disabled = false; say('연결하지 못했어요. 인터넷을 확인하고 다시 눌러 주세요.'); }
+    };
+    inp.focus();
+  }
+  function closeGet() { const d = getBox(); if (!d) return false; d.remove(); return true; }
   const studio = () => document.getElementById('lkStudio');
   function openStudio() {
     if (studio()) return;
     if (me) save();
     const f = document.createElement('iframe'); f.id = 'lkStudio'; f.title = '캐릭터 디자인'; f.src = 'character.html?in=game'; document.body.appendChild(f);
   }
-  function closeStudio() { const f = studio(); if (!f) return false; f.remove(); return true; }
+  function closeStudio() { if (closeGet()) return true; const f = studio(); if (!f) return false; f.remove(); return true; }
   function reload() {
     const s = A.store.get('look', null), n = s && AV.dec(s.a);
     if (!n || me && AV.enc(n) === AV.enc(me)) return;
@@ -146,7 +179,7 @@
     const nm = document.getElementById('nick'), nick = nm ? nm.value : A.S().nick;
     L.key = key;
     A.app.innerHTML = `<div class="lk" id="lk">
-      <div class="lk-top"><button class="back" data-lk="done">← ${L.first ? '첫 화면' : '돌아가기'}</button><b>${L.first ? '내 캐릭터 만들기' : '캐릭터 꾸미기'}</b><span><button class="lk-studio" data-lk="studio">디자인 앱</button></span></div>
+      <div class="lk-top"><button class="back" data-lk="done">← ${L.first ? '첫 화면' : '돌아가기'}</button><b>${L.first ? '내 캐릭터 만들기' : '캐릭터 꾸미기'}</b><span><button class="lk-studio" data-lk="studio">${isPC() ? '디자인 앱' : 'PC에서 받기'}</button></span></div>
       <div class="lk-stage" style="background:${AV.BGS[me.bg][1]}">
         <div class="lk-av" id="lkAv">${stage(me, A.econ() && A.econ().myLook())}</div>
         <label class="lk-name"><input id="nick" maxlength="8" placeholder="이름을 적어 주세요" value="${A.esc(nick)}" autocomplete="off"><i>✏️</i></label>
@@ -183,7 +216,7 @@
     const [w, k, i] = v.split(':');
     A.saveNick();
     if (w === 'done') { A.sfx()?.btn(); L.first = false; if (!A.store.get('look', null)) save(); A.close(L.back); return; }
-    if (w === 'studio') { A.sfx()?.btn(); openStudio(); return; }
+    if (w === 'studio') { A.sfx()?.btn(); isPC() ? openStudio() : openGet(); return; }
     if (w === 'cat') { A.sfx()?.btn(); L.cat = k; render(true); return; }
     if (w === 'sub') { A.sfx()?.btn(); L.sub[L.cat] = k; render(true); return; }
     if (w === 'recs') { A.sfx()?.btn(); L.seed++; render(true); return; }
@@ -214,7 +247,7 @@
       A.app.addEventListener('click', e => { const b = e.target.closest('[data-lk]'); if (b && !b.disabled) { e.stopImmediatePropagation(); act(b.dataset.lk); } }, true);
       return load();
     },
-    render, stage, next, mine, syncAdmin, closeStudio,
+    render, stage, next, mine, syncAdmin, closeStudio, isPC, allow,
     lists: { NAMES, COLORS, COLN, BODY, LIPN, PHOTO_EXPR }, // 디자인 앱도 같은 목록을 쓴다
     open(back, first) { L.back = back; L.first = !!first; L.undo = []; if (first) { L.cat = 'who'; if (!me) me = A.S().char == null ? AV.make({ base: 4 }) : AV.preset(A.myChar()); if (!me.pet && !A.store.get('petGift', 0)) { me.pet = anyPet(); A.store.set('petGift', 1); } } const r = document.getElementById('lk'); if (r) r.remove(); },
     code: () => AV.enc(mine()), has: () => !!me

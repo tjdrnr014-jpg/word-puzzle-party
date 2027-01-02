@@ -1,5 +1,6 @@
-/* 캐릭터 디자인 앱 (character.html) */
+/* 캐릭터 디자인 앱 (character.html, 컴퓨터 전용) */
 :root{color-scheme:light;--ink:#18203f;--sub:#5c6488;--gold:#ffd23f;--blue:#2f6fed;--line:#dbe0f0}
+[hidden]{display:none!important}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 html,body{height:100%}
 body{margin:0;background:var(--gold);color:var(--ink);font:16px/1.5 "Gowun Dodum",system-ui,sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none;word-break:keep-all}
@@ -95,19 +96,24 @@ footer button{min-height:52px;border-radius:16px;font-size:18px;padding:0 18px;b
 #toast{position:fixed;left:50%;bottom:90px;transform:translate(-50%,16px);background:var(--ink);color:#fff;border-radius:16px;padding:10px 18px;font:16px/1.4 "Jua",sans-serif;opacity:0;pointer-events:none;transition:.2s;max-width:calc(100% - 32px);width:max-content;text-align:center;z-index:9}
 #toast.on{opacity:1;transform:translate(-50%,0)}
 
-@media(max-width:899px){#app[data-tab=draw]{grid-template-rows:auto 32% minmax(0,1fr)}}
-@media(min-width:900px){
-  #app{grid-template:auto minmax(0,1fr)/minmax(320px,5fr) minmax(0,7fr);padding:0 20px 20px;gap:0 20px}
-  header{grid-column:1/-1;padding:10px 0}header h1{font-size:28px}
-  .stage{padding:0}.work{border-radius:26px}
-  .av.full{padding:60px 0 24px}.av.full .av-svg{max-height:640px}.av.face .av-svg{width:min(88%,520px);height:auto}
-  .av.game{padding:70px 24px 20px}.g-cards{flex:0 1 300px}
-  .stage:has(.game) .acts{display:flex}
-  .views,.acts{top:16px;flex-direction:row}.views{left:20px}.acts{right:auto;left:20px;top:auto;bottom:18px}
-  #body{padding:16px 20px 20px}.chips{margin:0 0 14px;padding:0;flex-wrap:wrap}.cols{flex-wrap:wrap}
-  .grid{grid-template-columns:repeat(auto-fill,minmax(104px,1fr))}.grid.five{grid-template-columns:repeat(auto-fill,minmax(84px,1fr))}
-  .draw{grid-template-columns:minmax(0,380px) minmax(200px,280px)}footer{padding:14px 20px}
-}
-/* 가로로 눕힌 휴대폰 */
-@media(max-width:899px) and (orientation:landscape) and (max-height:520px){#app,#app[data-tab=draw]{grid-template:auto minmax(0,1fr)/40% minmax(0,1fr)}header{grid-column:1/-1;padding:0 12px}.work{border-radius:20px 0 0 0}nav button{min-height:40px}footer{padding:6px 12px}footer button{min-height:42px}}
+/* 컴퓨터 화면 배치 */
+#app{grid-template:auto minmax(0,1fr)/minmax(270px,5fr) minmax(0,7fr);padding:0 20px 20px;gap:0 20px}
+header{grid-column:1/-1;padding:10px 0}header h1{font-size:28px}
+.stage{padding:0}.work{border-radius:26px}
+.av.full{padding:60px 0 24px}.av.full .av-svg{max-height:640px}.av.face .av-svg{width:min(88%,520px);height:auto}
+.av.game{padding:70px 24px 20px}.g-cards{flex:0 1 300px}
+.stage:has(.game) .acts{display:flex}
+.views,.acts{top:16px;flex-direction:row}.views{left:20px}.acts{right:auto;left:20px;top:auto;bottom:18px}
+#body{padding:16px 20px 20px}.chips{margin:0 0 14px;padding:0;flex-wrap:wrap}.cols{flex-wrap:wrap}
+.grid{grid-template-columns:repeat(auto-fill,minmax(104px,1fr))}.grid.five{grid-template-columns:repeat(auto-fill,minmax(84px,1fr))}
+.draw{grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);max-width:680px}footer{padding:14px 20px}
+#app{min-width:700px}body{overflow:auto hidden}
+button:hover:not(:disabled),header a:hover,.it:hover{filter:brightness(.96)}.it:hover{border-color:#b9c6ea}.it.on:hover{border-color:var(--blue)}
+header>div{display:flex;gap:18px}.row small{color:var(--sub);font-size:14px}
+#dlg h2{margin:4px 0 8px;font:400 25px/1.2 "Jua",sans-serif}#dlg ol{text-align:left;margin:10px 0;padding-left:24px}#dlg .big{font:22px "Jua"}#dlg>div{width:min(400px,100%)}
+.num{display:block;font:400 54px/1.3 "Jua",sans-serif;background:#fff4c9;border-radius:16px;letter-spacing:2px;user-select:text}
+@media(max-width:1050px){footer{padding:12px;gap:7px}footer button{font-size:16px;padding:0 11px}.row small{display:none}}
+/* 휴대폰으로 열었을 때의 안내 */
+#app.phone{min-width:0;display:grid;place-items:center;grid-template:none;padding:24px;text-align:center}
+.phone>div{max-width:340px}.phone .av-svg{height:38vh;aspect-ratio:192/398;margin:auto}.phone h1{font:400 28px/1.25 "Jua",sans-serif;margin:16px 0 6px}.phone .go{display:grid;place-items:center;min-height:52px;border-radius:16px;font-size:19px;background:var(--ink);color:#fff;box-shadow:none}
 @media(prefers-reduced-motion:reduce){.pop .av-svg{animation:none}#toast{transition:none}}

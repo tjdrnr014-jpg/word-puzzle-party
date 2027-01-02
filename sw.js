@@ -93,6 +93,7 @@ const CORE = [
   './talk.css',
   './voice-chat.js',
   './voice-chat.css',
+  './look-send.js',
   './character.html',
   './character.js',
   './character.css',
