@@ -1,6 +1,6 @@
 /* 내 지갑 */
 .wl2{display:flex;gap:8px}.wl2>div{flex:1;text-align:center;font:15px "Jua";color:var(--muted)}.wl2 b{display:block;font:23px/1.3 "Jua";font-weight:400;color:var(--ink)}
-.how p{margin:3px 0 0;font-size:14px;text-align:left;padding-left:12px;position:relative}.how p::before{content:"";position:absolute;left:0;top:.6em;width:6px;height:6px;border-radius:50%;background:var(--gold)}
+.wallet-box.how p{margin:3px 0 0;font-size:14px;text-align:left;padding-left:12px;position:relative}.wallet-box.how p::before{content:"";position:absolute;left:0;top:.6em;width:6px;height:6px;border-radius:50%;background:var(--gold)}
 .resetlink{display:block;margin:8px auto 0;font-size:13px;color:var(--muted);text-decoration:underline;padding:6px 12px}
 /* ---------- 집 고치기 ---------- */
 .myhouse{position:fixed;inset:0;z-index:60;display:flex;flex-direction:column;background:#7a5029 url(img/bg/wood-dark.webp) center/420px;color:#fff6df;font-family:"Jua","Gowun Dodum",sans-serif;padding-bottom:env(safe-area-inset-bottom)}

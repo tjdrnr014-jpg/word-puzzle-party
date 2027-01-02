@@ -67,12 +67,6 @@
 .scene.tall .chatline{display:block;position:absolute;left:0;right:0;bottom:0;height:calc(100% - 1300*var(--u));min-height:0;border-radius:0;background:#4a2e17;border-top:3px solid #7a5230;z-index:2;padding:6px 14px;overflow:hidden}
 .scene.tall .chatline div,.scene.tall .chatline .dim{color:#f6e7cc}.scene.tall .chatline b{color:#ffd98a}
 
-.g-poker{background:#18203f;color:#fff}.g-holdem{background:#1d45b0;color:#fff}.g-gostop{background:#c92a2a;color:#fff}
-.games{gap:8px}
-.gcard{padding:9px 8px;gap:2px}
-.gcard .gico{width:42px;height:42px;font-size:24px}
-.gcard b{font-size:19px}
-.gcard small{font-size:12px}
 .confirmbar{display:flex;gap:8px;width:100%;height:56px;align-items:stretch;flex:none}
 .confirmbar.only{justify-content:center}
 .confirmbar .btn.ok{height:56px;font-size:20px;background:#2f9e44;color:#fff;box-shadow:0 5px 0 #1f6e2f;flex:1;letter-spacing:.5px}
