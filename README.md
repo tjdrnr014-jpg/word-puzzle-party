@@ -38,7 +38,8 @@
 
 - 카드 게임(고스톱)과 같은 틀(`game.js`의 `O.mg`)로 움직여요. 화면은 `renderBoard`, 정산은 `settleMini`예요.
 - 파일: `boardgames.js`(윷놀이·돌담길 규칙과 컴퓨터 상대), `boardfx.js`(움직임), `race.js`(겨루기 퍼즐 공통 틀과 숫자 밀기), `race-balls.js`, `race-wood.js`, `race-cars.js`, `board.css`, `img/yut/`, `img/bg/`, `img/place/`
-- 새 퍼즐 여섯 가지: `race-kit.js`(작은 문제 이어 풀기, 끌어다 놓는 판, 동물 그림), `race-garden.js`(꽃밭 채우기·숲길 잇기), `race-mouse.js`, `race-golf.js`, `race-rescue.js`, `race-paper.js`, `puzzle.css`. 강아지 골프와 구급차의 문제는 `tools/puzzle-bank.js`가 만들어 `race-bank.js`에 적어요. 나머지는 판마다 새로 만들어요.
+- 새 퍼즐 여섯 가지: `race-kit.js`(작은 문제 이어 풀기, 끌어다 놓는 판, 입체 그림 조각), `race-garden.js`(꽃밭 채우기·숲길 잇기), `race-mouse.js`, `race-golf.js`, `race-rescue.js`, `race-paper.js`, `puzzle.css`. 강아지 골프와 구급차의 문제는 `tools/puzzle-bank.js`가 만들어 `race-bank.js`에 적어요. 나머지는 판마다 새로 만들어요.
+- 새 퍼즐의 입체 그림: `img/puzzle/`. 모양은 `tools/puzzle-art/scene.html`(three.js)에 있다. 바꿀 때는 `node tools/puzzle-art/make.js <three 폴더> <임시 폴더>`로 뽑고 `python3 tools/puzzle-art/pack.py <임시 폴더> img/puzzle`로 묶는다. 게임은 three.js를 쓰지 않고 그림만 쓴다.
 - 겨루기 퍼즐은 모두 같은 문제를 풀고 푼 정도와 시간만 보내요. 누가 이겼는지는 방장이 정해요.
 
 ## 같이할 때 쓰는 돈
