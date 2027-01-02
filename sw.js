@@ -1,5 +1,5 @@
 // 간단한 서비스 워커: PWA 설치(바탕화면 아이콘) 및 기본 캐시 지원
-const CACHE = 'np-party-v64';
+const CACHE = 'np-party-v66';
 const CORE = [
   './',
   './index.html',
@@ -93,6 +93,16 @@ const CORE = [
   './talk.css',
   './voice-chat.js',
   './voice-chat.css',
+  './look-pics.js',
+  './look-send.js',
+  './character-photo.js',
+  './character.html',
+  './character.js',
+  './character.css',
+  './character.json',
+  './clothes/dress.webp',
+  './clothes/suit.webp',
+  './clothes/coat.webp',
   './faces/0-0.webp',
   './faces/0-1.webp',
   './faces/0-2.webp',

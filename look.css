@@ -94,6 +94,9 @@
 .lk{height:100%;display:flex;flex-direction:column;background:#eef2ff;max-width:560px;width:100%;margin:0 auto}
 .lk-top{display:flex;align-items:center;justify-content:space-between;background:#2f6fed;color:#fff;padding:4px 10px;flex:none}
 .lk-top>*{flex:1}.lk-top b{flex:none;font:20px "Jua";font-weight:400}.lk-top .back{text-align:left;font-size:16px}
+.lk-top span{text-align:right}.lk-studio{height:34px;padding:0 12px;border-radius:99px;background:var(--gold);color:var(--ink);font:15px "Jua"}
+#lkStudio{position:fixed;inset:0;width:100%;height:100%;border:0;z-index:70;background:#ffd23f}
+#lkGet{z-index:70}#lkGet h2{font-size:27px}#lkGet .sub{margin:8px 0 12px;word-break:keep-all}#lkNum{width:100%;height:60px;border:3px solid #d5daf0;border-radius:16px;background:#fff;text-align:center;font:30px "Jua";letter-spacing:5px}#lkNum::placeholder{letter-spacing:0;color:#9aa1bd;font-size:21px}.lk-msg{min-height:24px;margin:8px 0;text-align:center;color:#c92a2a;word-break:keep-all}
 .lk-stage{position:relative;height:36%;min-height:190px;flex:none;overflow:hidden;isolation:isolate}
 .lk-av{position:absolute;left:50%;top:10px;bottom:40px;transform:translateX(-50%);aspect-ratio:192/398}
 .lk-name{position:absolute;left:50%;bottom:6px;transform:translateX(-50%);display:flex;align-items:center;background:rgba(24,32,63,.86);border-radius:99px;padding:2px 12px}

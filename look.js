@@ -35,8 +35,67 @@
       me = p && p.base !== 5 ? p : AV.make({ base: 4, pet: me.pet, pet2: me.pet2 }); A.store.set('butler', 0); save();
     }
   }
-  const save = () => { A.store.set('look', { a: AV.enc(me), d: dressed ? 1 : 0 }); if (A.S()) A.changed(); }; // 첫 화면이 뜨기 전이면 저장만 한다
+  // 넣은 사진이 친구에게도 보이게 서버와 맞춘다. 연달아 바꿀 때는 마지막 것만
+  let picT; const pics = ms => { clearTimeout(picT); picT = setTimeout(() => { if (me && window.LookPics) LookPics.sync(me).catch(() => {}); }, ms); };
+  const save = () => { pics(3000); A.store.set('look', { a: AV.enc(me), d: dressed ? 1 : 0 }); if (A.S()) A.changed(); }; // 첫 화면이 뜨기 전이면 저장만 한다
   const mine = () => me || AV.preset(0);
+
+  // ---------- 캐릭터 디자인 앱 (character.html) ----------
+  // 게임 위에 그대로 띄워서 방에 있어도 나가지지 않는다. 디자인 앱이 저장 칸 'look' 에 쓰고 알려 주면 다시 읽는다
+  // 디자인 앱은 컴퓨터에서만 연다. 휴대폰과 태블릿에서는 컴퓨터가 보여 주는 숫자로 받는다 (look-send.js)
+  const isPC = () => !/Android|iPhone|iPad|iPod|Mobile|KAKAOTALK/i.test(navigator.userAgent) && !(/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+  // 아직 못 쓰는 물건과 관리자 모습은 뺀다 (다른 기기에서 가져왔을 때)
+  function allow(o, max) {
+    o = AV.make(o); if (o.base === 5) o = AV.make({ base: 4, pet: o.pet, pet2: o.pet2 });
+    for (const k in AV.NEED) if (AV.NEED[k][o[k]] > max) o[k] = 0;
+    return o;
+  }
+  const getBox = () => document.getElementById('lkGet');
+  function openGet() {
+    if (getBox()) return;
+    const d = document.createElement('div'); d.id = 'lkGet'; d.className = 'modal';
+    d.innerHTML = `<form class="res" role="dialog" aria-label="컴퓨터에서 받기"><h2>컴퓨터에서 받기</h2><p class="sub">컴퓨터에서 게임을 열고 <b>꾸미기 → 디자인 앱</b>에서 캐릭터를 만든 다음, <b>휴대폰으로 보내기</b>를 눌러 나온 숫자 6개를 적어 주세요.</p>
+      <input id="lkNum" inputmode="numeric" autocomplete="one-time-code" maxlength="7" placeholder="숫자 6개" aria-label="숫자 6개"><p class="lk-msg" role="alert"></p><div class="btns"><button type="button" class="btn ghost" id="lkGetX">닫기</button><button class="btn" id="lkGetGo">받기</button></div></form>`;
+    document.body.appendChild(d);
+    const say = t => { d.querySelector('.lk-msg').textContent = t; }, go = d.querySelector('#lkGetGo'), inp = d.querySelector('#lkNum');
+    d.querySelector('#lkGetX').onclick = closeGet;
+    d.querySelector('form').onsubmit = async e => {
+      e.preventDefault(); const n = inp.value.replace(/\D/g, ''); if (go.disabled) return;
+      if (n.length !== 6) return say('숫자 6개를 모두 적어 주세요.');
+      go.disabled = true; say('받는 중…');
+      try {
+        const code = await window.LookSend.take(n);
+        if (!d.isConnected) return;
+        if (!code) { go.disabled = false; return say('숫자가 맞지 않거나 시간이 지났어요. 컴퓨터에 나온 숫자를 다시 봐 주세요.'); }
+        const whole = !window.LookPics || await LookPics.keep(code); if (!d.isConnected) return;
+        const o = AV.dec(code), a = allow(o, maxMoney()), cut = AV.enc(a) !== AV.enc(o);
+        A.saveNick(); change(() => { me = a; dressed = true; }); window.LookSend.done(n); closeGet();
+        A.toast(!whole ? '캐릭터를 받았는데 사진은 다 받지 못했어요. 다시 보내 주세요.' : cut ? '캐릭터를 받았어요. 이 기기에서 아직 못 쓰는 물건은 뺐어요.' : '컴퓨터에서 만든 캐릭터를 입었어요!', 'ok');
+      } catch (err) { console.warn('look', err.message); go.disabled = false; say('연결하지 못했어요. 인터넷을 확인하고 다시 눌러 주세요.'); }
+    };
+    inp.focus();
+  }
+  function closeGet() { const d = getBox(); if (!d) return false; d.remove(); return true; }
+  const studio = () => document.getElementById('lkStudio');
+  function openStudio() {
+    if (studio()) return;
+    if (me) save();
+    const f = document.createElement('iframe'); f.id = 'lkStudio'; f.title = '캐릭터 디자인'; f.src = 'character.html?in=game'; document.body.appendChild(f);
+  }
+  function closeStudio() { if (closeGet()) return true; const f = studio(); if (!f) return false; f.remove(); return true; }
+  function reload() {
+    const s = A.store.get('look', null), n = s && AV.dec(s.a);
+    if (!n || me && AV.enc(n) === AV.enc(me)) return;
+    if (me) { L.undo.push(Object.assign({}, me)); if (L.undo.length > 40) L.undo.shift(); }
+    me = n; dressed = !!s.d; pics(3000);
+    if (!A.S()) return;
+    A.changed(); if (A.S().screen === 'look') { render(true); pop(); }
+  }
+  window.addEventListener('message', e => {
+    if (e.origin !== location.origin || !studio() || e.source !== studio().contentWindow || !e.data) return;
+    if (e.data.np === 'look') { A.saveNick(); closeStudio(); reload(); A.toast('디자인한 캐릭터를 입었어요!', 'ok'); } else if (e.data.np === 'lookClose') closeStudio();
+  });
+  window.addEventListener('storage', e => { if (A && e.key === 'nmpz:look') reload(); }); // 디자인 앱을 다른 창에서 열어 두고 보냈을 때
 
   // ---------- 고르는 것들 ----------
   const NAMES = {
@@ -90,7 +149,9 @@
     if (cat === 'body') return `<div class="lk-rows">${me.base === 4 ? seg('sex', '성별', ['남자', '여자']) : ''}${BODY.map(b => seg(...b)).join('')}</div>`;
     const subs = me.base === 5 && cat === 'deco' ? SUBS.deco.filter(s => ['glass', 'hand', 'back'].includes(s[0])) : SUBS[cat], [k, , ck, view] = subs.find(s => s[0] === L.sub[cat]) || subs[0];
     const chips = subs.length > 1 ? `<div class="lk-subs">${subs.map(s => `<button class="${s[0] === k ? 'on' : ''}" data-lk="sub:${s[0]}">${s[1]}</button>`).join('')}</div>` : '';
-    const cols = ck ? `<div class="lk-cols" role="group" aria-label="${COLN[ck]}">${COLORS[ck].map((c, i) => `<button class="${me[ck] === i ? 'on' : ''}" style="--c:${c}" data-lk="set:${ck}:${i}" aria-label="${COLN[ck]} ${i + 1}"></button>`).join('')}</div>` : '';
+    const pic = AV.PIC[me.top]; // 그림 옷은 한 벌이라 아래옷(과 신발)을 따로 고르지 않는다
+    if (pic && (k === 'bot' || k === 'shoe' && pic[5])) return `${chips}<div class="lk-ask"><p>'${NAMES.top[me.top]}'에는 ${pic[5] ? '바지와 신발까지' : '치마까지'} 들어 있어요.<br>윗옷을 바꾸면 따로 고를 수 있어요.</p></div>`;
+    const cols = ck && !(k === 'top' && pic) ? `<div class="lk-cols" role="group" aria-label="${COLN[ck]}">${COLORS[ck].map((c, i) => `<button class="${me[ck] === i ? 'on' : ''}" style="--c:${c}" data-lk="set:${ck}:${i}" aria-label="${COLN[ck]} ${i + 1}"></button>`).join('')}</div>` : '';
     let body;
     if (view === 'econ') {
       const E = A.econ(), m = E ? E.me() : null;
@@ -101,7 +162,7 @@
       if (me.base < 4 && k === 'expr') ids = PHOTO_EXPR;
       if (me.base < 4 && k === 'glass') ids = AV.PHOTO_GLASS;
       if (k === 'hair') ids.sort((a, z) => (AV.WOMH.includes(z) === !!me.sex) - (AV.WOMH.includes(a) === !!me.sex) || a - z);
-      if (k === 'top' && me.sex) ids.sort((a, z) => [20, 21, 22, 25].includes(z) - [20, 21, 22, 25].includes(a) || a - z);
+      if (k === 'top') { const w = i => (AV.PIC[i] ? 2 : 0) + (me.sex && [20, 21, 22, 25].includes(i) ? 1 : 0); ids.sort((a, z) => w(z) - w(a) || a - z); } // 그림 옷을 맨 앞에
       body = ids.map(i => {
         const lock = lockOf(k, i), t = Object.assign({}, me, { [k]: i }), nm = k === 'lip' ? LIPN[i] : NAMES[k][i];
         if (k === 'hand' || k === 'back') { t.pet = t.pet2 = 0; }
@@ -121,7 +182,7 @@
     const nm = document.getElementById('nick'), nick = nm ? nm.value : A.S().nick;
     L.key = key;
     A.app.innerHTML = `<div class="lk" id="lk">
-      <div class="lk-top"><button class="back" data-lk="done">← ${L.first ? '첫 화면' : '돌아가기'}</button><b>${L.first ? '내 캐릭터 만들기' : '캐릭터 꾸미기'}</b><span></span></div>
+      <div class="lk-top"><button class="back" data-lk="done">← ${L.first ? '첫 화면' : '돌아가기'}</button><b>${L.first ? '내 캐릭터 만들기' : '캐릭터 꾸미기'}</b><span><button class="lk-studio" data-lk="studio">${isPC() ? '디자인 앱' : 'PC에서 받기'}</button></span></div>
       <div class="lk-stage" style="background:${AV.BGS[me.bg][1]}">
         <div class="lk-av" id="lkAv">${stage(me, A.econ() && A.econ().myLook())}</div>
         <label class="lk-name"><input id="nick" maxlength="8" placeholder="이름을 적어 주세요" value="${A.esc(nick)}" autocomplete="off"><i>✏️</i></label>
@@ -145,7 +206,7 @@
   function takeBase(c) { // 이미 옷을 골랐으면 옷은 두고 얼굴만 바꾼다
     const p = AV.preset(c);
     if (dressed) { me.base = c; me.sex = p.sex; if (!AV.PHOTO_GLASS.includes(me.glass)) me.glass = 0; if (!PHOTO_EXPR.includes(me.expr)) me.expr = 0; return; }
-    const keep = {}; ['skin', 'face', 'hair', 'hcol', 'eye', 'ecol', 'brow', 'nose', 'lip', 'cheek', 'beard', 'pet', 'pet2'].forEach(k => { keep[k] = me[k]; });
+    const keep = {}; ['skin', 'face', 'hair', 'hcol', 'eye', 'ecol', 'brow', 'nose', 'lip', 'cheek', 'beard', 'pet', 'pet2', 'x'].forEach(k => { keep[k] = me[k]; });
     me = Object.assign(p, keep);
   }
   function takeNew(s) {
@@ -158,6 +219,7 @@
     const [w, k, i] = v.split(':');
     A.saveNick();
     if (w === 'done') { A.sfx()?.btn(); L.first = false; if (!A.store.get('look', null)) save(); A.close(L.back); return; }
+    if (w === 'studio') { A.sfx()?.btn(); isPC() ? openStudio() : openGet(); return; }
     if (w === 'cat') { A.sfx()?.btn(); L.cat = k; render(true); return; }
     if (w === 'sub') { A.sfx()?.btn(); L.sub[L.cat] = k; render(true); return; }
     if (w === 'recs') { A.sfx()?.btn(); L.seed++; render(true); return; }
@@ -172,7 +234,7 @@
     else if (w === 'rand') change(() => { if (me.base === 5) { const r = AV.random(Math.random, null, usable); Object.assign(me, { skin: r.skin, ecol: r.ecol, tcol: [1, 14, 9, 0, 3, 7][r.tcol % 6], hatc: r.hatc, expr: r.expr, pose: r.pose, bg: r.bg, pet: r.pet || me.pet, pet2: r.pet2 }); } else randomAll(); });
     else if (w === 'set') {
       if (lockOf(k, +i)) return;
-      change(() => { me[k] = +i; if (k === 'sex' && AV.WOMH.includes(me.hair) !== !!me.sex) me.hair = me.sex ? 10 : 1; if (['top', 'bot', 'shoe', 'hat', 'glass', 'hand', 'back', 'neck', 'ear', 'tcol', 'bcol', 'scol', 'hatc'].includes(k)) dressed = true; });
+      change(() => { me[k] = +i; me.x = AV.unfree(me.x, k); if (k === 'sex' && AV.WOMH.includes(me.hair) !== !!me.sex) me.hair = me.sex ? 10 : 1; if (['top', 'bot', 'shoe', 'hat', 'glass', 'hand', 'back', 'neck', 'ear', 'tcol', 'bcol', 'scol', 'hatc'].includes(k)) dressed = true; });
     }
   }
   // 첫 화면·대기실에서 바로 표정/자세 넘기기
@@ -186,9 +248,10 @@
     init(tools) {
       A = tools;
       A.app.addEventListener('click', e => { const b = e.target.closest('[data-lk]'); if (b && !b.disabled) { e.stopImmediatePropagation(); act(b.dataset.lk); } }, true);
-      return load();
+      const had = load(); pics(8000); return had; // 지난번에 못 올린 사진이 있으면 이때 올린다
     },
-    render, stage, next, mine, syncAdmin,
+    render, stage, next, mine, syncAdmin, closeStudio, isPC, allow,
+    lists: { NAMES, COLORS, COLN, BODY, LIPN, PHOTO_EXPR }, // 디자인 앱도 같은 목록을 쓴다
     open(back, first) { L.back = back; L.first = !!first; L.undo = []; if (first) { L.cat = 'who'; if (!me) me = A.S().char == null ? AV.make({ base: 4 }) : AV.preset(A.myChar()); if (!me.pet && !A.store.get('petGift', 0)) { me.pet = anyPet(); A.store.set('petGift', 1); } } const r = document.getElementById('lk'); if (r) r.remove(); },
     code: () => AV.enc(mine()), has: () => !!me
   };
