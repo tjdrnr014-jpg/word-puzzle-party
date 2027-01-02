@@ -20,7 +20,8 @@
   const look = l => { const a = new Int8Array(G * G).fill(-1); for (const [i, o] of l) { const b = bits(i, o); for (let k = 0; k < a.length; k++) if (b[k]) a[k] = i; } return a; }; // 맨 위에 보이는 종이
   const same = (a, b) => { const x = look(a), y = look(b); return x.every((v, k) => v === y[k]); };
   const path = (i, o) => SHEET[i][2].map(p => 'M' + spin(p, 0).map(a => a.map(v => +v.toFixed(1)).join()).join('L') + 'Z').join('');
-  const pic = (i, o, cls = '') => `<g class="${cls}" transform="rotate(${o * 90} 50 50)"><path d="${path(i)}" fill="${SHEET[i][1]}" fill-rule="evenodd" stroke="#0002" stroke-width=".8"/></g>`;
+  // 구김이 있는 종이를 모양대로 오려 겹친다. 그림자는 돌려도 늘 오른쪽 아래로 진다
+  let uid = 0; const pic = (i, o) => { const id = 'pp' + ++uid, d = path(i); return `<g class="sh"><g transform="rotate(${o * 90} 50 50)"><clipPath id="${id}"><path d="${d}" clip-rule="evenodd"/></clipPath><path d="${d}" fill="${SHEET[i][1]}" fill-rule="evenodd"/><image href="img/puzzle/paper.webp" x="${-i * 7 % 30}" y="${-i * 11 % 30}" width="130" height="130" clip-path="url(#${id})" style="mix-blend-mode:multiply"/><path d="${d}" fill="none" stroke="#fff" stroke-opacity=".5" stroke-width=".9"/></g></g>`; };
   const one = {
     look, SHEET, same,
     make(r, lv) {

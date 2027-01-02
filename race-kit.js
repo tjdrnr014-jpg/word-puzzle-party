@@ -42,25 +42,27 @@
   const turn = c => fix(c.map(([x, y, m]) => [-y, x, (m << 1 | m >> 3) & 15])), flip = c => fix(c.map(([x, y, m]) => [-x, y, m & 5 | (m & 2) << 2 | (m & 8) >> 2]));
   RACE.turns = (c, both) => { const out = [], seen = new Set(); for (let f = 0; f < (both ? 2 : 1); f++) { let p = f ? flip(c) : fix(c); for (let i = 0; i < 4; i++) { const k = JSON.stringify(p); if (!seen.has(k)) { seen.add(k); out.push(p); } p = turn(p); } } return out; };
   RACE.fixCells = fix;
-  // 조각 둘레 (칸 하나 = 100). 위·왼쪽은 밝게, 아래·오른쪽은 어둡게 그릴 수 있게 나눠 준다
-  RACE.edges = c => { const has = (x, y) => c.some(a => a[0] === x && a[1] === y); let hi = '', lo = ''; for (const [x, y] of c) { const a = x * 100, b = y * 100; if (!has(x, y - 1)) hi += `M${a} ${b}h100`; if (!has(x - 1, y)) hi += `M${a} ${b}v100`; if (!has(x, y + 1)) lo += `M${a} ${b + 100}h100`; if (!has(x + 1, y)) lo += `M${a + 100} ${b}v100`; } return [hi, lo]; };
 
-  // cfg: { n, O: 조각마다 [돌린 모양들], block: Set(막힌 칸), back(판 그림 HTML), pic(i, cells) → SVG 안쪽, tip }
+
+  // cfg: { n, O: 조각마다 [돌린 모양들], block: Set(막힌 칸), back(판 바닥 HTML), pic(i, 칸) → 그 칸의 그림 이름, things: [[x, y, 그림 이름]] 판에 처음부터 있는 것, tip }
   // 상태 s[i] = [모양 번호, x, y] (x가 -1이면 상자 속)
   RACE.poly = (box, R, cfg) => {
     const n = cfg.n, N = cfg.O.length;
-    box.innerHTML = `<div class="py"><div class="py-board">${cfg.back}<div class="py-hl"></div></div><p class="py-tip">${cfg.tip}</p><div class="py-tray"></div>${Array.from({ length: N }, (_, i) => `<div class="py-p" data-p="${i}"></div>`).join('')}</div>`;
-    const root = box.firstChild, bd = root.querySelector('.py-board'), hl = root.querySelector('.py-hl'), tray = root.querySelector('.py-tray'), E = [...root.querySelectorAll('.py-p')];
+    box.innerHTML = `<div class="py"><div class="py-board">${cfg.back}<div class="py-on"></div><div class="py-hl"></div></div><p class="py-tip">${cfg.tip}</p><div class="py-tray"></div>${Array.from({ length: N }, (_, i) => `<div class="py-p" data-p="${i}"></div>`).join('')}</div>`;
+    const root = box.firstChild, bd = root.querySelector('.py-board'), hl = root.querySelector('.py-hl'), onB = root.querySelector('.py-on'), tray = root.querySelector('.py-tray'), E = [...root.querySelectorAll('.py-p')];
     let u = 40, ts = .5, bx = 0, by = 0, slot = [], drag = null; const shown = [];
     const cells = i => cfg.O[i][R.s[i][0]], dim = c => [Math.max(...c.map(a => a[0])) + 1, Math.max(...c.map(a => a[1])) + 1];
     const taken = skip => { const t = new Map(); R.s.forEach((p, i) => { if (i !== skip && p[1] >= 0) cells(i).forEach(([x, y]) => t.set((p[2] + y) * n + p[1] + x, i)); }); return t; };
     const fits = (i, x, y) => { const t = taken(i); return cells(i).every(([a, b]) => { const X = x + a, Y = y + b, k = Y * n + X; return X >= 0 && Y >= 0 && X < n && Y < n && !cfg.block.has(k) && !t.has(k); }); };
     const put = (i, x, y, k) => { E[i].style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) scale(${k.toFixed(3)})`; };
-    const skin = i => { const c = cells(i), [w, h] = dim(c), key = R.s[i][0] + '/' + u; if (shown[i] === key) return; shown[i] = key; E[i].style.width = w * u + 'px'; E[i].style.height = h * u + 'px'; E[i].innerHTML = `<svg viewBox="-3 -3 ${w * 100 + 6} ${h * 100 + 6}">${cfg.pic(i, c)}</svg>`; };
-    const draw = () => R.s.forEach((p, i) => {
+    const skin = i => { const c = cells(i), [w, h] = dim(c), key = R.s[i][0] + '/' + u; if (shown[i] === key) return; shown[i] = key; E[i].style.width = w * u + 'px'; E[i].style.height = h * u + 'px'; E[i].innerHTML = `<span>${order(c).map(a => RACE.pic(cfg.pic(i, a), a[0], a[1], w, h)).join('')}</span>`; };
+    // 놓인 조각은 판 위에서 칸마다 뒤에서 앞으로 그려야 높이와 그림자가 맞는다
+    const order = l => l.slice().sort((a, b) => a[1] - b[1] || a[0] - b[0]);
+    const board = () => { const l = cfg.things.slice(); R.s.forEach((p, i) => { if (p[1] >= 0 && !(drag && drag.i === i && drag.on)) cells(i).forEach(a => l.push([p[1] + a[0], p[2] + a[1], cfg.pic(i, a)])); }); const h = order(l).map(a => RACE.pic(a[2], a[0], a[1], n, n)).join(''); if (h !== onB.h) onB.innerHTML = onB.h = h; };
+    const draw = () => { board(); R.s.forEach((p, i) => {
       if (drag && drag.i === i && drag.on) return; skin(i); const [w, h] = dim(cells(i)), on = p[1] >= 0; E[i].classList.toggle('set', on);
       if (on) put(i, bx + p[1] * u, by + p[2] * u, 1); else { const q = slot[i]; put(i, q[0] + (q[2] - w * u * ts) / 2, q[1] + (q[3] - h * u * ts) / 2, ts); }
-    });
+    }); };
     const size = () => {
       const W = Math.min(box.clientWidth - 16, 600), H = box.clientHeight - 6; if (W < 50 || H < 50) return;
       const big = Math.max(...cfg.O.map(o => Math.max(...dim(o[0])))); let best = null;
@@ -86,7 +88,7 @@
     });
     root.addEventListener('pointermove', e => {
       if (!drag || e.pointerId !== drag.id) return; const [x, y] = pt(e);
-      if (!drag.on) { if (Math.hypot(x - drag.sx, y - drag.sy) < 8) return; drag.on = true; E[drag.i].classList.add('drag'); R.sfx('woodPick'); }
+      if (!drag.on) { if (Math.hypot(x - drag.sx, y - drag.sy) < 8) return; drag.on = true; E[drag.i].classList.add('drag'); board(); R.sfx('woodPick'); }
       follow(e);
     });
     const end = e => {
@@ -111,15 +113,13 @@
     return { draw, size, where(i, x, y) { const q = root.getBoundingClientRect(), [w, h] = dim(cells(i)), s = slot[i]; return { from: [q.left + s[0] + s[2] / 2, q.top + s[1] + s[3] / 2], to: [q.left + bx + (x + w / 2) * u, q.top + by + (y + h / 2) * u] }; } };
   };
 
-  // ---------- 동물 그림 (100×100) ----------
-  const eye = (x, y, r = 5) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#2b1a12"/><circle cx="${x - r * .3}" cy="${y - r * .35}" r="${r * .35}" fill="#fff"/>`;
-  const svg = s => `<svg viewBox="0 0 100 100">${s}</svg>`;
-  RACE.pet = {
-    cat: svg(`<path d="M18 50 20 10 42 28ZM82 50 80 10 58 28Z" fill="#f08c2e" stroke="#8a4510" stroke-width="3" stroke-linejoin="round"/><path d="M25 32 26 20 35 29ZM75 32 74 20 65 29Z" fill="#ffc9b5"/><ellipse cx="50" cy="57" rx="37" ry="33" fill="#f79a3c" stroke="#8a4510" stroke-width="3"/><path d="M50 25v13M39 27l3 10M61 27l-3 10" stroke="#c9671a" stroke-width="5" stroke-linecap="round"/><ellipse cx="50" cy="69" rx="18" ry="13" fill="#fff3e2"/>${eye(34, 53, 6)}${eye(66, 53, 6)}<path d="M45 62h10l-5 6Z" fill="#e8596b"/><path d="M50 68q-5 8-11 3M50 68q5 8 11 3" fill="none" stroke="#8a4510" stroke-width="2.6" stroke-linecap="round"/><path d="M6 60l18 2M7 72l17-3M94 60l-18 2M93 72l-17-3" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/>`),
-    mouse: svg(`<path d="M50 84q28 14 36-4" fill="none" stroke="#e79aa5" stroke-width="5" stroke-linecap="round"/><circle cx="24" cy="30" r="19" fill="#b9c0cf" stroke="#5d667c" stroke-width="3"/><circle cx="76" cy="30" r="19" fill="#b9c0cf" stroke="#5d667c" stroke-width="3"/><circle cx="24" cy="30" r="11" fill="#ffc2cf"/><circle cx="76" cy="30" r="11" fill="#ffc2cf"/><path d="M50 26c24 0 34 16 34 32S66 88 50 88 16 74 16 58s10-32 34-32Z" fill="#d3d8e4" stroke="#5d667c" stroke-width="3"/>${eye(36, 54, 6)}${eye(64, 54, 6)}<ellipse cx="50" cy="68" rx="6" ry="5" fill="#f0748c"/><path d="M50 73v6" stroke="#5d667c" stroke-width="2.5"/><path d="M45 78h10v7H45Z" fill="#fff" stroke="#5d667c" stroke-width="1.6"/>`),
-    dog: svg(`<path d="M22 24Q4 30 10 60q8 10 18 2ZM78 24q18 6 12 36-8 10-18 2Z" fill="#8a5a34" stroke="#4a2c14" stroke-width="3"/><ellipse cx="50" cy="52" rx="33" ry="35" fill="#f4dcb4" stroke="#4a2c14" stroke-width="3"/><path d="M56 20q26 4 24 30-12 10-22-4-5-12-2-26Z" fill="#b57a48"/><ellipse cx="50" cy="69" rx="19" ry="14" fill="#fffaf0"/>${eye(36, 48, 6)}${eye(64, 48, 6)}<ellipse cx="50" cy="61" rx="8" ry="6" fill="#2b1a12"/><path d="M50 67v5q-5 6-11 2M50 72q5 6 11 2" fill="none" stroke="#4a2c14" stroke-width="2.6" stroke-linecap="round"/><path d="M46 77h9q0 10-4.500 10T46 77Z" fill="#f0748c"/>`),
-    rabbit: svg(`<path d="M30 46Q16 4 32 3q14 1 13 38ZM70 46Q84 4 68 3q-14 1-13 38Z" fill="#fff" stroke="#8d7b74" stroke-width="3"/><path d="M33 36Q26 12 33 11q7 2 6 26ZM67 36q7-24 0-25-7 2-6 26Z" fill="#ffc2cf"/><ellipse cx="50" cy="64" rx="34" ry="30" fill="#fff" stroke="#8d7b74" stroke-width="3"/>${eye(35, 60, 6)}${eye(65, 60, 6)}<path d="M45 69h10l-5 6Z" fill="#f0748c"/><path d="M50 75q-5 7-10 2M50 75q5 7 10 2" fill="none" stroke="#8d7b74" stroke-width="2.6" stroke-linecap="round"/><circle cx="25" cy="71" r="6" fill="#ffc2cf99"/><circle cx="75" cy="71" r="6" fill="#ffc2cf99"/>`),
-    home: svg(`<path d="M68 16h12v24H68Z" fill="#a9583f"/><path d="M18 46h64v46H18Z" fill="#fff1d2" stroke="#7a4a2a" stroke-width="3"/><path d="M50 10 94 50H6Z" fill="#4e9fd1" stroke="#25577a" stroke-width="3" stroke-linejoin="round"/><path d="M40 92V70q10-14 20 0v22Z" fill="#8f5a30" stroke="#5a3519" stroke-width="2.5"/><circle cx="56" cy="80" r="2" fill="#ffe08a"/><path d="M24 56h12v12H24ZM64 56h12v12H64Z" fill="#bfe6ff" stroke="#7a4a2a" stroke-width="2.5"/>`),
-    tree: svg(`<ellipse cx="50" cy="88" rx="30" ry="8" fill="#0003"/><path d="M44 66h12v22H44Z" fill="#8a5a32"/><circle cx="50" cy="34" r="24" fill="#4da447"/><circle cx="30" cy="50" r="20" fill="#3f8f3c"/><circle cx="70" cy="50" r="20" fill="#378338"/><circle cx="50" cy="55" r="20" fill="#47993f"/><circle cx="42" cy="28" r="10" fill="#83cc6e"/><circle cx="30" cy="48" r="3.500" fill="#f2564f"/><circle cx="62" cy="40" r="3.500" fill="#f2564f"/><circle cx="54" cy="60" r="3.500" fill="#f2564f"/>`)
+  // ---------- 입체 그림 (img/puzzle, tools/puzzle-art가 뽑는다) ----------
+  // 그림 한 장의 둘레에는 그림자가 들어갈 1/4칸의 여백이 있다. pic(이름, x, y, 온 가로 칸, 온 세로 칸) → 자리까지 잡힌 조각
+  const SHEETS = { cube: [4, 3, 1, 1], road: [6, 2, 1, 1], thing: [4, 4, 1, 1], carh: [2, 4, 2, 1], carv: [8, 1, 1, 2], truckh: [2, 4, 3, 1], truckv: [8, 1, 1, 3], amb: [1, 1, 2, 1] }, AT = {};
+  'o1 i2 i3 v3 i4 o4 t4 l4 s4 p5 v5 u5'.split(' ').forEach((k, i) => { AT[k] = ['cube', i]; }); 'stone stone2 stone3 cat mouse dog rabbit house tree pine burrow flag ball turf'.split(' ').forEach((k, i) => { AT[k] = ['thing', i]; });
+  [5, 10, 3, 6, 12, 9].forEach((m, i) => { for (const d of [0, 1]) AT[`road${m}-${d}`] = ['road', i + d * 6]; }); for (let i = 0; i < 8; i++) for (const k of ['carh', 'carv', 'truckh', 'truckv']) AT[k + i] = [k, i]; AT.amb = ['amb', 0];
+  RACE.pic = (name, x = 0, y = 0, W = 1, H = 1, cls = '') => {
+    const [f, i] = AT[name], [c, r, w, h] = SHEETS[f], q = (v, n) => n < 2 ? 0 : v / (n - 1) * 100;
+    return `<i class="p3 ${cls}" style="left:${((x - .25) / W * 100).toFixed(3)}%;top:${((y - .25) / H * 100).toFixed(3)}%;width:${((w + .5) / W * 100).toFixed(3)}%;height:${((h + .5) / H * 100).toFixed(3)}%;background:url(img/puzzle/${f}.webp) ${q(i % c, c).toFixed(3)}% ${q(Math.floor(i / c), r).toFixed(3)}%/${c * 100}% ${r * 100}%"></i>`;
   };
 }

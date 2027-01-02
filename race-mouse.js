@@ -34,11 +34,11 @@
     mount(box, R) {
       const P = R.P, n = P.n, at = (c, k = 1) => `left:${c % n * 100 / n}%;top:${Math.floor(c / n) * 100 / n}%`;
       box.innerHTML = `<div class="ms"><div class="ms-in" style="--n:${n}">${Array.from({ length: n * n }, (_, c) => `<button class="ms-c" data-c="${c}" style="${at(c)}" aria-label="${Math.floor(c / n) + 1}행 ${c % n + 1}열"></button>`).join('')}
-        <i class="ms-hole" style="${at(P.g)}"><svg viewBox="0 0 100 100"><path d="M8 92V58a42 44 0 0 1 84 0v34Z" fill="#c98b52" stroke="#6b4020" stroke-width="4"/><path d="M26 92V62a24 27 0 0 1 48 0v30Z" fill="#2a160b"/><path d="M4 92h92" stroke="#6b4020" stroke-width="6" stroke-linecap="round"/><path d="M42 20h20l8 9-20 8Z" fill="#ffd34d" stroke="#a87410" stroke-width="2.500"/></svg></i>
-        ${P.w.map(w => { const c = w >> 1, v = !(w & 1); return `<i class="ms-w ${v ? 'v' : 'h'}" style="left:${(c % n + (v ? 1 : 0)) * 100 / n}%;top:${(Math.floor(c / n) + (v ? 0 : 1)) * 100 / n}%"></i>`; }).join('')}
-        <i class="ms-a mouse">${RACE.pet.mouse}</i><i class="ms-a cat">${RACE.pet.cat}</i></div></div><p class="cj-tip"></p>`;
+        <i class="ms-hole" style="${at(P.g)};z-index:${Math.floor(P.g / n) * 10 + 3}">${RACE.pic('burrow')}</i>
+        ${P.w.map(w => { const c = w >> 1, v = !(w & 1), y = Math.floor(c / n); return `<i class="ms-w ${v ? 'v' : 'h'}" style="left:${(c % n + (v ? 1 : 0)) * 100 / n}%;top:${(y + (v ? 0 : 1)) * 100 / n}%;z-index:${y * 10 + (v ? 4 : 9)}"></i>`; }).join('')}
+        <i class="ms-a mouse">${RACE.pic('mouse')}</i><i class="ms-a cat">${RACE.pic('cat')}</i></div></div><p class="cj-tip"></p>`;
       const root = box.firstChild, inn = root.firstChild, C = [...inn.querySelectorAll('.ms-c')], cat = inn.querySelector('.cat'), mouse = inn.querySelector('.mouse'), tip = box.querySelector('.cj-tip');
-      const put = (e, c, ms) => { e.style.transitionDuration = R.ms(ms) + 'ms'; e.style.transform = `translate(${c % n * 100}%,${Math.floor(c / n) * 100}%)`; };
+      const put = (e, c, ms) => { e.style.zIndex = Math.floor(c / n) * 10 + 5; e.style.transitionDuration = R.ms(ms) + 'ms'; e.style.transform = `translate(${c % n * 100}%,${Math.floor(c / n) * 100}%)`; };
       const dirs = () => [0, 1, 2, 3].map(d => [d, step(P, R.s[0], d)]).filter(x => x[1] >= 0 && x[1] !== R.s[1]);
       const mark = () => { const to = R.won() ? [] : dirs().map(x => x[1]); C.forEach((e, c) => e.classList.toggle('can', to.includes(c))); mouse.classList.toggle('home', R.s[1] === P.g); };
       const draw = () => { put(cat, R.s[0], 150); put(mouse, R.s[1], 200); mark(); };
