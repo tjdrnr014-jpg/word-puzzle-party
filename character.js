@@ -29,7 +29,7 @@
   let px = artOf(); // px: 그림판에 놓인 칸들
 
   function artOf() { const a = AV.getX(me.x).art; return a ? a.px.slice() : Array(256).fill(0); }
-  const X = () => { const r = AV.getX(me.x); return { tune: (r.tune || Array(12).fill(0)).slice(), free: Object.assign({}, r.free), art: r.art }; };
+  const X = () => { const r = AV.getX(me.x); return { tune: (r.tune || Array(12).fill(0)).slice(), free: Object.assign({}, r.free), art: r.art, pics: Object.assign({}, r.pics) }; };
   const keep = () => store.set('studio', { a: AV.enc(me), from: game() });
   function mark() { undo.push(AV.enc(me)); if (undo.length > 80) undo.shift(); redo = []; }
   function change(fn) { mark(); fn(); me = AV.make(me); keep(); render(); pop(); }
@@ -39,7 +39,7 @@
   // 얼굴: [칸, 이름, 색 칸, 조절 번호들]
   const TUNE = { 0: '크기', 1: '간격', 2: '높이', 3: '눈꼬리', 4: '높이', 5: '기울기', 6: '크기', 7: '높이', 8: '크기', 9: '높이', 10: '얼굴 너비', 11: '얼굴 길이' };
   const ENDS = { 0: ['작게', '크게'], 1: ['모으기', '벌리기'], 2: ['위', '아래'], 3: ['처지게', '올라가게'], 4: ['위', '아래'], 5: ['순하게', '세게'], 6: ['작게', '크게'], 7: ['위', '아래'], 8: ['작게', '크게'], 9: ['위', '아래'], 10: ['좁게', '넓게'], 11: ['짧게', '길게'] };
-  const TABS = [['face', '얼굴'], ['hair', '머리'], ['mood', '표정'], ['body', '몸'], ['wear', '옷'], ['draw', '무늬 그리기'], ['deco', '소품'], ['bag', '보관함']];
+  const TABS = [['face', '얼굴'], ['hair', '머리'], ['mood', '표정'], ['body', '몸'], ['wear', '옷'], ['draw', '무늬 그리기'], ['pic', '사진·그림'], ['deco', '소품'], ['bag', '보관함']];
   const SUBS = {
     face: [['who', '바탕'], ['face', '얼굴형', 'skin', [10, 11]], ['eye', '눈', 'ecol', [0, 1, 2, 3]], ['brow', '눈썹', '', [4, 5]], ['nose', '코', '', [6, 7]], ['lip', '입', '', [8, 9]], ['cheek', '볼'], ['beard', '수염']],
     hair: [['hair', '머리 모양', 'hcol']],
@@ -138,6 +138,39 @@
     im.src = u;
   }
 
+  // ---------- 사진·그림 넣기 (고치는 화면은 character-photo.js, 저장은 look-pics.js) ----------
+  // [이름, 설명, 처음 모양]. 순서는 AV.PLACE
+  const SPOT = [['얼굴', '얼굴 안에 들어가고 머리와 모자는 그대로예요. 눈, 코, 입은 사진 것을 써요.', 'face'], ['머리 전체', '머리와 얼굴을 통째로 바꿔요. 배경을 지운 사진이 잘 어울려요.', 'box'], ['가슴', '옷 가슴에 붙어요.', 'round'], ['옷 전체', '옷에 되풀이되는 무늬가 돼요.', 'box'], ['스티커', '캐릭터 앞 아무 데나 붙여요.', 'box'], ['캐릭터 통째로', '몸까지 모두 이 그림으로 바꿔요. 내가 그린 캐릭터를 쓸 때 좋아요.', 'box']];
+  const files = {}; // 이번에 넣은 원본 (다시 고칠 때 쓴다. 저장하지 않는다)
+  const spotNow = () => U.spot == null ? 0 : U.spot;
+  const MOVE = [['s', '크기', 10, 400], ['r', '돌리기', -180, 180], ['x', '좌우', -200, 200], ['y', '위아래', -200, 200]];
+  function picTab() {
+    const k = spotNow(), q = X().pics[k], cloth = AV.PIC[me.top];
+    return `<div class="chips">${SPOT.map((s, i) => `<button class="${i === k ? 'on' : ''}" data-a="spot:${i}">${s[0]}${X().pics[i] ? ' ✓' : ''}</button>`).join('')}</div>
+      <p class="note">${SPOT[k][1]}</p>${k === 3 && cloth ? ask(`'${LI.NAMES.top[me.top]}'은 그림으로 된 옷이라 무늬가 보이지 않아요.`, '<button data-a="set:top:0">기본 티로 갈아입기</button>') : ''}
+      <div class="drop${q ? ' has' : ''}">${q ? `<img src="${AV.picUrl(q.id)}" alt="넣은 사진">` : ''}<div><label class="photo go">${q ? '다른 파일 넣기' : '그림이나 사진 파일 넣기'}<input type="file" id="pic" accept="image/*"></label>${q ? '<button class="mini" data-a="fix">사진 고치기</button><button class="mini del" data-a="unpic">빼기</button>' : '<p>파일을 여기로 끌어다 놓거나, 복사한 그림을 Ctrl+V로 붙여 넣어도 돼요.</p>'}</div></div>
+      ${q ? `<div class="tunes">${MOVE.map(m => `<label><b>${m[1]}</b><input type="range" id="move-${m[0]}" min="${m[2]}" max="${m[3]}" value="${m[0] === 'r' && q.r > 180 ? q.r - 360 : q[m[0]]}" data-move="${m[0]}"></label>`).join('')}</div><p class="note">왼쪽 캐릭터 위에서 끌면 사진이 움직이고, 휠을 돌리면 크기가 바뀌어요.</p><button class="mini" data-a="center">자리 처음대로</button>` : ''}
+      <p class="note warn">사진은 이 컴퓨터에만 있다가, 게임이나 휴대폰으로 보내면 작게 줄여서 게임 서버에 올려요. 그때부터 친구들도 볼 수 있어요. 캐릭터에서 빼고 다시 보내면 서버에서도 지워요.</p>`;
+  }
+  function editPic(img, k) {
+    window.PhotoEdit.open(img, { shape: SPOT[k][2], say, done: async u => {
+      let id; try { id = await window.LookPics.add(u); } catch (e) { say(e.message === 'full' ? '저장 공간이 가득 찼어요. 보관함의 캐릭터를 지우고 다시 해 주세요.' : '이 사진은 넣을 수 없어요.'); return; }
+      files[k] = { id, img };
+      change(() => { const r = X(), q = r.pics[k]; if (k === 0 && me.base !== 4) { me.base = 4; if (AV.WOMH.includes(me.hair) !== !!me.sex) me.hair = me.sex ? 10 : 1; } r.pics[k] = q ? Object.assign({}, q, { id }) : { id, x: 0, y: 0, s: 100, r: 0 }; me.x = AV.putX(r); });
+      say('캐릭터에 넣었어요');
+    } });
+  }
+  function takeFile(f) {
+    if (!f || window.PhotoEdit.busy()) return;
+    if (!/^image\//.test(f.type)) { say('그림이나 사진 파일만 넣을 수 있어요.'); return; }
+    const u = URL.createObjectURL(f), img = new Image(), k = spotNow();
+    img.onerror = () => { URL.revokeObjectURL(u); say('이 파일은 열 수 없어요. JPG나 PNG로 바꿔서 넣어 주세요.'); };
+    img.onload = () => { editPic(img, k); URL.revokeObjectURL(u); }; img.src = u;
+  }
+  function moveBy(fn) { const r = X(), k = spotNow(), q = r.pics[k]; if (!q) return false; r.pics[k] = Object.assign({}, q); fn(r.pics[k]); me.x = AV.putX(r); me = AV.make(me); stage(); return true; }
+  const settle = () => { keep(); render(); };
+  const again = () => [AV.enc(me), game()].concat(undo, redo, bag().map(x => x.a)); // 아직 쓰는 사진이 있는 모습들
+
   // ---------- 보관함 ----------
   const bag = () => { const l = store.get('looks', []); return Array.isArray(l) ? l.filter(x => x && AV.dec(x.a)) : []; };
   function bagTab() {
@@ -152,6 +185,7 @@
   function body() {
     const t = U.tab, photo = me.base < 4;
     if (t === 'draw') return drawTab();
+    if (t === 'pic') return picTab();
     if (t === 'bag') return bagTab();
     if (t === 'body') return [['sex', '성별', ['남자', '여자']]].filter(() => !photo).concat(LI.BODY).map(([k, n, l]) => `<div class="row"><b>${n}</b><div class="seg">${l.map((x, i) => `<button class="${me[k] === i ? 'on' : ''}" data-a="set:${k}:${i}">${x}</button>`).join('')}</div></div>`).join('');
     const subs = SUBS[t], [k, , col, tune] = subs.find(s => s[0] === U.sub[t]) || subs[0], head = subs.length > 1 ? chips(subs, k, 'sub') : '';
@@ -202,7 +236,7 @@
   // ---------- 그림으로 저장 ----------
   const as64 = src => fetch(src).then(r => r.blob()).then(b => new Promise((ok, no) => { const f = new FileReader(); f.onload = () => ok(f.result); f.onerror = no; f.readAsDataURL(b); }));
   async function png() {
-    let s = AV.svg(me, { view: 'stand', solo: 1 });
+    let s = await window.LookPics.fill(AV.svg(me, { view: 'stand', solo: 1 }));
     for (const src of new Set(s.match(/(faces\/\d-\d|clothes\/[a-z]+)\.webp/g) || [])) s = s.split(src).join(await as64(src));
     s = s.replace(/viewBox="[^"]*"/, 'viewBox="0 -46 260 432"').replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="1728" ');
     const im = new Image(); await new Promise((ok, no) => { im.onload = ok; im.onerror = no; im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(s); });
@@ -217,14 +251,25 @@
   // ---------- 휴대폰으로 보내기 (look-send.js) ----------
   let gift = null, turn = 0;
   function shut() { turn++; if (gift) { gift.stop(); gift = null; } const d = document.getElementById('dlg'); if (d) d.hidden = true; }
+  // 사진이 든 캐릭터를 처음 내보낼 때 한 번 묻는다
+  function agreed(next) {
+    const ids = window.LookPics.idsOf(me), ok = store.get('picOk', []); if (ids.every(i => ok.includes(i))) return true;
+    const d = document.getElementById('dlg'); d.hidden = false;
+    d.innerHTML = `<div role="dialog" aria-label="사진 올리기"><h2>사진을 함께 보낼까요?</h2><p>캐릭터에 넣은 사진이 게임 서버에 올라가고, 게임을 하는 친구들이 볼 수 있어요. 서버에는 비밀번호가 없어서 주소를 아는 사람도 볼 수 있어요. 다른 사람의 얼굴이라면 먼저 물어봐 주세요.</p><div><button data-a="shut">취소</button><button class="go" data-a="agree:${next}">보내기</button></div></div>`;
+    return false;
+  }
+  // 게임에 있는 모습의 사진도 서버에 남겨 둔 채로 지금 사진을 올린다
+  const upAll = () => { const a = X(), b = AV.dec(game()), l = Object.values(b ? AV.getX(b.x).pics : {}).concat(Object.values(a.pics)), pics = {}; [...new Map(l.map(q => [q.id, q])).values()].slice(-6).forEach((q, i) => { pics[i] = q; }); return AV.make(Object.assign({}, me, { x: AV.putX({ pics }) })); };
   async function toPhone() {
     shut(); const my = turn, d = document.getElementById('dlg');
     const box = h => { d.hidden = false; d.innerHTML = `<div role="dialog" aria-label="휴대폰으로 보내기"><h2>휴대폰으로 보내기</h2>${h}</div>`; };
     const STEP = '<ol><li>휴대폰에서 게임을 열고 <b>꾸미기</b>를 눌러요.</li><li>오른쪽 위 <b>PC에서 받기</b>를 눌러요.</li><li>이 숫자를 적으면 캐릭터가 바뀌어요.</li></ol>', CLOSE = '<button data-a="shut">닫기</button>';
+    if (!DEMO && !agreed('phone')) return;
     if (DEMO) { box(`<strong class="num">123 456</strong>${STEP}<p>체험판이라 이 숫자는 보기예요.</p><div>${CLOSE}</div>`); return; }
     box(`<p>숫자를 만드는 중…</p><div>${CLOSE}</div>`);
     try {
-      const g = await window.LookSend.give(AV.enc(me), ok => { if (my !== turn) return; gift = null; box(ok ? `<p class="big">휴대폰에서 받았어요!</p><div>${CLOSE}</div>` : `<p>10분이 지나서 숫자를 쓸 수 없어요.</p><div>${CLOSE}<button class="go" data-a="phone">새 숫자 받기</button></div>`); });
+      if (!await window.LookPics.sync(upAll())) throw new Error('pics');
+      const now = AV.enc(me), g = await window.LookSend.give(now, ok => { if (ok) window.LookPics.given(now); if (my !== turn) return; gift = null; box(ok ? `<p class="big">휴대폰에서 받았어요!</p><div>${CLOSE}</div>` : `<p>10분이 지나서 숫자를 쓸 수 없어요.</p><div>${CLOSE}<button class="go" data-a="phone">새 숫자 받기</button></div>`); });
       if (my !== turn) { g.stop(); return; }
       gift = g; box(`<strong class="num">${g.n.slice(0, 3)} ${g.n.slice(3)}</strong>${STEP}<p>숫자는 10분 동안, 이 창을 닫기 전까지 쓸 수 있어요.</p><div>${CLOSE}</div>`);
     } catch (e) { console.warn('look', e.message); if (my === turn) box(`<p>연결하지 못했어요. 인터넷을 확인하고 다시 눌러 주세요.</p><div>${CLOSE}<button class="go" data-a="phone">다시 하기</button></div>`); }
@@ -244,19 +289,23 @@
   }
   function send() {
     if (DEMO) { say('체험판이라 실제 게임에는 보내지 않아요'); return; }
+    if (!agreed('send')) return;
     if (AV.enc(me) !== game()) {
       if (!store.set('look', { a: AV.enc(me), d: 1 })) { say('저장 공간이 없어서 보내지 못했어요'); return; }
       store.set('petGift', 1); keep();
       if (!IN) say('게임 캐릭터를 바꿨어요');
     }
-    if (IN) window.parent.postMessage({ np: 'look' }, location.origin); else stage();
+    const done = () => { if (IN) window.parent.postMessage({ np: 'look' }, location.origin); else stage(); };
+    if (!window.LookPics.idsOf(me).length) { window.LookPics.sync(me).catch(() => {}); done(); return; }
+    const b = document.getElementById('send'); b.disabled = true; b.textContent = '사진 올리는 중…';
+    window.LookPics.sync(me).catch(() => false).then(ok => { if (!ok) say('내 캐릭터는 바꿨어요. 사진은 인터넷이 연결되면 친구들에게 보여요.'); setTimeout(done, ok ? 0 : IN ? 1800 : 0); });
   }
   function act(v) {
     const [w, k, i] = v.split(':');
     if (w !== 'drop') U.ask = -1;
     if (w === 'phone') { toPhone(); return; }
     if (w === 'install') { setup?.prompt(); setup = null; render(); return; }
-    if (w === 'tab') { U.tab = k; if (k === 'draw' || k === 'wear' || k === 'body') { if (U.view === 'face') U.view = 'full'; } else if (k === 'face' || k === 'hair') { if (U.view === 'full') U.view = 'face'; } render(); }
+    if (w === 'tab') { U.tab = k; if (k === 'draw' || k === 'wear' || k === 'body' || k === 'pic') { if (U.view === 'face') U.view = 'full'; } else if (k === 'face' || k === 'hair') { if (U.view === 'full') U.view = 'face'; } render(); }
     else if (w === 'sub') { U.sub[U.tab] = k; render(); }
     else if (w === 'view') { U.view = k; render(); }
     else if (w === 'undo') jump(undo, redo);
@@ -266,7 +315,7 @@
     else if (w === 'flat') change(() => { const r = X(); k.split('.').forEach(n => { r.tune[n] = 0; }); me.x = AV.putX(r); });
     else if (w === 'new') { if (me.base === 4 && me.sex === +k) return; change(() => { const s = +k; me.base = 4; me.sex = s; if (AV.WOMH.includes(me.hair) !== !!s) me.hair = s ? 10 : 1; me.lip = s ? me.lip || 1 : 0; if (s) me.beard = 0; }); }
     else if (w === 'base') change(() => { me.base = +k; me.sex = AV.preset(+k).sex; if (!AV.PHOTO_GLASS.includes(me.glass)) me.glass = 0; if (!LI.PHOTO_EXPR.includes(me.expr)) me.expr = 0; });
-    else if (w === 'rand') change(() => { const r = AV.random(Math.random, me.base === 4 ? null : me.sex, (a, n) => !lockOf(a, n)), x = X(); if (me.base < 4) { r.base = me.base; if (!AV.PHOTO_GLASS.includes(r.glass)) r.glass = 0; if (!LI.PHOTO_EXPR.includes(r.expr)) r.expr = 0; } r.pet = me.pet; r.pet2 = me.pet2; x.free = {}; x.tune = x.tune.map(() => Math.round((Math.random() + Math.random() - 1) * 6)); r.x = AV.putX(x); me = r; }); // 그린 무늬와 반려동물은 그대로 둔다
+    else if (w === 'rand') change(() => { const r = AV.random(Math.random, me.base === 4 ? null : me.sex, (a, n) => !lockOf(a, n)), x = X(); if (me.base < 4) { r.base = me.base; if (!AV.PHOTO_GLASS.includes(r.glass)) r.glass = 0; if (!LI.PHOTO_EXPR.includes(r.expr)) r.expr = 0; } r.pet = me.pet; r.pet2 = me.pet2; x.free = {}; x.tune = x.tune.map(() => Math.round((Math.random() + Math.random() - 1) * 6)); r.x = AV.putX(x); me = r; }); // 그린 무늬, 사진, 반려동물은 그대로 둔다
     else if (w === 'col') { U.col = +k; if (U.tool === 'era') U.tool = 'pen'; render(); }
     else if (w === 'tool') { U.tool = k; render(); }
     else if (w === 'mirror') { U.mirror = !U.mirror; render(); }
@@ -278,6 +327,11 @@
     else if (w === 'drop') { if (U.ask !== +k) { U.ask = +k; render(); return; } U.ask = -1; const l = bag(); l.splice(+k, 1); store.set('looks', l); render(); }
     else if (w === 'copy') { const c = AV.enc(me); Promise.resolve().then(() => navigator.clipboard.writeText(c)).then(() => say('캐릭터 코드를 복사했어요'), () => { const e = document.getElementById('code'); e.value = c; e.select(); say('Ctrl+C를 눌러 복사해 주세요'); }); }
     else if (w === 'load') { const o = AV.dec(document.getElementById('code').value.trim()); if (!o) { say('코드가 맞지 않아요. 처음부터 끝까지 복사했는지 봐 주세요.'); return; } const a = allow(o), cut = AV.enc(a) !== AV.enc(o); change(() => { me = a; px = artOf(); }); say(cut ? '불러왔어요. 아직 못 쓰는 물건은 뺐어요.' : '코드로 불러왔어요'); }
+    else if (w === 'spot') { U.spot = +k; render(); }
+    else if (w === 'unpic') { change(() => { const r = X(); delete r.pics[spotNow()]; me.x = AV.putX(r); }); }
+    else if (w === 'center') change(() => { const r = X(), q = r.pics[spotNow()]; if (q) r.pics[spotNow()] = { id: q.id, x: 0, y: 0, s: 100, r: 0 }; me.x = AV.putX(r); });
+    else if (w === 'fix') { const n = spotNow(), q = X().pics[n], f = files[n]; if (!q) return; if (f && f.id === q.id) { editPic(f.img, n); return; } const im = new Image(); im.onload = () => editPic(im, n); im.src = AV.picUrl(q.id); }
+    else if (w === 'agree') { store.set('picOk', [...new Set(store.get('picOk', []).concat(window.LookPics.idsOf(me)))].slice(-60)); shut(); k === 'send' ? send() : toPhone(); }
     else if (w === 'png') showPng();
     else if (w === 'shut') shut();
     else if (w === 'send') send();
@@ -287,26 +341,37 @@
   // 밀대와 색 고르기: 움직이는 동안은 그림만 바꾸고, 놓으면 목록까지 다시 그린다
   app.addEventListener('contextmenu', e => { if (e.target.id === 'pad') e.preventDefault(); });
   app.addEventListener('dragover', e => e.preventDefault());
-  app.addEventListener('drop', e => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f && U.tab === 'draw') fromPhoto(f); }); // 사진 끌어다 놓기
+  app.addEventListener('drop', e => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f && U.tab === 'draw') fromPhoto(f); else if (f) { if (U.tab !== 'pic') { U.tab = 'pic'; render(); } takeFile(f); } }); // 사진 끌어다 놓기
+  addEventListener('paste', e => { const f = [...(e.clipboardData ? e.clipboardData.files : [])].find(x => /^image\//.test(x.type)); if (!f || window.PhotoEdit.busy()) return; e.preventDefault(); if (U.tab !== 'pic') { U.tab = 'pic'; render(); } takeFile(f); });
+  // 캐릭터 위에서 끌어 사진 옮기기, 휠로 크기
+  let hold = null, wheelT;
+  const unit = () => { const s = document.querySelector('#av svg'), m = s && s.getScreenCTM(); return m ? 1 / m.a : 1; };
+  app.addEventListener('pointerdown', e => { if (U.tab !== 'pic' || U.view === 'game' || e.button || !e.target.closest('#room') || !X().pics[spotNow()]) return; e.preventDefault(); mark(); const q = X().pics[spotNow()]; hold = { x: e.clientX, y: e.clientY, q, u: unit() }; });
+  addEventListener('pointermove', e => { if (hold) moveBy(q => { q.x = Math.max(-200, Math.min(200, hold.q.x + (e.clientX - hold.x) * hold.u)); q.y = Math.max(-200, Math.min(200, hold.q.y + (e.clientY - hold.y) * hold.u)); }); });
+  for (const x of ['pointerup', 'pointercancel']) addEventListener(x, () => { if (hold) { hold = null; settle(); } });
+  app.addEventListener('wheel', e => { if (U.tab !== 'pic' || U.view === 'game' || !e.target.closest('#room') || !X().pics[spotNow()]) return; e.preventDefault(); if (!wheelT) mark(); clearTimeout(wheelT); moveBy(q => { q.s = Math.max(10, Math.min(400, q.s * (e.deltaY < 0 ? 1.06 : 1 / 1.06) + (e.deltaY < 0 ? .5 : -.5))); }); wheelT = setTimeout(() => { wheelT = 0; settle(); }, 350); }, { passive: false });
   let live = false;
   app.addEventListener('input', e => {
     const t = e.target, d = t.dataset;
-    if (d.tune == null && d.free == null) return;
+    if (d.tune == null && d.free == null && d.move == null) return;
     if (!live) { mark(); live = true; }
+    if (d.move) { moveBy(q => { q[d.move] = d.move === 'r' ? (+t.value + 360) % 360 : +t.value; }); return; }
     const r = X(); if (d.tune != null) r.tune[+d.tune] = +t.value; else r.free[d.free] = t.value.toLowerCase();
     me.x = AV.putX(r); stage();
   });
   app.addEventListener('change', e => {
     const t = e.target, d = t.dataset;
-    if (d.tune != null || d.free != null) { live = false; me = AV.make(me); keep(); render(); const n = document.getElementById(t.id); if (n) n.focus({ preventScroll: true }); }
+    if (d.tune != null || d.free != null || d.move != null) { live = false; me = AV.make(me); keep(); render(); const n = document.getElementById(t.id); if (n) n.focus({ preventScroll: true }); }
     else if (d.name != null) { const l = bag(); if (l[+d.name]) { l[+d.name].n = t.value.trim().slice(0, 10) || '캐릭터'; store.set('looks', l); } }
     else if (t.id === 'photo' && t.files[0]) fromPhoto(t.files[0]);
+    else if (t.id === 'pic' && t.files[0]) { takeFile(t.files[0]); t.value = ''; }
   });
   app.addEventListener('pointerdown', e => { if (e.target.id === 'pad') padDown(e); });
   app.addEventListener('pointermove', e => { if (e.target.id === 'pad') padMove(e); });
   for (const x of ['pointerup', 'pointercancel']) app.addEventListener(x, () => { if (pen || U.tab === 'draw') { pen = null; keep(); } });
   addEventListener('keydown', e => {
     const text = /^(text|)$/.test(e.target.type || '') && e.target.tagName === 'INPUT';
+    if (window.PhotoEdit.busy()) return;
     if (e.key === 'Escape') shut();
     if (U.tab === 'draw' && !text && !e.ctrlKey && !e.metaKey && !e.altKey) { const t = { b: 'pen', g: 'fill', e: 'era' }[e.key.toLowerCase()] || { KeyB: 'pen', KeyG: 'fill', KeyE: 'era' }[e.code]; if (t) act('tool:' + t); } // 한글 자판이어도 되게 자리로도 본다
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !text) { e.preventDefault(); e.shiftKey ? jump(redo, undo) : jump(undo, redo); }
@@ -319,5 +384,5 @@
     q.x = AV.putX({ tune: [3, 0, 1, 2, 0, 0, -2, 0, 0, 0, 0, 0], free: { 1: '#b5523b', 4: '#3d6fd1' }, art: { mode: 1, px: wide(['55........55', '5c5......5c5', '555555555555', '555555555555', '551155551155', '551155551155', '555555555555', '5cc55cc55cc5', '555511115555', '.5555555555.', '..55555555..'], 5) } });
     return q;
   }
-  U.view = 'full'; render();
+  U.view = 'full'; render(); window.LookPics.tidy(again()); // 지난번에 쓰다 만 사진은 지운다
 })();

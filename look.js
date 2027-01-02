@@ -35,7 +35,9 @@
       me = p && p.base !== 5 ? p : AV.make({ base: 4, pet: me.pet, pet2: me.pet2 }); A.store.set('butler', 0); save();
     }
   }
-  const save = () => { A.store.set('look', { a: AV.enc(me), d: dressed ? 1 : 0 }); if (A.S()) A.changed(); }; // 첫 화면이 뜨기 전이면 저장만 한다
+  // 넣은 사진이 친구에게도 보이게 서버와 맞춘다. 연달아 바꿀 때는 마지막 것만
+  let picT; const pics = ms => { clearTimeout(picT); picT = setTimeout(() => { if (me && window.LookPics) LookPics.sync(me).catch(() => {}); }, ms); };
+  const save = () => { pics(3000); A.store.set('look', { a: AV.enc(me), d: dressed ? 1 : 0 }); if (A.S()) A.changed(); }; // 첫 화면이 뜨기 전이면 저장만 한다
   const mine = () => me || AV.preset(0);
 
   // ---------- 캐릭터 디자인 앱 (character.html) ----------
@@ -65,9 +67,10 @@
         const code = await window.LookSend.take(n);
         if (!d.isConnected) return;
         if (!code) { go.disabled = false; return say('숫자가 맞지 않거나 시간이 지났어요. 컴퓨터에 나온 숫자를 다시 봐 주세요.'); }
+        const whole = !window.LookPics || await LookPics.keep(code); if (!d.isConnected) return;
         const o = AV.dec(code), a = allow(o, maxMoney()), cut = AV.enc(a) !== AV.enc(o);
         A.saveNick(); change(() => { me = a; dressed = true; }); window.LookSend.done(n); closeGet();
-        A.toast(cut ? '캐릭터를 받았어요. 이 기기에서 아직 못 쓰는 물건은 뺐어요.' : '컴퓨터에서 만든 캐릭터를 입었어요!', 'ok');
+        A.toast(!whole ? '캐릭터를 받았는데 사진은 다 받지 못했어요. 다시 보내 주세요.' : cut ? '캐릭터를 받았어요. 이 기기에서 아직 못 쓰는 물건은 뺐어요.' : '컴퓨터에서 만든 캐릭터를 입었어요!', 'ok');
       } catch (err) { console.warn('look', err.message); go.disabled = false; say('연결하지 못했어요. 인터넷을 확인하고 다시 눌러 주세요.'); }
     };
     inp.focus();
@@ -84,7 +87,7 @@
     const s = A.store.get('look', null), n = s && AV.dec(s.a);
     if (!n || me && AV.enc(n) === AV.enc(me)) return;
     if (me) { L.undo.push(Object.assign({}, me)); if (L.undo.length > 40) L.undo.shift(); }
-    me = n; dressed = !!s.d;
+    me = n; dressed = !!s.d; pics(3000);
     if (!A.S()) return;
     A.changed(); if (A.S().screen === 'look') { render(true); pop(); }
   }
@@ -245,7 +248,7 @@
     init(tools) {
       A = tools;
       A.app.addEventListener('click', e => { const b = e.target.closest('[data-lk]'); if (b && !b.disabled) { e.stopImmediatePropagation(); act(b.dataset.lk); } }, true);
-      return load();
+      const had = load(); pics(8000); return had; // 지난번에 못 올린 사진이 있으면 이때 올린다
     },
     render, stage, next, mine, syncAdmin, closeStudio, isPC, allow,
     lists: { NAMES, COLORS, COLN, BODY, LIPN, PHOTO_EXPR }, // 디자인 앱도 같은 목록을 쓴다

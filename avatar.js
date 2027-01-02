@@ -173,7 +173,7 @@
 
   function customHead(o, ex) {
     const s = SKIN[o.skin], L = dk(mix(s, '#8a3b1c', .55), .35), S = mix(s, '#d0663a', .38), hr = hairSvg(o), id = 'f' + (++uid);
-    const t = o.tune || FLAT, T1 = (q, x, y, a, b, k) => tune(q, x, y, 1 + t[a] * .04, 0, t[b] * k, 0);
+    const shot = o.pics && o.pics[0], t = o.tune || FLAT, T1 = (q, x, y, a, b, k) => tune(q, x, y, 1 + t[a] * .04, 0, t[b] * k, 0);
     const [ek, bdy, tilt, mk, fx] = EX[ex] || EX[0], T = FACE[o.face][0], Y = FACE[o.face][4];
     const ear = both(m => p(`M${C + m * (T - 4)},104C${C + m * (T + 8)},92 ${C + m * (T + 21)},100 ${C + m * (T + 17)},120C${C + m * (T + 15)},136 ${C + m * (T + 8)},146 ${C + m * (T - 6)},142Z`, s, L, 2.4) + p(`M${C + m * (T + 2)},112Q${C + m * (T + 13)},104 ${C + m * (T + 10)},122Q${C + m * (T + 7)},130 ${C + m * (T + 2)},130`, '', S, 2.4));
     const fp = facePath(o.face), id2 = id + 'c';
@@ -190,8 +190,8 @@
       + (o.cheek === 5 ? both(m => heart(C + m * 48, 150, 5, '#ff6f8f', '', 0)) : '');
     const face = `<linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${lt(s, .12)}"/><stop offset=".6" stop-color="${s}"/><stop offset="1" stop-color="${mix(s, '#e08a5c', .22)}"/></linearGradient><clipPath id="${id2}"><path d="${fp}"/></clipPath>
       ${ear}${p(fp, `url(#${id})`, L, 2.8)}<g clip-path="url(#${id2})">${p(`M${C + T + 12},60C${C + T - 4},110 ${C + J - 2},${jy} ${C + 10},${Y + 2}L${C + T + 20},${Y + 4}Z`, S, '', 0, 'opacity=".28"')}<path d="M48,60Q130,100 212,60V96Q130,72 48,96Z" fill="${S}" opacity="${o.hair ? .0 : 0}"/></g>
-      ${cheek}${o.beard === 1 || o.beard === 4 ? beard : ''}${T1(noseSvg(o, L, S), C, 148, 6, 7, 1.1)}${T1(mouthSvg(o, mk, L), C, 173, 8, 9, .9)}${o.beard === 2 || o.beard === 3 ? beard : ''}${both(m => tune(eyeSvg(o, m, ek), C + m * 33, 120, 1 + t[0] * .035, m * t[1] * 1.1, t[2] * 1.2, -m * t[3] * 1.8) + tune(browSvg(o, m, bdy + t[4] * 1.1 + t[2] * .7, tilt + t[5] * 1.3), C, 92, 1, m * t[1] * .8, 0, 0))}
-      ${ek === 'cry' ? both(m => p(`M${C + m * 38},132C${C + m * 32},150 ${C + m * 46},168 ${C + m * 42},184Q${C + m * 54},186 ${C + m * 52},172C${C + m * 52},156 ${C + m * 46},146 ${C + m * 48},130Z`, '#a5dcfa', '#5aa9d8', 1.6, 'opacity=".92"')) : ''}`;
+      ${cheek}${o.beard === 1 || o.beard === 4 ? beard : ''}${shot ? `<g clip-path="url(#${id2})">${pic(shot, C, 118, 152, 178, 'slice')}</g>${p(fp, '', L, 2.8)}` : ''}${shot ? '' : T1(noseSvg(o, L, S), C, 148, 6, 7, 1.1)}${shot ? '' : T1(mouthSvg(o, mk, L), C, 173, 8, 9, .9)}${!shot && (o.beard === 2 || o.beard === 3) ? beard : ''}${shot ? '' : both(m => tune(eyeSvg(o, m, ek), C + m * 33, 120, 1 + t[0] * .035, m * t[1] * 1.1, t[2] * 1.2, -m * t[3] * 1.8) + tune(browSvg(o, m, bdy + t[4] * 1.1 + t[2] * .7, tilt + t[5] * 1.3), C, 92, 1, m * t[1] * .8, 0, 0))}
+      ${ek === 'cry' && !shot ? both(m => p(`M${C + m * 38},132C${C + m * 32},150 ${C + m * 46},168 ${C + m * 42},184Q${C + m * 54},186 ${C + m * 52},172C${C + m * 52},156 ${C + m * 46},146 ${C + m * 48},130Z`, '#a5dcfa', '#5aa9d8', 1.6, 'opacity=".92"')) : ''}`;
     return { def: hr.def, back: hr.b, face, hair: hr.f, fx: fxSvg(fx) };
   }
 
@@ -306,7 +306,15 @@
     for (let y = 0; y < 16; y++) for (let x = 0; x < 16;) { const c = px[y * 16 + x]; let n = 1; while (x + n < 16 && px[y * 16 + x + n] === c) n++; if (c) d[c] = (d[c] || '') + `M${x},${y}h${n}v1h-${n}Z`; x += n; }
     return Object.keys(d).map(c => `<path d="${d[c]}" fill="${ART[c]}" stroke="${ART[c]}" stroke-width=".06"/>`).join('');
   }
-  const tile = (o, d) => { // 옷 전체에 되풀이
+  // 넣은 사진 한 장. 아직 안 받은 사진은 빈칸으로 두고, 받으면 look-pics.js 가 그 자리를 채운다
+  const pic = (q, x, y, w, h, fit) => { const u = root.AV.picUrl ? root.AV.picUrl(q.id) : ''; return `<g transform="translate(${fx2(x + q.x)},${fx2(y + q.y)}) rotate(${q.r}) scale(${q.s / 100})"><image data-pic="${q.id}" href="${u}" x="${-w / 2}" y="${-h / 2}" width="${w}" height="${h}" preserveAspectRatio="${fit === 'bottom' ? 'xMidYMax meet' : 'xMidYMid ' + (fit || 'meet')}"/></g>`; };
+  const tile2 = (o, d) => {
+    const q = o.pics && o.pics[3]; if (!q) return '';
+    const id = o.pat = 'w' + (++uid), z = fx2(34 * q.s / 100);
+    return `<pattern id="${id}" patternUnits="userSpaceOnUse" x="${fx2(C - z / 2 + q.x)}" y="${SH + q.y}" width="${z}" height="${z}" patternTransform="rotate(${q.r} ${C} ${SH + 30})">${pic({ id: q.id, x: 0, y: 0, s: 100, r: 0 }, z / 2, z / 2, z, z, 'slice')}</pattern>` + p(d, `url(#${id})`);
+  };
+  const tile = (o, d) => tile1(o, d) + tile2(o, d);
+  const tile1 = (o, d) => { // 옷 전체에 되풀이
     if (!o.art || o.art.mode !== 2) return '';
     const id = o.pat = 'w' + (++uid);
     return `<pattern id="${id}" patternUnits="userSpaceOnUse" x="${C - 14}" y="${SH}" width="28" height="28"><g transform="scale(1.75)">${artPaths(o.art.px)}</g></pattern>` + p(d, `url(#${id})`);
@@ -548,18 +556,21 @@
   // 디자인 앱에서 만든 것은 o.x 에 글로 담는다 (없으면 빈 글). '-' 로 나눈 조각들:
   //   f + 12글자  얼굴 조절 (36진수 0~20, 10 이 보통. 순서는 TUNE)
   //   c + 번호 + 색 6글자  자유 색 (번호는 FREE 순서)
+  //   i + 자리(PLACE 순서) + 사진 번호 10글자 + 좌우·위아래·크기·각도 두 글자씩 (36진수)  넣은 사진. 그림은 look-pics.js 가 번호로 찾아온다
   //   p + 자리(0 가슴 작게, 1 가슴 크게, 2 옷 전체) + 그림  칸 색 A(빈칸)~P, 뒤의 36진수는 이어진 칸 수
   const TUNE = ['eyeS', 'eyeX', 'eyeY', 'eyeT', 'browY', 'browT', 'noseS', 'noseY', 'lipS', 'lipY', 'headW', 'headH'];
   const FREE = ['skin', 'hcol', 'ecol', 'tcol', 'bcol', 'scol', 'hatc', 'glc'], PAL = [SKIN, HCOL, ECOL, COL, COL, COL, COL, COL];
   const ART = [null, '#2f3138', '#ffffff', '#8d939f', '#e5484d', '#ff8a3c', '#ffcb3d', '#5bb974', '#2f9e8f', '#4aa3ea', '#2f5fc4', '#8a63d2', '#f58bb4', '#a9744a', '#ffd5b5', '#ffe3ec'];
+  const PLACE = ['face', 'head', 'chest', 'cloth', 'sticker', 'whole'];
   const xMemo = new Map();
-  function getX(s) { // 글 → { tune: [12] | null, free: { 번호: 색 }, art: { mode, px: [256] } | null }. 결과는 고치지 말고 쓴다
+  function getX(s) { // 글 → { pics: { 자리: { id, x, y, s 크기 %, r 각도 } }, tune: [12] | null, free: { 번호: 색 }, art: { mode, px: [256] } | null }. 결과는 고치지 말고 쓴다
     if (typeof s !== 'string') s = '';
     if (xMemo.has(s)) return xMemo.get(s);
-    const r = { tune: null, free: {}, art: null };
+    const r = { tune: null, free: {}, art: null, pics: {} };
     for (const q of s.slice(0, 700).split('-')) {
       if (/^f[0-9a-k]{12}$/.test(q)) { const t = [...q.slice(1)].map(c => parseInt(c, 36) - 10); r.tune = t.some(Boolean) ? t : null; }
       else if (/^c[0-7][0-9a-f]{6}$/.test(q)) r.free[q[1]] = '#' + q.slice(2);
+      else if (/^i[0-5][0-9a-z]{18}$/.test(q)) { const n = i => parseInt(q.slice(12 + i * 2, 14 + i * 2), 36), c = (v, a, b) => Math.max(a, Math.min(b, v)); r.pics[q[1]] = { id: q.slice(2, 12), x: c(n(0) - 200, -200, 200), y: c(n(1) - 200, -200, 200), s: c(n(2), 10, 400), r: n(3) % 360 }; }
       else if (/^p[0-2]([A-P][0-9a-z]?)+$/.test(q)) {
         const px = []; for (const m of q.slice(2).matchAll(/([A-P])([0-9a-z]?)/g)) for (let n = m[2] ? parseInt(m[2], 36) : 1; n > 0 && px.length < 256; n--) px.push(m[1].charCodeAt(0) - 65);
         while (px.length < 256) px.push(0);
@@ -573,12 +584,13 @@
     const a = [];
     if (r.tune && r.tune.some(Boolean)) a.push('f' + r.tune.map(v => (Math.max(-10, Math.min(10, Math.round(v))) + 10).toString(36)).join(''));
     for (const k in r.free || {}) if (r.free[k]) a.push('c' + k + r.free[k].slice(1).toLowerCase());
+    for (const k in r.pics || {}) { const q = r.pics[k], n = v => Math.round(v).toString(36).padStart(2, '0'); if (q) a.push('i' + k + q.id + n(q.x + 200) + n(q.y + 200) + n(q.s) + n((q.r % 360 + 360) % 360)); }
     if (r.art && r.art.px.some(Boolean)) { let t = 'p' + r.art.mode; const px = r.art.px; for (let i = 0; i < 256;) { let n = 1; while (n < 35 && i + n < 256 && px[i + n] === px[i]) n++; t += String.fromCharCode(65 + px[i]) + (n > 1 ? n.toString(36) : ''); i += n; } a.push(t); }
     return a.join('-');
   }
   const cleanX = s => s ? putX(getX(s)) : '';
   // 정해진 색을 다시 고르면 그 칸의 자유 색은 지운다
-  const unfree = (s, field) => { const i = FREE.indexOf(field), r = getX(s); if (i < 0 || !r.free[i]) return s || ''; const free = Object.assign({}, r.free); delete free[i]; return putX({ tune: r.tune, free, art: r.art }); };
+  const unfree = (s, field) => { const i = FREE.indexOf(field), r = getX(s); if (i < 0 || !r.free[i]) return s || ''; const free = Object.assign({}, r.free); delete free[i]; return putX({ tune: r.tune, free, art: r.art, pics: r.pics }); };
   const preset = c => make(Object.assign({ base: c }, PRE[c]));
   const MENH = [1, 2, 3, 4, 5, 6, 17, 18], WOMH = [7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 19];
   // 아무렇게나 (rnd 를 주면 늘 같은 모습: 컴퓨터 상대가 쓴다). ok(칸, 번호) 는 쓸 수 있는 것만 고르게 한다
@@ -600,7 +612,7 @@
     if (opt.ex != null) o.expr = opt.ex;
     if (opt.pose != null) o.pose = opt.pose;
     if (o.x && !butler) { // 디자인 앱에서 만든 얼굴·색·무늬
-      const x = getX(o.x); o.tune = x.tune; o.art = x.art;
+      const x = getX(o.x); o.tune = x.tune; o.art = x.art; o.pics = x.pics;
       for (const i in x.free) { const key = 'x' + i; PAL[i][key] = x.free[i]; if (i === '0') GLOVE[key] = x.free[i]; if (!photo || i > 2) o[FREE[i]] = key; }
     }
     o.skinc = photo ? PH[o.base].skinc : butler ? 6 : o.skin;
@@ -627,14 +639,17 @@
       head = H.face + (o.ear ? earSvg(o.ear, FACE[o.face][0] + 8) : '') + clip(H.hair) + tune(glassSvg(o.glass, COL[o.glc]), C, 120, 1, 0, (o.tune || FLAT)[2] * .9, 0) + hat + H.fx;
     }
     const tn = !photo && !butler && o.tune || FLAT, hx = fx2(hs * (1 + tn[10] * .012)), hy = fx2(hs * (1 + tn[11] * .01));
+    const P = o.pics || {};
+    if (P[1] && !noHead) { head = pic(P[1], C, 94, 232, 232, 'bottom') + hat + fxSvg(EX[ex][4]); back = def = ''; }
     const hg = x => x && !noHead ? g(`translate(${C * (1 - hx)},${(SH - 4) * (1 - hy)}) scale(${hx}${hx === hy ? '' : ',' + hy})`, x) : '';
     const item = o.hand ? handItem(o.hand, AR.x2, AR.y2) : '', itemOver = HANG.includes(o.hand);
-    const body = `<g transform="translate(0,${G.dy.toFixed(1)})">${def ? `<defs>${def}</defs>` : ''}${clipD}${opt.view === 'head' ? '' : backSvg(o.back, G) + (butler && opt.view !== 'body' ? butlerBack(o, G) : '')}${hg(back)}${T.set ? '' : legSvg(o, G, dress)}${neck}${T.skirt}${AL.up ? '' : arm(-1, AL)}${AR.up ? '' : (itemOver ? '' : item) + arm(1, AR) + (itemOver ? item : '')}${T.body}${neckSvg(o, G)}${hg(head)}${AL.up ? arm(-1, AL) : ''}${AR.up ? (itemOver ? '' : item) + arm(1, AR) + (itemOver ? item : '') : ''}</g>`;
+    const body = `<g transform="translate(0,${G.dy.toFixed(1)})">${def ? `<defs>${def}</defs>` : ''}${clipD}${opt.view === 'head' ? '' : backSvg(o.back, G) + (butler && opt.view !== 'body' ? butlerBack(o, G) : '')}${hg(back)}${T.set ? '' : legSvg(o, G, dress)}${neck}${T.skirt}${AL.up ? '' : arm(-1, AL)}${AR.up ? '' : (itemOver ? '' : item) + arm(1, AR) + (itemOver ? item : '')}${T.body}${P[2] ? pic(P[2], C, SH + 32, 52, 52) : ''}${neckSvg(o, G)}${hg(head)}${AL.up ? arm(-1, AL) : ''}${AR.up ? (itemOver ? '' : item) + arm(1, AR) + (itemOver ? item : '') : ''}${P[4] && !noHead ? pic(P[4], C + 50, SH + 60, 70, 70) : ''}</g>`;
+    const whole = P[5] ? pic(P[5], C, 186, 250, 376, 'bottom') : '';
     const top = G.dy + (SH - 4) * (1 - hy);
-    const vb = opt.view === 'face' ? `12 ${(top - 18).toFixed(0)} 236 236` : opt.view === 'body' ? `50 ${(G.dy + SH - 14).toFixed(0)} 160 ${(G.fy - SH + 24).toFixed(0)}` : opt.view === 'hat' ? `6 ${(top - 56).toFixed(0)} 248 248` : opt.view === 'top' ? `62 ${(G.dy + SH - 22).toFixed(0)} 136 112` : opt.view === 'bust' ? `4 ${(top - 40).toFixed(0)} 252 ${(G.dy + G.wy - top + 58).toFixed(0)}` : opt.view === 'stand' ? '34 -14 192 398' : '0 -46 260 432';
+    const vb = whole && opt.view && /face|hat|bust/.test(opt.view) ? '10 -14 240 240' : opt.view === 'face' ? `12 ${(top - 18).toFixed(0)} 236 236` : opt.view === 'body' ? `50 ${(G.dy + SH - 14).toFixed(0)} 160 ${(G.fy - SH + 24).toFixed(0)}` : opt.view === 'hat' ? `6 ${(top - 56).toFixed(0)} 248 248` : opt.view === 'top' ? `62 ${(G.dy + SH - 22).toFixed(0)} 136 112` : opt.view === 'bust' ? `4 ${(top - 40).toFixed(0)} 252 ${(G.dy + G.wy - top + 58).toFixed(0)}` : opt.view === 'stand' ? '34 -14 192 398' : '0 -46 260 432';
     const small = opt.view && opt.view !== 'full' && opt.view !== 'stand', shadow = small ? '' : el(C, 374, 62, 8, '#1a1030', '', 0, 'opacity=".16"') + [[o.pet, 1], [o.pet2, -1]].map(v => v[0] ? el(C + v[1] * 93, 375, 31, 5.5, '#1a1030', '', 0, 'opacity=".16"') : '').join('');
     const by = G.dy + G.wy + 15, pal = opt.pal && opt.view === 'bust' ? petAt(o.pet2, -1, 44, by, .72) + petAt(o.pet, 1, 214, by, .72) : '';
-    return `<svg class="av-svg${opt.view === 'stand' ? ' stand' : ''}" viewBox="${vb}" aria-hidden="true" focusable="false">${shadow}${body}${small ? pal : petAt(o.pet2, -1) + petAt(o.pet, 1)}</svg>`;
+    return `<svg class="av-svg${opt.view === 'stand' ? ' stand' : ''}" viewBox="${vb}" aria-hidden="true" focusable="false">${shadow}${whole || body}${small ? pal : petAt(o.pet2, -1) + petAt(o.pet, 1)}</svg>`;
   }
 
   // 컴퓨터 상대의 모습: 이름마다 늘 같고, 돈이 많으면 좋은 옷을 입는다
@@ -649,6 +664,6 @@
     return cpuMemo[key] = o;
   }
 
-  root.AV = { cpu, FIELDS, COUNT, COL, SKIN, HCOL, ECOL, LIP, HAIR, EXPR, POSE, TOPS, PIC, NEED, BOTS, SHOES, HATS, GLASS, PHOTO_GLASS, EARS, NECKS, HANDS, BACKS, PETS, BGS, FUR, CATEYE, BUTLER, MENH, WOMH, make, enc, dec, preset, random, svg, EX, TUNE, FREE, ART, getX, putX, unfree };
+  root.AV = { cpu, FIELDS, COUNT, COL, SKIN, HCOL, ECOL, LIP, HAIR, EXPR, POSE, TOPS, PIC, NEED, BOTS, SHOES, HATS, GLASS, PHOTO_GLASS, EARS, NECKS, HANDS, BACKS, PETS, BGS, FUR, CATEYE, BUTLER, MENH, WOMH, make, enc, dec, preset, random, svg, EX, TUNE, FREE, ART, PLACE, getX, putX, unfree };
   if (typeof module !== 'undefined') module.exports = root.AV;
 })(typeof window !== 'undefined' ? window : globalThis);

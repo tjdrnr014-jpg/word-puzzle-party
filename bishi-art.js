@@ -6,6 +6,7 @@
   const face64 = src => faces[src] || (faces[src] = fetch(src).then(r => r.blob()).then(b => new Promise(ok => { const f = new FileReader(); f.onload = () => ok(f.result); f.readAsDataURL(b); })).catch(() => ''));
   async function draw(svg, w, h) {
     for (const src of new Set(svg.match(/(faces\/\d-\d|clothes\/[a-z]+)\.webp/g) || [])) svg = svg.split(src).join(await face64(src));
+    if (window.LookPics && svg.includes('data-pic')) svg = await LookPics.fill(svg); // 캐릭터에 넣은 사진
     const im = new Image(); svg = svg.replace('<svg ', `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${w}" height="${h}" `);
     await new Promise((ok, no) => { im.onload = ok; im.onerror = no; im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg); });
     const c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').drawImage(im, 0, 0, w, h); return c;
