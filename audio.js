@@ -61,7 +61,70 @@
     src.start(t0); src.stop(t0 + dur + 0.02);
   }
 
+  // 두드리는 소리: 여러 높이의 짧은 울림을 겹쳐 나무·유리·돌의 느낌을 낸다 (세기가 바로 커졌다 사라진다)
+  function ping(freq, dur, vol, delay = 0, type = 'sine') {
+    const c = getCtx(); if (!c) return;
+    const t0 = c.currentTime + delay, osc = c.createOscillator(), g = c.createGain();
+    osc.type = type; osc.frequency.setValueAtTime(freq, t0);
+    g.gain.setValueAtTime(0.0001, t0); g.gain.linearRampToValueAtTime(vol, t0 + 0.0015); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    osc.connect(g); g.connect(c.destination); osc.start(t0); osc.stop(t0 + dur + 0.02);
+  }
+  const vary = (v, k = 0.12) => v * (1 + (Math.random() - 0.5) * 2 * k);
+  function wood(f, vol, delay = 0) { // 나무끼리 "딱"
+    f = vary(f); ping(f, 0.085, vol, delay); ping(f * 2.57, 0.05, vol * 0.55, delay); ping(f * 4.8, 0.028, vol * 0.3, delay);
+    noise(0.014, vol * 0.9, delay, 3200, 0.8);
+  }
+
   const SFX = {
+    // ---- 윷놀이 ----
+    yutRattle() { for (let i = 0; i < 5; i++) wood(1050 + i * 60, 0.07, i * 0.045); },
+    yutWhoosh() { noise(0.28, 0.1, 0, 900, 0.7); noise(0.2, 0.06, 0.08, 1700, 0.9); },
+    yutClack(v = 1) { wood(980, 0.3 * v); ping(vary(170), 0.1, 0.2 * v, 0.004, 'triangle'); },
+    yutCall() { ping(587, 0.22, 0.12); ping(784, 0.3, 0.12, 0.09); },
+    yutBig() { [523, 659, 784, 1047].forEach((f, i) => { ping(f, 0.4, 0.13, i * 0.08, 'triangle'); }); for (let i = 0; i < 3; i++) { ping(150, 0.22, 0.28, 0.02 + i * 0.16); noise(0.05, 0.12, 0.02 + i * 0.16, 420, 0.8); } },
+    yutStep(i = 0) { wood(620 + Math.min(i, 5) * 45, 0.18); ping(210, 0.06, 0.16, 0, 'triangle'); },
+    yutCarry() { wood(700, 0.2); wood(880, 0.2, 0.09); ping(988, 0.2, 0.09, 0.16); },
+    yutCatch() { ping(110, 0.2, 0.34); noise(0.09, 0.24, 0, 700, 0.7); wood(760, 0.28, 0.02); tone(900, 0.32, 'triangle', 0.1, 0.1, 240); },
+    yutGoal() { [784, 988, 1319, 1568].forEach((f, i) => ping(f, 0.32, 0.12, i * 0.07, 'triangle')); },
+    // ---- 만칼라 ----
+    beadScoop() { for (let i = 0; i < 4; i++) { ping(vary(3000, 0.2), 0.04, 0.05, i * 0.03); } noise(0.09, 0.05, 0, 2600, 1); },
+    bead(store = false, i = 0) { // 유리구슬이 나무 구멍에 "톡"
+      const f = vary(store ? 2300 : 2900, 0.1); ping(f, 0.075, 0.13); ping(f * 1.83, 0.045, 0.07); ping(f * 1.02, 0.04, 0.05, 0.055);
+      ping(store ? 300 : 390, 0.07, 0.17, 0, 'triangle'); if (store) ping(1175, 0.25, 0.07, 0.03);
+    },
+    beadPour(n = 4) { for (let i = 0; i < Math.min(n, 10); i++) { const d = 0.16 + i * 0.03; ping(vary(2800, 0.18), 0.06, 0.1, d); ping(360, 0.05, 0.08, d, 'triangle'); } },
+    beadAgain() { ping(1047, 0.18, 0.1, 0.08); ping(1568, 0.28, 0.1, 0.17); },
+    // ---- 숫자 밀기 ----
+    slide(k = 1, d = 0.13) { noise(d, 0.1, 0, 620, 0.8); noise(d * 0.8, 0.05, 0, 1500, 0.9); wood(560 + k * 30, 0.2, d); ping(180, 0.07, 0.18, d, 'triangle'); },
+    slideOk() { ping(1175, 0.16, 0.07); ping(1568, 0.2, 0.05, 0.05); },
+    slideNo() { ping(150, 0.07, 0.18, 0, 'triangle'); },
+    // ---- 집 고치기 ----
+    repair() { [0, 0.17, 0.34, 0.56].forEach((d, i) => { ping(i % 2 ? 250 : 210, 0.07, 0.3, d, 'triangle'); noise(0.04, 0.16, d, 2200, 0.9); }); [784, 988, 1175, 1568, 1976].forEach((f, i) => ping(f, 0.35, 0.08, 0.78 + i * 0.07)); },
+    star() { [1319, 1760, 2637].forEach((f, i) => ping(f, 0.3, 0.1, i * 0.07)); },
+    houseDone() { [523, 659, 784, 1047, 784, 1047, 1319].forEach((f, i) => { tone(f, 0.22, 'triangle', 0.14, i * 0.13); ping(f * 2, 0.25, 0.05, i * 0.13); }); [1047, 1319, 1568].forEach(f => ping(f, 0.9, 0.08, 0.95)); },
+    // ---- 나무 조각 맞추기 ----
+    woodPick() { wood(820, 0.13); noise(0.05, 0.05, 0, 1400, 0.8); },
+    woodBack() { wood(480, 0.13); },
+    woodSet() { wood(640, 0.3); ping(165, 0.1, 0.28, 0, 'triangle'); ping(1319, 0.18, 0.05, 0.05); },
+    // ---- 주차장 빼기 ----
+    carGo(l = 2) { const f = l === 3 ? 62 : 88; tone(f, 0.5, 'sawtooth', 0.09, 0, f * 2.3); tone(f * 1.5, 0.45, 'triangle', 0.1, 0.02, f * 3); noise(0.45, 0.05, 0.05, 700, 0.6); if (l === 2) { ping(740, 0.07, 0.05); ping(930, 0.07, 0.05); } },
+    carBump() { ping(85, 0.18, 0.4); noise(0.1, 0.28, 0, 900, 0.6); ping(vary(1700), 0.05, 0.1); tone(415, 0.16, 'square', 0.05, 0.12); tone(523, 0.16, 'square', 0.05, 0.12); },
+    // ---- 공 색깔 맞추기 · 낱말 찾기 ----
+    ballUp() { tone(520, 0.11, 'sine', 0.1, 0, 900); ping(1900, 0.06, 0.05, 0.05); },
+    ball(c = 0) { const f = [523, 587, 659, 698, 784, 880, 988, 1047, 1175, 1319][c % 10] * 2; ping(f, 0.16, 0.12); ping(f * 2.01, 0.08, 0.05); ping(330, 0.05, 0.1, 0, 'triangle'); ping(f, 0.08, 0.05, 0.06); },
+    ballDone() { [1047, 1319, 1568, 2093].forEach((f, i) => ping(f, 0.3, 0.09, i * 0.06)); ping(240, 0.08, 0.2, 0, 'triangle'); },
+    wsTick(i = 0) { ping(620 + Math.min(i, 8) * 70, 0.05, 0.08); },
+    wsFound(i = 1) { [0, 4, 7].forEach((k, j) => ping(587 * Math.pow(2, (k + Math.min(i, 10)) / 12), 0.22, 0.1, j * 0.07, 'triangle')); noise(0.12, 0.05, 0, 3800, 0.8); },
+    // ---- 돌담길 ----
+    hop() { tone(300, 0.1, 'sine', 0.1, 0, 520); },
+    grass() { noise(0.07, 0.16, 0, 1500, 0.6); ping(130, 0.07, 0.2, 0, 'triangle'); },
+    stone(i = 0) { noise(0.07, 0.3, 0, 520, 0.7); ping(vary(105), 0.12, 0.34); ping(vary(1250, 0.25), 0.02, 0.1); ping(vary(2100, 0.25), 0.012, 0.06); },
+    // ---- 오목 · 오셀로 · 빙고 · 낱말 ----
+    goStone() { ping(vary(1180, 0.05), 0.035, 0.24); ping(2450, 0.02, 0.13); ping(205, 0.13, 0.28, 0, 'triangle'); ping(410, 0.07, 0.1); noise(0.01, 0.2, 0, 4200, 0.8); },
+    disc(i = 0) { ping(vary(760, 0.06), 0.04, 0.17, 0, 'triangle'); ping(1900, 0.02, 0.08); noise(0.02, 0.1, 0, 1700, 1); },
+    discFlips(at) { for (const d of at.slice(0, 12)) { noise(0.022, 0.09, d, 2300, 1.2); ping(vary(880, 0.08), 0.035, 0.12, d + 0.02, 'triangle'); } },
+    stamp() { noise(0.05, 0.2, 0, 380, 0.8); ping(140, 0.09, 0.26); ping(880, 0.12, 0.07, 0.04); },
+    tile() { wood(1350, 0.13); ping(260, 0.06, 0.16, 0, 'triangle'); },
     isMuted: () => muted,
     toggleMute() {
       muted = !muted;
@@ -226,7 +289,8 @@
     joker: ['조커!'],
     steal4: ['네 장 먹기!'],
     pass: ['패스!'],
-    omok: ['오목!']
+    omok: ['오목!'],
+    yut1: ['도!'], yut2: ['개!'], yut3: ['걸!'], yut4: ['윷이다!'], yut5: ['모다!'], yut6: ['빽도…'], ycatch: ['잡았다!']
   };
 
   const VOICE = {

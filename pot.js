@@ -18,7 +18,7 @@
     const p = A.players().find(x => x.presence.s === s), w = p && p.presence.pw;
     return Array.isArray(w) && w[0] === pot.id ? int(w[1], 0, 1e10) : pot.amt;
   }
-  const on = staked => !!(cur() && staked && people().length > 1);
+  const on = staked => !!(cur() && staked && window.ECON.isBet(O().kind) && people().length > 1); // 내기는 카드 게임에서만 한다
 
   // 이번 판에 앉을 사람들. 돈이 남은 사람이 둘이 안 되면 다시 나눠 주는 창을 열고 null (force: 이어지는 판은 끝까지 간다)
   function seats(staked, force) {

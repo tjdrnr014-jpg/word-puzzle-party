@@ -235,7 +235,8 @@
     return l;
   }
   // 방장이 정한 금액으로 하는 판: 진 사람은 가진 만큼만 낸다
-  const potCap = (st, spec) => { if (st.over && spec.opt && spec.opt.pot) st.delta = window.POT.cap(st.delta, st.bank0); return st; };
+  // 빚이 없으므로 진 사람은 가진 돈까지만 낸다
+  const potCap = (st, spec) => { if (st.over) st.delta = window.POT.cap(st.delta, st.bank0); return st; };
   const copy = st => Object.assign({}, st, { hands: st.hands.map(h => h.slice()), floor: st.floor.slice(), cap: st.cap.map(c => c.slice()), go: st.go.slice(), goScore: st.goScore.slice(), shake: st.shake.slice(), shaken: st.shaken.map(s => s.slice()), bombed: st.bombed.slice(), bombs: st.bombs.slice(), delta: st.delta.slice(), ask: st.ask && Object.assign({}, st.ask, st.ask.t ? { t: Object.assign({}, st.ask.t, { got: st.ask.t.got.slice(), ev: st.ask.t.ev.slice() }) } : {}) });
   // p가 볼 수 없는 패(남의 손패와 더미)를 새로 섞는다. 남의 패를 훔쳐보지 않는다
   function redeal(st, p) {

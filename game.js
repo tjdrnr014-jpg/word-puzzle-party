@@ -25,6 +25,7 @@ const isCpu = s => econ() ? econ().isCpuSlot(s) : s === 9;
 let deferredInstallPrompt = null;
 window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferredInstallPrompt = e; if (S && S.screen === 'home') render(); });
 function stakeOf(kind) {
+  if (econ() && !econ().isBet(kind)) return 0; // 내기는 카드 게임에서만 한다
   const r = econ() ? econ().stakeRule(kind) : { def: 1000, min: 1000, max: 10000, step: 1000 };
   const cur = S.stakes && S.stakes[kind];
   if (Number.isFinite(cur)) return Math.max(r.min, Math.min(r.max, cur));
@@ -36,7 +37,7 @@ function freshState() {
     nick: store.get('nick', ''), char: (c => Number.isInteger(c) && c >= 0 && c < 4 ? c : null)(store.get('char', null)), needChar: false, code: '', err: '',
     exitModal: false, installModal: false, profModal: false, profMsg: '',
     cpuAdd: 0, stakes: store.get('stakes', {}),
-    homeMenu: false, potModal: false, friend: '', bankModal: false, bankPw: false, bankMsg: '', speedModal: false
+    homeMenu: false, potModal: false, resignModal: false, raceLv: store.get('raceLv', 1), friend: '', bankModal: false, bankPw: false, bankMsg: '', speedModal: false
   };
 }
 
@@ -63,7 +64,7 @@ function avOf(slot) {
 const faceOf = (slot, ex) => AV.svg(avOf(slot), ex == null ? { view: 'face' } : { view: 'face', ex });
 const lookOfSlot = slot => Object.assign({}, moneyLookOfSlot(slot), { av: avOf(slot) });
 function moneyLookOfSlot(slot) {
-  if (!econ()) return { eq: {}, bankrupt: 0, money: 1000000, bankDebt: 0, peerDebt: 0 };
+  if (!econ()) return { eq: {}, money: 1000000 };
   if (isCpu(slot)) return econ().cpuLook(slot);
   if (O && slot === O.slot) return econ().myLook();
   if (O) {
@@ -71,14 +72,6 @@ function moneyLookOfSlot(slot) {
     if (p && p.presence.lk && typeof p.presence.lk === 'object') return p.presence.lk;
   }
   return econ().myLook();
-}
-function debtOfSlot(slot) {
-  const lk = lookOfSlot(slot);
-  return Math.round((lk.bankDebt || 0) + (lk.peerDebt || 0));
-}
-function brOfSlot(slot) {
-  const lk = lookOfSlot(slot);
-  return lk.bankrupt || 0;
 }
 function isGameActive() {
   if (S.screen === 'mg' && O && O.mg && !O.mg.st.over) return true;
@@ -128,12 +121,14 @@ function goBack() {
   if (window.ACCT?.closeSheet()) return true; // 관리자 창
   if (window.TalkUI?.closeSheet()) return true; // 메시지·알림 창
   if (VoiceChat.closeSheet()) return true; // 수다방 창
+  if (window.HOUSE?.back()) return true; // 집 고치기
   if (!S) return false; // 첫 화면이 나오기 전
   if (O && O.open) { O.open = O.typing = false; renderChat(); return true; }
   if (S.potModal) { S.potModal = false; render(); return true; }
   if (S.profModal || S.installModal || S.bankModal || S.speedModal) {
     S.profModal = S.installModal = S.bankModal = S.speedModal = false; S.bankPw = false; render(); return true;
   }
+  if (S.resignModal) { S.resignModal = false; render(); return true; }
   if (S.exitModal) { S.exitModal = false; render(); return true; }
   if (S.friend) { S.friend = ''; render(); return true; }
   if (closeGameSheet()) { render(); return true; }
@@ -156,7 +151,7 @@ function exitToLobby() {
   if (O && (O.mg || O.whack || O.bishi || O.land || O.spot || O.quiz || O.trip || O.club)) {
     O.skip = O.quiz ? O.quiz.gid : O.trip ? O.trip.gid : O.club ? O.club.gid : O.whack ? O.whack.gid : O.bishi ? O.bishi.gid : O.land ? O.land.gid : O.spot ? O.spot.gid : O.mg.spec.gid;
     if (O.mg && O.mg.cpuT) clearTimeout(O.mg.cpuT);
-    O.mg = null; dropGames(); S.screen = 'lobby'; pushPresence(); render();
+    dropGames(); O.mg = null; S.screen = 'lobby'; pushPresence(); render();
   } else if (O) { S.screen = 'lobby'; render(); }
   else { S.screen = 'home'; render(); }
 }
@@ -248,7 +243,7 @@ function pushPresence() {
   } else if (O.trip) {
     Object.assign(pres, { gid: O.trip.gid, g: O.host ? O.trip.spec : null, tq: TripUI.presence() });
   } else if (O.mg) {
-    Object.assign(pres, { gid: O.mg.spec.gid, g: O.host ? O.mg.spec : null, mv: O.mg.mine });
+    Object.assign(pres, { gid: O.mg.spec.gid, g: O.host ? O.mg.spec : null, mv: O.mg.race ? [O.mg.race.R.p, O.mg.race.d] : O.mg.mine });
   } else Object.assign(pres, { gid: null, g: null });
   O.room.presence(pres).catch(() => {});
   // 방 목록에 보일 정보 (바뀌었을 때만 보낸다)
@@ -310,10 +305,6 @@ function pickSlot() {
 }
 
 function leaveRoom() {
-  if (econ()) {
-    const settled = econ().settlePeerDebtsToBank();
-    if (settled > 0) S.err = `유저에게 빌린 ${econ().fmtWon(settled)}을 은행에서 자동 대출해 상환했어요.`;
-  }
   dropGames();
   VoiceChat.leave();
   if (O && O.room) O.room.leave().catch(() => {});
@@ -353,7 +344,7 @@ function onPeersUpdate() {
     // 판이 끝난 뒤 방장이 대기실로 가면 같이 대기실로
     if (h && !spec && ((O.mg && O.mg.st.over) || (O.quiz && O.quiz.over) || (O.trip && O.trip.over) || (O.club && O.club.over && !O.club.alone) || (O.whack && O.whack.over) || (O.bishi && O.bishi.over) || (O.land && O.land.over) || (O.spot && O.spot.over))) {
       if (O.mg && O.mg.cpuT) clearTimeout(O.mg.cpuT);
-      O.mg = null; dropGames(); S.screen = 'lobby'; pushPresence(); render(); return;
+      dropGames(); O.mg = null; S.screen = 'lobby'; pushPresence(); render(); return;
     }
     if (spec && spec.kind === 'quiz') {
       if (typeof spec.gid === 'string' && spec.gid !== O.skip && O.ready && QuizUI.follow(spec)) return;
@@ -374,7 +365,7 @@ function onPeersUpdate() {
       if (spec.opt && spec.opt.bank && typeof spec.opt.bank === 'object') for (const k in spec.opt.bank) if (/^\d{1,2}$/.test(k) && isFinite(+spec.opt.bank[k])) bank[k] = Math.round(+spec.opt.bank[k]);
       const stake = spec.opt && isFinite(+spec.opt.stake) ? Math.round(+spec.opt.stake) : stakeOf(spec.kind);
       const pl = spec.pl.slice(0, 6).map(x => +x);
-      startMini({ gid: spec.gid, kind: spec.kind, pl, opt: { stake, bank, pot: POT.clean(spec.opt && spec.opt.pot, pl) }, seed: +spec.seed | 0 });
+      startMini({ gid: spec.gid, kind: spec.kind, pl, opt: { stake, bank, lv: Math.max(1, Math.min(3, Math.round(spec.opt && +spec.opt.lv) || 1)), pot: POT.clean(spec.opt && spec.opt.pot, pl) }, seed: +spec.seed | 0 });
       return;
     }
   }
@@ -401,7 +392,19 @@ function myPeer() { const me = O.peers.find(p => p.sameTab); return me ? me.peer
 // ---------- 카드 게임 (온라인 방) ----------
 // 각자 자기가 둔 수를 [순번, 수] 로 상태에 싣고, 모두의 수를 순번대로 모아 판을 다시 만든다.
 
+// 카드 게임은 빚이 없으므로, 판돈의 10배는 가지고 있어야 시작한다 (방장이 나눠 준 돈으로 할 때는 상관없다)
+function poorForBet() {
+  if (!econ() || !isStaked() || S.potModal) return false;
+  const ps = players(); if (O.pot && ps.length > 1) return false;
+  const need = stakeOf(O.kind) * 10, poor = ps.map(p => p.presence.s).filter(s => { const m = s === O.slot ? econ().me().money : +moneyLookOfSlot(s).money; return Number.isFinite(m) && m < need; });
+  if (!poor.length) return false;
+  toast(`${poor.map(s => s === O.slot ? '나' : nameOf(s)).join(', ')}: 돈이 모자라요. ${econ().shortWon(need)}원이 있어야 해요`, 'warn');
+  if (poor.includes(O.slot)) toast(econ().canFree() ? '💰 내 지갑에서 무료로 채울 수 있어요' : '다른 게임을 이겨서 돈을 모아 보세요', 'info');
+  if (O.mg || O.club) exitToLobby();
+  return true;
+}
 function hostStartMini() {
+  if (poorForBet()) return;
   if (O.kind === 'whack') { WhackUI.hostStart(); return; }
   if (O.kind === 'bishi') { BishiUI.hostStart(); return; }
   if (O.kind === 'land') { LandUI.hostStart(); return; }
@@ -410,18 +413,20 @@ function hostStartMini() {
   if (O.kind === 'trip') { TripUI.hostStart(); return; }
   if (ClubUI.isClub(O.kind)) { ClubUI.hostStart(); return; }
   const G = MG.games[O.kind];
-  const sit = POT.seats(true);
+  const sit = POT.seats(isStaked());
   if (!sit) return;
   const humans = sit.filter(s => s >= 0).slice(0, G.max);
   let pl = humans.slice();
   const maxCpu = Math.max(0, G.max - pl.length);
   const wantCpu = Math.max(humans.length < 2 ? 1 : 0, Math.min(maxCpu, S.cpuAdd || 0));
-  for (let i = 0; i < wantCpu; i++) pl.push(90 + i);
-  if (pl.length < 2) pl.push(90);
+  if (!G.race) { // 겨루기 퍼즐은 컴퓨터 없이 혼자서도 한다
+    for (let i = 0; i < wantCpu; i++) pl.push(90 + i);
+    if (pl.length < 2) pl.push(90);
+  }
   const stake = stakeOf(O.kind);
   // 지속 자금(경제 시스템)에서 각 플레이어 현재 잔고 주입
   const prev = O.lastEnd && O.lastEnd.kind === O.kind ? O.lastEnd : null;
-  const bank = {}, pot = POT.spec(true, pl);
+  const bank = {}, pot = POT.spec(isStaked(), pl);
   pl.forEach(s => {
     if (pot) bank[s] = pot.b[s];
     else if (isCpu(s) && econ()) bank[s] = econ().getProfile(s).money;
@@ -435,7 +440,7 @@ function hostStartMini() {
   if (O.kind === 'gostop' && prev && pl.includes(prev.winner)) r = pl.indexOf(prev.winner);
   O.round++;
   pl = pl.slice(r).concat(pl.slice(0, r));
-  startMini({ gid: Math.random().toString(36).slice(2, 10), kind: O.kind, pl, opt: { stake, bank, pot }, seed: Math.floor(Math.random() * 1e9) });
+  startMini({ gid: Math.random().toString(36).slice(2, 10), kind: O.kind, pl, opt: { stake, bank, pot, lv: S.raceLv }, seed: Math.floor(Math.random() * 1e9) });
 }
 function startMini(spec) {
   dropGames();
@@ -443,15 +448,55 @@ function startMini(spec) {
   const st0 = G.replay(spec, []);
   O.mg = {
     spec, mine: [], moves: [], st: st0, shown: false,
+    pending: -1, vis: 0, fx: null, seen: st0,
     prevLen: 0, deckPulse: false
   };
+  if (G.race) { // 겨루기 퍼즐: 내 판은 race.js가 맡고, 여기서는 푼 정도와 승부만 본다
+    const m = O.mg, mine = () => O && O.mg === m;
+    m.race = RACE.open(spec, {
+      canGive: spec.pl.includes(O.slot),
+      change() { if (!mine()) return; clearTimeout(m.pushT); m.pushT = setTimeout(() => { if (mine()) pushPresence(); }, 400); mergeMoves(); paintRace(m); },
+      done(d) { if (!mine() || m.race.d) return; m.race.d = d; sfx()?.correct(); pushPresence(); mergeMoves(); render(); }
+    });
+    m.race.d = 0;
+  }
   S.screen = 'mg';
   mergeMoves(); pushPresence(); render(); CPU.tell(toast, spec.gid, spec.pl, nameOf);
 }
+function mergeRace(m) {
+  const pl = m.spec.pl, prog = {};
+  pl.forEach(s => { prog[s] = s === O.slot ? { p: m.race.R.p, d: m.race.d } : { p: 0, d: 0 }; });
+  let hostW;
+  O.peers.forEach(p => {
+    const q = p.presence; if (p.sameTab || q.gid !== m.spec.gid) return;
+    if (prog[q.s] && Array.isArray(q.mv)) prog[q.s] = { p: Math.max(0, Math.min(100, Math.round(+q.mv[0]) || 0)), d: Math.round(+q.mv[1]) || 0 };
+    if (q.h && q.g && q.g.w !== undefined) hostW = +q.g.w;
+  });
+  m.st = { ...m.st, prog };
+  if (m.st.over) return;
+  const end = w => { if (m.st.over) return; m.spec.w = w; m.st = { ...m.st, over: true, winners: w >= 0 ? [w] : [] }; settleMini(m); };
+  const decide = () => {
+    const pr = m.st.prog, fin = pl.filter(s => pr[s].d > 0).sort((a, b) => pr[a].d - pr[b].d || a - b), left = pl.filter(s => pr[s].d >= 0);
+    if (fin.length) return fin[0];
+    if (!left.length) return -1;
+    return pl.length > 1 && left.length === 1 ? left[0] : null; // 나머지가 모두 포기했다
+  };
+  if (!O.host && hostW !== undefined) return end(hostW);
+  if (decide() === null || m.raceT) return;
+  // 방장은 잠깐 기다렸다 정하고, 방장이 없어졌으면 다른 사람이 뒤늦게 스스로 정한다
+  m.raceT = setTimeout(() => { m.raceT = 0; if (!O || O.mg !== m || m.st.over) return; const w = decide(); if (w === null) return; end(w); pushPresence(); render(); }, pl.length < 2 ? 0 : O.host ? 700 : 5000);
+}
+function paintRace(m) {
+  const R = m.race, st = m.st;
+  if (!R.el.isConnected) return;
+  R.update(m.spec.pl.map(s => ({ name: nameOf(s), color: colorOf(s), face: faceOf(s, st.over && st.winners.includes(s) ? 5 : 0), me: s === O.slot, win: st.over && st.winners.includes(s), ...(st.prog[s] || { p: 0, d: 0 }) })), st.over);
+}
+
 
 
 function mergeMoves() {
   const m = O.mg, G = MG.games[m.spec.kind], all = [];
+  if (G.race) return mergeRace(m);
   const add = list => { if (Array.isArray(list)) for (const x of list) if (Array.isArray(x) && x[0] >= 0 && x[0] < 700 && all[x[0]] === undefined) all[x[0]] = +x[1]; };
   add(m.mine);
   O.peers.forEach(p => { if (!p.sameTab && p.presence.gid === m.spec.gid) add(p.presence.mv); });
@@ -472,12 +517,26 @@ function mergeMoves() {
   }
   m.prevInit = true;
   m.prevLen = m.moves.length;
-  if (m.st.over) {
+  if (m.st.over) return settleMini(m);
+  // 컴퓨터 차례면 방장이 대신 둔다 (1.5초 딜레이)
+  if (isCpu(m.spec.pl[m.st.turn]) && O.host && !m.cpuT && !fxBusy(m)) {
+    m.cpuT = setTimeout(() => {
+      if (!O || O.mg !== m) return;
+      m.cpuT = 0;
+      if (m.st.over || !isCpu(m.spec.pl[m.st.turn])) return;
+      m.mine.push([m.moves.length, G.cpu(m.st, CPU.top(m.spec.gid, m.spec.pl[m.st.turn]))]);
+      mergeMoves(); pushPresence(); render();
+    }, fxms(fxKind(m) ? 800 : m.spec.kind === 'gostop' && !m.st.ask ? 2200 : 1500)); // 고스톱은 패가 다 움직인 뒤에 둔다
+  }
+}
+// 끝난 판의 돈을 한 번만 정산한다
+function settleMini(m) {
     if (!O.lastEnd || O.lastEnd.gid !== m.spec.gid) {
-      const stake = (m.spec.opt && m.spec.opt.stake) || stakeOf(m.spec.kind);
+      const stake = (m.spec.opt && m.spec.opt.stake) || stakeOf(m.spec.kind), bet = !econ() || econ().isBet(m.spec.kind);
       const deltas = m.spec.pl.map((s, i) => {
         if (m.st.delta) return Math.round(m.st.delta[i] || 0);
         if (!m.st.winners || !m.st.winners.length) return 0;
+        if (!bet) return m.st.winners.includes(s) ? econ().winReward(m.spec.kind, m.spec.opt && m.spec.opt.lv) : 0; // 내기가 없는 게임은 이긴 사람만 상금을 받는다
         if (m.st.winners.includes(s)) return Math.round((stake * (m.spec.pl.length - m.st.winners.length)) / m.st.winners.length);
         return -stake;
       });
@@ -491,28 +550,40 @@ function mergeMoves() {
         });
         pushPresence();
       }
+      const star = !bet && O.slot >= 0 && (m.st.winners || []).includes(O.slot) && window.HOUSE ? HOUSE.earn(1) : 0;
       const bank = {};
       m.spec.pl.forEach((s, i) => {
         const base = (m.spec.opt && m.spec.opt.bank && m.spec.opt.bank[s] !== undefined) ? m.spec.opt.bank[s] : (econ() ? econ().START_MONEY : 1000000);
         bank[s] = base + deltas[i];
       });
       const prevWin = O.lastEnd && O.lastEnd.kind === m.spec.kind ? O.lastEnd.winner : undefined;
-      O.lastEnd = { kind: m.spec.kind, gid: m.spec.gid, bank, deltas, winner: m.st.winners.length ? m.st.winners[0] : prevWin };
+      O.lastEnd = { kind: m.spec.kind, gid: m.spec.gid, bank, deltas, star, winner: m.st.winners.length ? m.st.winners[0] : prevWin };
       const mi = m.spec.pl.indexOf(O.slot);
       if (mi >= 0 && deltas[mi]) setTimeout(() => toast(`${deltas[mi] > 0 ? '🏆 정산' : '정산'} ${wonStr(deltas[mi])}`, deltas[mi] > 0 ? 'plus' : 'minus'), m.spec.kind === 'gostop' ? fxms(gsEndMs(m)) : 0); // 고스톱은 승부 연출 뒤에
     }
-    return;
-  }
-  // 컴퓨터 차례면 방장이 대신 둔다 (1.5초 딜레이)
-  if (isCpu(m.spec.pl[m.st.turn]) && O.host && !m.cpuT) {
-    m.cpuT = setTimeout(() => {
-      if (!O || O.mg !== m) return;
-      m.cpuT = 0;
-      if (m.st.over || !isCpu(m.spec.pl[m.st.turn])) return;
-      m.mine.push([m.moves.length, G.cpu(m.st, CPU.top(m.spec.gid, m.spec.pl[m.st.turn]))]);
-      mergeMoves(); pushPresence(); render();
-    }, fxms(m.spec.kind === 'gostop' && !m.st.ask ? 2200 : 1500)); // 고스톱은 패가 다 움직인 뒤에 둔다
-  }
+}
+// ---------- 새 보드게임 연출 (boardfx.js) ----------
+// 화면은 m.vis번째 수까지만 보여 주고(m.seen), 다음 수를 연출한 뒤 한 수씩 따라간다.
+// 그래서 상대가 빨리 두어도 빠짐없이 차례대로 보이고, 결과가 먼저 드러나지 않는다.
+const fxKind = m => !!window.BFX && BFX.has(m.spec.kind);
+const fxBusy = m => fxKind(m) && (!!m.fx || m.vis < m.moves.length);
+function pumpFX(m) {
+  if (!fxKind(m) || m.fx || m.vis >= m.moves.length) return;
+  const G = MG.games[m.spec.kind], gone = () => !O || O.mg !== m;
+  if (m.moves.length - m.vis > 8) { m.vis = m.moves.length - 1; m.seen = G.replay(m.spec, m.moves.slice(0, m.vis)); } // 오래 자리를 비웠으면 따라잡는다
+  const mv = m.moves[m.vis], after = G.replay(m.spec, m.moves.slice(0, m.vis + 1));
+  m.fx = { mv, last: after.last, t: Date.now() };
+  setTimeout(() => { // 판이 먼저 그려진 다음에 시작한다
+    if (gone()) return;
+    m.fx.t = Date.now();
+    const d = S.screen === 'mg' ? BFX.play(m.spec.kind, { before: m.seen, after, mv, spec: m.spec, mySide: m.spec.pl.indexOf(O.slot), colorOf, charOf: i => charOfSlot(m.spec.pl[i]), redraw: () => { if (!gone() && S.screen === 'mg') render(); } }) : 0;
+    render();
+    setTimeout(() => {
+      if (gone()) { BFX.stop(); return; }
+      BFX.stop(); m.fx = null; m.vis++; m.seen = after;
+      mergeMoves(); render();
+    }, d);
+  }, 0);
 }
 // 고스톱 마지막 수의 연출(패 이동 + 족보·스톱 외침)이 끝날 때까지 걸리는 시간
 function gsEndMs(m) {
@@ -523,8 +594,14 @@ function commitMiniMove(v) {
   const m = O && O.mg;
   if (!m) return;
   const G = MG.games[m.spec.kind];
-  if (m.st.over || m.spec.pl[m.st.turn] !== O.slot || !G.legal(m.st, v)) return;
-  m.choose = null;
+  if (m.race) { // 포기
+    if (v >= 900 && !m.race.d && !m.st.over) { m.race.d = -1; m.race.R.watch = true; pushPresence(); mergeMoves(); render(); }
+    return;
+  }
+  const resign = G.canResign && m.spec.pl.length === 2 && (v === 900 || v === 901);
+  if (fxBusy(m) && !resign) return;
+  if (m.st.over || !resign && m.spec.pl[m.st.turn] !== O.slot || !G.legal(m.st, v, m.spec)) return;
+  m.choose = null; m.pending = -1; m.tool = ''; m.pick = 0;
   buzz(m.spec.kind === 'gostop' ? 25 : 18); // 착수 · 화투 치기 · 카드 행동 진동
   m.mine.push([m.moves.length, v]);
   mergeMoves(); pushPresence(); render();
@@ -533,7 +610,8 @@ function miniMove(v) {
   const m = O && O.mg;
   if (!m) return;
   const kind = m.spec.kind, G = MG.games[kind];
-  if (m.st.over || m.spec.pl[m.st.turn] !== O.slot) return;
+  if (m.race || m.st.over || fxBusy(m) || m.spec.pl[m.st.turn] !== O.slot) return;
+  if (G.tap && !G.tap(m, v)) { sfx()?.lift(); render(); return; } // 미리보기만 바꾼다 (돌담 놓을 자리 고르기)
   // 고스톱: 흔들 수 있거나 먹을 짝을 골라야 하면 먼저 묻는다 (-1 취소, -2 흔들고 내기, -3 그냥 내기)
   if (kind === 'gostop' && !m.st.wait && !m.st.ask) {
     let asked = false;
@@ -563,6 +641,8 @@ function miniMove(v) {
 }
 
 function dropGames() { // 열려 있던 새 게임 판을 닫는다
+  if (O && O.mg && O.mg.race) O.mg.race.close();
+  window.BFX?.stop(); S.resignModal = false;
   window.QuizUI?.drop(); window.TripUI?.drop(); window.ClubUI?.drop(); window.WhackUI?.drop(); window.BishiUI?.drop(); window.LandUI?.drop(); window.SpotUI?.drop();
 }
 
@@ -587,7 +667,7 @@ function render() {
   else { S.screen = 'lobby'; renderLobby(); }
   if (keep) { const el = document.getElementById(keep[0]); if (el) { el.value = keep[1]; el.focus(); try { el.setSelectionRange(keep[2], keep[2]); } catch {} } }
   tallyPlay();
-  renderExitModal();
+  setPlace(); renderExitModal(); renderResignModal();
   renderInstallModal();
   renderProfileModal();
   renderBankModal();
@@ -600,6 +680,18 @@ function render() {
   document.body.classList.toggle('playing', S.screen === 'mg' || S.screen === 'quiz' || S.screen === 'trip' || S.screen === 'club' || S.screen === 'whack' || S.screen === 'bishi' || S.screen === 'land' || S.screen === 'spot');
 }
 
+
+function renderResignModal() {
+  if (!S.resignModal) return;
+  app.insertAdjacentHTML('beforeend', `<div class="modal" role="dialog" aria-label="기권 확인"><div class="res">
+    <h2>정말 기권할까요?</h2>
+    <p class="sub">기권하면 이번 판은 패배 처리돼요.</p>
+    <div class="exit-btns">
+      <button class="btn" id="resignCancel">계속 둘게요</button>
+      <button class="btn danger" id="resignOk">기권하기</button>
+    </div>
+  </div></div>`);
+}
 
 function renderInstallModal() {
   if (!S.installModal) return;
@@ -617,74 +709,42 @@ function renderInstallModal() {
 function walletBadgeHTML() {
   if (!econ()) return '';
   const me = econ().me();
-  const debt = econ().totalDebt(me);
-  return `<button class="top-prof" id="openProfile" type="button" aria-label="내 지갑">💰 ${econ().shortWon(me.money)}${me.bankrupt ? `<em class="br-mini">파산${me.bankrupt}</em>` : ''}${debt > 0 ? `<small class="debt-mini">빚${econ().shortWon(debt)}</small>` : ''}</button>`;
+  return `<button class="top-prof" id="openProfile" type="button" aria-label="내 지갑">💰 ${econ().shortWon(me.money)}</button>`;
 }
 
 function renderProfileModal() {
   if (!S.profModal || !econ()) return;
   const E = econ(), me = E.me();
-  const debt = E.totalDebt(me);
-  const cb = E.canBorrow(me); // 빚이 남아 있으면 다시 빌릴 수 없다
-  const peers = O ? players().filter(p => p.presence.s !== O.slot).map(p => nameOf(p.presence.s)) : [];
-  const debtEntries = Object.entries(me.peerDebts || {});
-  const body = `<div class="wallet-box">
-      <div class="wallet-row"><span>보유 자금</span><b style="color:var(--p0)">${E.fmtWon(me.money)}</b></div>
-      <div class="wallet-row debt"><span>은행 빚 (하루 선이자 10%)</span><b>${E.fmtWon(me.bankDebt)}</b></div>
-      <div class="wallet-row debt"><span>유저 빚 (선이자 5%)</span><b>${E.fmtWon(E.peerDebtSum(me))}</b></div>
-      <div class="wallet-row"><span>파산 딱지 (500만 초과 시 파산)</span><b style="color:#e03131">${me.bankrupt}개</b></div>
-      ${me.bankrupt > 0 ? `<button class="btn" style="height:40px;font-size:15px;margin-top:8px" data-return-badge="1" ${me.money >= E.BADGE_MIN_CASH ? '' : 'disabled'}>딱지 1개 반납 (1,000만↑ 보유 / 500만 지불)</button>` : ''}
-    </div>
-    <div class="wallet-box">
-      <b style="font:15px Jua">🏦 은행 대출 (선이자 10% 차감)</b>
-      <div class="loan-grid">
-        <button class="bank" data-borrow-bank="100000" ${cb.ok ? '' : 'disabled'}>+10만원 빌리기</button>
-        <button class="bank" data-borrow-bank="500000" ${cb.ok ? '' : 'disabled'}>+50만원 빌리기</button>
-        <button class="bank" data-borrow-bank="1000000" ${cb.ok ? '' : 'disabled'}>+100만원 빌리기</button>
-        <button class="repay" data-repay-bank="all" ${me.bankDebt > 0 && me.money > 0 ? '' : 'disabled'}>은행 빚 상환</button>
-      </div>
-    </div>
-    <div class="wallet-box">
-      <b style="font:15px Jua">🤝 유저 대출 (선이자 5% · 나갈 때 자동 은행전환)</b>
-      ${peers.length ? `<select class="peer-select" id="peerLoanWho">${peers.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join('')}</select>
-      <div class="loan-grid">
-        <button class="peer" data-borrow-peer="100000" ${cb.ok ? '' : 'disabled'}>+10만원 빌리기</button>
-        <button class="peer" data-borrow-peer="500000" ${cb.ok ? '' : 'disabled'}>+50만원 빌리기</button>
-      </div>` : '<p class="sub" style="font-size:12px;margin:4px 0">접속 중인 다른 유저가 있을 때 빌릴 수 있어요.</p>'}
-      ${debtEntries.map(([nm, amt]) => `<div class="wallet-row debt" style="font-size:13px;margin-top:6px"><span>${esc(nm)}님 빚</span><span>${E.fmtWon(amt)} <button class="hint" style="height:26px;font-size:12px" data-repay-peer="${esc(nm)}">상환</button></span></div>`).join('')}
-    </div>
-    ${cb.ok ? '' : `<p class="loan-msg" style="color:#e03131">${esc(cb.msg)}</p>`}
-    ${S.profMsg ? `<p class="loan-msg">${esc(S.profMsg)}</p>` : ''}`;
+  const busy = isGameActive(), low = me.money < E.FREE_MONEY, free = E.canFree();
+  const body = `<div class="wallet-box wl2"><div><span>💰 내 돈</span><b>${E.fmtWon(me.money)}</b></div><div><span>⭐ 내 별</span><b>${me.stars || 0}개</b></div></div>
+  ${busy ? '<p class="sub">별 가게와 집 고치기는 게임이 끝난 뒤에 열 수 있어요.</p>' : `<div class="btns" style="margin:0 0 10px"><button class="btn" id="openStarShop">별 가게</button><button class="btn ghost" id="openHouse">집 고치기</button></div>`}
+  <div class="wallet-box"><b style="font:17px Jua">🎁 하루 한 번 무료 충전</b>
+    <p class="sub" style="margin:3px 0 8px;text-align:left">돈이 ${E.shortWon(E.FREE_MONEY)}원보다 적으면 ${E.shortWon(E.FREE_MONEY)}원까지 채워 드려요.</p>
+    <button class="btn" id="takeFree" style="height:46px;font-size:18px" ${free && !busy ? '' : 'disabled'}>${free ? '무료로 채우기' : low ? '오늘은 받았어요. 내일 또 오세요' : '지금은 돈이 넉넉해요'}</button></div>
+  <div class="wallet-box how"><b style="font:17px Jua">돈과 별 모으기</b>
+    <p>게임을 이기거나 깨면 별 1개와 1만~3만원</p><p>돈으로 별을 사고, 별로 집을 고쳐요</p><p>카드 게임은 가진 돈까지만 잃어요 (별 없음)</p></div>
+  ${S.profMsg ? `<p class="loan-msg">${esc(S.profMsg)}</p>` : ''}
+  <button class="resetlink" id="openReset" type="button" ${busy ? 'disabled' : ''}>초기화 메뉴</button>`;
   app.insertAdjacentHTML('beforeend', `<div class="modal prof-modal" role="dialog" aria-label="내 지갑"><div class="res">
-    <div style="display:flex;justify-content:center">${E.renderAvatar(myChar(), lookOfSlot(null), 'idle', S.nick || me.name, E.fmtWon(me.money) + (debt ? ` · 빚 ${E.shortWon(debt)}` : ''))}</div>
+    <div style="display:flex;justify-content:center">${E.renderAvatar(myChar(), lookOfSlot(null), 'idle', S.nick || me.name, E.fmtWon(me.money))}</div>
     <button class="nx-pill hi" id="openLook" style="margin:4px auto 10px;display:block">🎨 옷·소품 꾸미기</button>
     ${body}
     <div class="btns" style="margin-top:10px"><button class="btn ghost" id="profClose">닫기</button></div>
   </div></div>`);
 }
 
+
 function renderBankModal() {
   if (!S.bankModal || !econ()) return;
-  const E = econ(), R = E.bankReport();
-  const rows = R.rows.slice().sort((a, z) => (z.bankDebt > 0) - (a.bankDebt > 0) || z.bankDebt - a.bankDebt);
-  const row = r => `<div class="bank-row${r.bankDebt > 0 ? ' owe' : ''}">
-    <div class="bank-who"><b>${esc(r.kind === 'me' ? (S.nick || r.name) + '(나)' : r.name)}</b>${r.bankrupt ? `<em class="br-mini">파산${r.bankrupt}</em>` : ''}<small>보유 ${E.shortWon(r.money)}원${r.peerDebt ? ` · 유저빚 ${E.shortWon(r.peerDebt)}` : ''}</small></div>
-    <div class="bank-debt">${r.bankDebt > 0 ? `<b>${E.fmtWon(r.bankDebt)}</b><small>대출 중</small>` : `<small>${r.canBorrow ? '대출 가능' : '대출 불가'}</small>`}</div>
-    <button class="hint" data-reset-one="${r.kind}:${r.idx}">초기화</button></div>`;
-  app.insertAdjacentHTML('beforeend', `<div class="modal prof-modal" role="dialog" aria-label="은행 현황"><div class="res">
-    <h2>🏦 은행 현황</h2>
-    <div class="wallet-box">
-      <div class="wallet-row"><span>현재 대출금 합계</span><b>${E.fmtWon(R.totalLoan)}</b></div>
-      <div class="wallet-row"><span>누적 이자 수익</span><b style="color:var(--p0)">${E.fmtWon(R.interestIncome)}</b></div>
-      <div class="wallet-row" style="font-size:13px;color:var(--muted)"><span>└ 선이자 ${E.fmtWon(R.fees)} · 날짜 이자 ${E.fmtWon(R.interest)}</span><span></span></div>
-      <div class="wallet-row"><span>누적 대출 / 상환</span><b>${E.shortWon(R.lent)} / ${E.shortWon(R.repaid)}</b></div>
-      <div class="wallet-row"><span>파산으로 떠안은 손실</span><b style="color:#e03131">${E.fmtWon(R.writtenOff)}</b></div>
-      <div class="wallet-row"><span>대출 횟수</span><b>${R.loans}회</b></div>
-    </div>
-    <h3 style="margin:10px 0 6px;font:17px Jua">대출자 목록 · 캐릭터별 초기화</h3>
+  const E = econ();
+  const rows = [['me', -1, E.me()], ...E.cpus().map((c, i) => ['cpu', i, c])];
+  const row = ([kind, i, p]) => `<div class="bank-row"><div class="bank-who"><b>${esc(kind === 'me' ? (S.nick || p.name) + '(나)' : p.name)}</b><small>${E.shortWon(p.money)}원${kind === 'me' ? ` · 별 ${p.stars || 0}개` : ''}</small></div>
+    <button class="hint" data-reset-one="${kind}:${i}">초기화</button></div>`;
+  app.insertAdjacentHTML('beforeend', `<div class="modal prof-modal" role="dialog" aria-label="초기화 메뉴"><div class="res">
+    <h2>초기화 메뉴</h2><p class="sub">한 명씩 또는 모두 처음으로 되돌려요. 내 것을 되돌리면 별과 고친 집도 사라져요.</p>
     <div class="bank-list">${rows.map(row).join('')}</div>
     ${S.bankPw ? `<div class="wallet-box" style="margin-top:10px"><b style="font:15px Jua">전체 초기화</b>
-        <p class="sub" style="margin:4px 0 8px">모든 유저·컴퓨터·은행 데이터가 지워져요. 비밀번호를 입력하세요.</p>
+        <p class="sub" style="margin:4px 0 8px">나와 컴퓨터의 돈, 별, 고친 집이 모두 지워져요. 비밀번호를 입력하세요.</p>
         <input id="bankPw" class="codein" type="password" inputmode="numeric" maxlength="8" placeholder="비밀번호" autocomplete="off" style="width:100%;letter-spacing:4px">
         <div class="btns" style="margin-top:8px"><button class="btn ghost" id="bankPwCancel">취소</button><button class="btn danger" id="bankPwOk">전체 초기화</button></div></div>`
       : '<button class="btn danger" id="bankResetAll" style="margin-top:10px;height:46px;font-size:18px">전체 초기화 (비밀번호)</button>'}
@@ -692,6 +752,7 @@ function renderBankModal() {
     <div class="btns" style="margin-top:10px"><button class="btn ghost" id="bankClose">닫기</button></div>
   </div></div>`);
 }
+
 function renderSpeedModal() {
   if (!S.speedModal || !window.MG || !MG.fx) return;
   const F = MG.fx;
@@ -725,7 +786,7 @@ function renderHome() {
   // 초대 링크(#방코드)로 온 사람에게만 나온다
   const invite = `<div class="hm-code"><b>초대받은 방이 있어요</b><button class="btn small" id="joinRoom" ${off ? 'disabled' : ''}>들어가기</button></div>`;
   app.innerHTML = `<div class="menu fit nx home"><div class="menu-in">
-    <header class="nx-top"><h1 class="nx-logo">어서와 <b>우리의 게임</b> 이야</h1>${SHARE}<button class="nx-ib" id="openBank" type="button" aria-label="은행">🏦</button><button class="nx-ib" id="homeMenu" type="button" aria-label="설정" aria-expanded="${!!S.homeMenu}">⚙️</button>
+    <header class="nx-top"><h1 class="nx-logo">어서와 <b>우리의 게임</b> 이야</h1>${SHARE}<button class="nx-ib" id="homeMenu" type="button" aria-label="설정" aria-expanded="${!!S.homeMenu}">⚙️</button>
       ${S.homeMenu ? `<div class="nx-menu">${ACCT.isAdmin() ? '<button data-acct="admin">🛠️ 관리자 화면</button><button data-acct="leaveAdmin">🚪 관리자로 나오기</button>' : '<button data-acct="enterAdmin">🛠️ 관리자로 들어가기</button>'}<button id="installBtn">📲 바탕화면 아이콘 만들기</button><button id="fsBtn">⛶ 전체화면</button><button id="speedBtn">⏱ 연출 속도</button>${TalkUI.isOn() && PushUI.state() === 'ask' ? '<button data-talk="phone">📱 앱을 닫아도 알림 받기</button>' : ''}<button data-talk="onoff">${TalkUI.isOn() ? '🔕 알림 끄기' : '🔔 알림 켜기'}</button><button id="sndToggle">${sfx() && sfx().isMuted() ? '🔇 소리 켜기' : '🔊 소리 끄기'}</button></div>` : ''}</header>
     <section class="nx-stage hm-stage" style="background:${AV.BGS[av.bg][1]}">
       <p class="hm-say" id="hello">${helloText()}</p>
@@ -734,6 +795,7 @@ function renderHome() {
       <div class="nx-side"><button class="nx-pill hi" id="openLook">🎨 꾸미기</button>${TalkUI.bell()}${ACCT.isAdmin() ? '<button class="nx-pill" data-acct="admin">🛠️ 관리자</button>' : ''}</div>
     </section>
     ${FriendsUI.strip()}
+    ${window.HOUSE ? HOUSE.badge() : ''}
     <div id="vcLounge"></div>
     ${S.joinCode ? invite : ''}${S.err || S.roomsErr && roomState === 'none' ? `<p class="hm-err" role="alert">${esc(S.err || S.roomsErr)}</p>` : ''}
     <button class="btn hm-make" id="mkRoom" ${off ? 'disabled' : ''}>${roomState === 'wait' ? '연결 확인 중…' : roomState === 'none' ? '연결 안 됨' : '방 만들기'}</button>
@@ -744,7 +806,7 @@ function renderHome() {
 const shortName = k => MG.games[k].s || MG.games[k].name.replace(' 마스터', '').replace('퍼즐·', '');
 
 // 방 만들기: 게임 고르기. 친구 모두가 많이 한 1·2·3위를 크게, 나머지는 접어 둔다
-const NEWEST = ['spot', 'numt', 'onec', 'dice2', 'bell', 'code', 'land', 'bishi', 'whack']; // 나중에 만든 게임부터. 새 게임은 맨 앞에 더한다
+const NEWEST = ['yut', 'wall', 'cars', 'blocks', 'balls', 'slide', 'spot', 'numt', 'onec', 'dice2', 'bell', 'code', 'land', 'bishi', 'whack']; // 나중에 만든 게임부터. 새 게임은 맨 앞에 더한다
 const TOP_DEF = ['land', 'gostop', 'quiz']; // 횟수가 같으면 이 순서, 그다음은 게임 목록 순서
 // 내가 자리에 앉아 시작한 판을 한 번씩 센다. plays 는 게임마다 내가 한 횟수, playGid 는 새로고침해도 같은 판을 또 세지 않으려고 둔다
 function tallyPlay() {
@@ -792,11 +854,20 @@ function optionCard() {
   if (O.kind === 'land') return LandUI.optionCard(true);
   if (O.kind === 'spot') return SpotUI.optionCard(true);
   if (O.kind === 'gostop') return `<section class="card rulecard"><h2>규칙</h2><p class="sub" style="text-align:left;margin:0">점 100원. 2인 맞고(7점·피박7장↓), 3인 고스톱(3점·피박5장↓), 4인은 광팔이 포함. 고박·멍따·광박·흔들기·총통 정식 룰!</p></section>`;
+  const G = MG.games[O.kind], E = econ();
+  if (G.race) return `<section class="card"><h2>단계</h2><div class="modes three">${RACE.LEVELS.map((n, i) => `<button class="mode" data-racelv="${i + 1}" aria-pressed="${S.raceLv === i + 1}"><b>${n}</b></button>`).join('')}</div></section>
+    <section class="card rulecard"><h2>놀이 방법</h2><p class="sub" style="text-align:left;margin:0">${G.rule}</p></section><p class="sub light">${players().length < 2 ? '혼자 다 풀면' : '먼저 풀면'} 상금 ${E.winReward(O.kind, S.raceLv).toLocaleString('ko-KR')}원과 별 1개</p>`;
+  if (G.rule) {
+    const n = players().length, min = n < 2 ? 1 : 0, max = Math.max(0, G.max - n), c = Math.max(min, Math.min(max, S.cpuAdd || 0));
+    return `<section class="card stake-card"><div class="cpu-row"><span>컴퓨터 추가 (최대 ${G.max}인)</span><div class="cpu-ctrl"><button data-cpu-add="-1" ${c <= min ? 'disabled' : ''}>－</button><output>${c}명</output><button data-cpu-add="1" ${c >= max ? 'disabled' : ''}>＋</button></div></div></section>
+      <section class="card rulecard"><h2>놀이 방법</h2><p class="sub" style="text-align:left;margin:0">${G.rule}</p></section><p class="sub light">이기면 상금 ${E.winReward(O.kind).toLocaleString('ko-KR')}원과 별 1개, 져도 잃지 않아요</p>`;
+  }
   return '';
 }
 
 // 지금 고른 놀이가 판돈을 거는 겨루기인가. 방장이 아니면 방장이 고른 놀이로 본다
 function isStaked() {
+  if (econ() && !econ().isBet(O.kind)) return false; // 내기는 카드 게임에서만 한다
   if (O.kind === 'gostop') return true;
   const ui = O.kind === 'quiz' ? QuizUI : O.kind === 'trip' ? TripUI : O.kind === 'whack' ? WhackUI : O.kind === 'bishi' ? BishiUI : O.kind === 'land' ? LandUI : O.kind === 'spot' ? SpotUI : ClubUI;
   if (O.host) return ui.staked();
@@ -810,7 +881,7 @@ function renderLobby() {
   const ps = players(), watchers = O ? O.peers.filter(p => !(p.presence.s >= 0)).length : 0;
   const mode = O.kind === 'quiz' || O.kind === 'trip' || O.kind === 'whack' || O.kind === 'bishi' || O.kind === 'land' || O.kind === 'spot' || ClubUI.isClub(O.kind); // 놀이 방법을 고르는 게임 (컴퓨터 수는 거기서 정한다)
   const hostP = ps.find(p => p.presence.h), hc = hostP && hostP.presence.c, cpuN = O.host ? S.cpuAdd || 0 : hc && hc.cpuAdd || 0;
-  const maxCpu = Math.max(0, max - ps.length), curCpu = mode ? 0 : Math.max(ps.length < 2 ? 1 : 0, Math.min(maxCpu, cpuN));
+  const maxCpu = Math.max(0, max - ps.length), curCpu = mode || G.race ? 0 : Math.max(ps.length < 2 ? 1 : 0, Math.min(maxCpu, cpuN));
   const staked = isStaked();
   const seats = [0, 1, 2, 3].map(s => ps.find(p => p.presence.s === s)).filter(Boolean).map(p => {
     const s = p.presence.s;
@@ -828,7 +899,7 @@ function renderLobby() {
     <section class="nx-scene n${fig + free}" style="background:${AV.BGS[av.bg][1]}"><span class="nx-cnt">참가자 ${ps.length}명 · 최대 ${max}명${watchers ? ` · 구경 ${watchers}명` : ''}</span>${seats.join('')}</section>
     <div class="nx-tools">${walletBadgeHTML()}<button class="nx-pill" data-next="expr">😆 표정</button><button class="nx-pill" data-next="pose">🕺 자세</button><button class="nx-pill hi" id="openLook2">🎨 꾸미기</button></div>
     ${!O.ready ? '<p class="sub light">자리를 정하는 중…</p>' : O.slot < 0 ? '<p class="sub light">자리가 다 찼어요. 구경만 할 수 있어요.</p>' : ''}
-    ${O.host && (ClubUI.isClub(O.kind) ? ClubUI.stakeCard(ps.length) : O.kind === 'gostop' || ps.length > 1 && staked) ? (() => {
+    ${O.host && (!econ() || econ().isBet(O.kind)) && (ClubUI.isClub(O.kind) ? ClubUI.stakeCard(ps.length) : O.kind === 'gostop' || ps.length > 1 && staked) ? (() => {
         const sr = econ() ? econ().stakeRule(O.kind) : { def: 1000, min: 1000, max: 10000, step: 1000, label: '판돈' };
         return `<section class="card stake-card">${mode ? '' : `<div class="cpu-row"><span>컴퓨터 추가 (최대 ${max}인)</span><div class="cpu-ctrl"><button data-cpu-add="-1" ${curCpu <= (ps.length < 2 ? 1 : 0) ? 'disabled' : ''}>－</button><output>${curCpu}명</output><button data-cpu-add="1" ${curCpu >= maxCpu ? 'disabled' : ''}>＋</button></div></div>`}
           <div class="stake-row"><span>${sr.label}</span><div class="stake-ctrl"><button data-stake="-1">－</button><output>${stakeOf(O.kind).toLocaleString('ko-KR')}원</output><button data-stake="1">＋</button></div></div>${ps.length > 1 ? POT.row() : ''}</section>`;
@@ -846,9 +917,46 @@ function renderLobby() {
   if (O.kind === 'spot') SpotUI.sheets();
 }
 
+const PLACES = ['wall']; // 배경 그림이 놀이 장소인 게임 (img/place)
+function setPlace() {
+  const k = S.screen === 'mg' && O && O.mg ? O.mg.spec.kind : '';
+  if (PLACES.includes(k)) document.body.dataset.place = k; else delete document.body.dataset.place;
+}
+const HOME_BTN = '<button class="home" id="home" aria-label="대기실로"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linejoin="round"><path d="M3 11 12 3l9 8v10h-6v-6H9v6H3z"/></svg></button>';
+// 윷놀이 · 돌담길 · 겨루기 퍼즐의 판 (boardgames.js, race.js). 결과 창에 쓸 글을 돌려준다
+function renderBoard(m, G, st, pl, mySide, turnSlot, msg) {
+  if (m.race) { // 판은 그대로 두고 둘레만 고친다 (끌던 조각이 끊기지 않게)
+    const top = `${HOME_BTN}<h1>${G.name}</h1>${sndBtn()}`;
+    if (m.race.el.parentNode !== app) { app.innerHTML = '<div class="top"></div>'; app.appendChild(m.race.el); m.raceTop = ''; if (m.race.view.size) m.race.view.size(); }
+    [...app.children].slice(2).forEach(e => e.remove());
+    if (m.raceTop !== top) { m.raceTop = top; app.firstChild.innerHTML = top; }
+    paintRace(m);
+    return !st.over ? '' : !st.winners.length ? '아무도 끝내지 못했어요' : pl.length < 2 ? '다 풀었어요!' : st.winners.map(nameOf).join(', ') + ' 승리!';
+  }
+  const last = O.chat.slice(-2), chat = `<button class="chatline" id="chatOpen2">${last.length ? last.map(x => `<div style="--pc:${x.slot >= 0 ? COLORS[x.slot] : 'var(--muted)'}"><b>${esc(x.me ? '나' : x.name)}</b> ${esc(chatText(x.text))}</div>`).join('') : '<div class="dim">채팅을 누르면 메시지를 보낼 수 있어요</div>'}</button>`;
+  const resignBtn = !st.over && mySide >= 0 && pl.length === 2 ? '<button class="btn resign" id="resignBtn">기권</button>' : '';
+  const ui = { pending: m.pending, tool: m.tool, pick: m.pick, el: Date.now() - (m.fx ? m.fx.t : 0), fx: m.fx, busy: fxBusy(m), ch: charOfSlot, face: s => faceOf(s, s === turnSlot ? 5 : 0) };
+  const name = s => s === O.slot ? `<button class="namebtn" id="openProfile" type="button">${esc(nameOf(s))}(나)</button>` : esc(nameOf(s));
+  const head = `<div class="top">${HOME_BTN}<h1>${G.name}</h1>${sndBtn()}</div>`;
+  if (G.scene) { // 그림 한 장이 화면 전체인 게임은 scene이 판, 액자, 단추를 모두 그린다
+    app.innerHTML = `${head}<div class="scene" id="mgbox">${G.scene(st, m.spec, mySide, { ui, turnSlot, colorOf, resignBtn, msg: esc(msg), name })}${chat}</div>`;
+    const box = document.getElementById('mgbox'), u = Math.min(box.clientWidth / 704, box.clientHeight / 1262); // 액자 위(44)부터 단추 아래(1306)까지 꼭 보이게
+    box.style.setProperty('--u', u + 'px'); box.classList.toggle('tall', box.clientHeight - 1300 * u >= 32);
+  } else {
+    const rows = pl.map((s, i) => `<div class="pf${s === turnSlot || st.over && st.winners.includes(s) ? ' turn' : ''}" style="--pc:${colorOf(s)}"><span class="fr">${ui.face(s)}</span><span class="tg">${name(s)}<small>${G.rowVal(st, i)}</small></span></div>`).join('');
+    app.innerHTML = `${head}<div class="place"><div class="pfs n${pl.length}">${rows}</div><div class="mgbox" id="mgbox">${G.view(st, m.spec, mySide, nameOf, colorOf, ui)}</div>
+      <p class="plate${turnSlot === O.slot ? ' mine' : ''}">${esc(msg)}</p>${G.controls(st, m.spec, mySide, ui, resignBtn)}${chat}</div>`;
+    const box = document.getElementById('mgbox'), el = box.parentNode, H = el.clientHeight, W = el.clientWidth, fa = Math.max(96, Math.min(300, H * .225)); // 얼굴은 풍경 앞, 판은 바닥
+    el.style.setProperty('--fa', fa + 'px'); el.style.setProperty('--f', Math.floor(Math.min(fa - 26, (W - 20) / Math.max(2.6, pl.length + .3))) + 'px');
+    box.style.setProperty('--bs', Math.floor(Math.min(W - 12, 700, H - fa - 178)) + 'px');
+  }
+  pumpFX(m);
+  return msg;
+}
+
 // 카드 게임 화면
 function renderMini() {
-  const m = O.mg, G = MG.games[m.spec.kind], st = m.st, pl = m.spec.pl;
+  const m = O.mg, G = MG.games[m.spec.kind], st = fxKind(m) ? m.seen : m.st, pl = m.spec.pl;
   const mySide = pl.indexOf(O.slot);
   const turnSlot = st.over ? -1 : pl[st.turn];
   // 턴 타이머(표시 전용): 차례가 바뀐 시각을 이 기기에서 기록해 남은 시간 게이지와 "고민 중..."을 보여 준다
@@ -858,18 +966,20 @@ function renderMini() {
   const tStyle = `--tsec:${TURN_SEC}s;--tdelay:-${Math.min(TURN_SEC, (Date.now() - m.turnAt) / 1000).toFixed(2)}s`;
   const gone = pl.filter(s => !isCpu(s) && !players().some(p => p.presence.s === s));
   let msg;
-  if (st.over) msg = st.winners.length ? st.winners.map(nameOf).join(', ') + ' 승리!' : '무승부!';
+  if (st.over) msg = st.resigned >= 0 ? `${nameOf(pl[st.resigned])} 기권! ${st.winners.map(nameOf).join(', ')} 승리!` : st.winners.length ? st.winners.map(nameOf).join(', ') + ' 승리!' : '무승부!';
   else if (gone.length) msg = `${gone.map(nameOf).join(', ')}님이 나갔어요.`;
   else if (turnSlot === O.slot) msg = '내 차례예요!';
   else msg = mySide < 0 ? '구경하는 중이에요.' : `${nameOf(turnSlot)} 차례예요…`;
   if (!st.over && !gone.length && G.msg) msg = G.msg(st, m.spec, mySide, nameOf) || msg;
+  if (!st.over && fxBusy(m)) msg = m.fx && G.fxMsg && G.fxMsg(m.fx.mv) || (turnSlot === O.slot ? '…' : `${nameOf(turnSlot)} 차례예요…`);
   // 카드 게임: 테이블 화면을 통째로 그린다
   const lc = O.chat[O.chat.length - 1];
   const hwFx = m.spec.kind === 'gostop' && window.HwMotion;
   if (hwFx) HwMotion.snap(m.spec.gid);
-  app.innerHTML = `<div class="top slim"><button class="home" id="home" aria-label="대기실로"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linejoin="round"><path d="M3 11 12 3l9 8v10h-6v-6H9v6H3z"/></svg></button>
+  if (!G.table) msg = renderBoard(m, G, st, pl, mySide, turnSlot, msg);
+  else app.innerHTML = `<div class="top slim"><button class="home" id="home" aria-label="대기실로"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linejoin="round"><path d="M3 11 12 3l9 8v10h-6v-6H9v6H3z"/></svg></button>
     <h1>${G.name}</h1><button class="chatmini" id="chatOpen2">${lc ? `<b style="color:${lc.slot >= 0 ? COLORS[lc.slot] : 'inherit'}">${esc(lc.me ? '나' : lc.name)}</b> ${esc(chatText(lc.text))}` : '채팅'}</button>${sndBtn()}</div>
-    <div class="tbl tbl-${m.spec.kind}" style="${tStyle}">${G.table(st, m.spec, mySide, { nameOf, colorOf, debtOf: debtOfSlot, brOf: brOfSlot, msg, deckPulse: m.deckPulse, choose: m.choose })}</div>`;
+    <div class="tbl tbl-${m.spec.kind}" style="${tStyle}">${G.table(st, m.spec, mySide, { nameOf, colorOf, msg, deckPulse: m.deckPulse, choose: m.choose })}</div>`;
   if (hwFx) {
     const cue = m.hwCue; m.hwCue = null;
     const ch = cue ? cue.char : st.lastEv ? charOfSlot(pl[st.lastEv.who]) : 0;
@@ -891,15 +1001,15 @@ function renderMini() {
   }
   if (m.shown && !m.dismissed) {
     const isHost = O.host;
-    const sub = G.resultSub ? G.resultSub(st, m.spec, nameOf) : '';
+    const sub = m.race ? pl.slice().sort((a, b) => (st.prog[a].d > 0 ? st.prog[a].d : 1e12) - (st.prog[b].d > 0 ? st.prog[b].d : 1e12)).map(s => (pl.length > 1 ? esc(nameOf(s)) + ' ' : '') + (st.prog[s].d > 0 ? fmt(st.prog[s].d) : st.prog[s].d < 0 ? '포기' : st.prog[s].p + '%')).join(' · ') : G.resultSub ? G.resultSub(st, m.spec, nameOf) : '';
     const resKind = pl.includes(O.slot) ? (st.winners.includes(O.slot) ? 'win' : st.winners.length ? 'lose' : 'draw') : null;
     if (resKind && !m.resultSfx) { m.resultSfx = true; playResultFX(resKind, myChar()); }
     const myDelta = O.lastEnd && O.lastEnd.gid === m.spec.gid && mySide >= 0 ? O.lastEnd.deltas[mySide] : (st.delta && mySide >= 0 ? st.delta[mySide] : 0);
     const castHTML = resKind && econ() ? renderResultCast(pl, O.slot, resKind, st.winners) : '';
     const gwin = resKind === 'win' && typeof G.winHead === 'function' && window.HwFX; // 고스톱 승리: 나무 간판 + 금화
     app.insertAdjacentHTML('beforeend', `<div class="modal${gwin ? ' gwin' : m.spec.kind === 'gostop' ? ' glose' : ''}">${gwin ? HwFX.stacks() : ''}<div class="res">${gwin ? G.winHead(st, mySide) : resKind ? banner(resKind) : ''}${stageHTML ? `<div class="res-stage">${stageHTML}</div>` : ''}${castHTML}
-      ${mySide >= 0 && !gwin ? `<p class="amt ${myDelta >= 0 ? 'plus' : 'minus'}">${myDelta >= 0 ? '+' : '-'}${Math.abs(myDelta).toLocaleString('ko-KR')}원</p>` : ''}<h2>${esc(msg)}</h2><p class="sub">${sub}</p>
-
+      ${mySide >= 0 && !gwin && (myDelta || econ().isBet(m.spec.kind)) ? `<p class="amt ${myDelta >= 0 ? 'plus' : 'minus'}">${myDelta >= 0 ? '+' : '-'}${Math.abs(myDelta).toLocaleString('ko-KR')}원</p>` : ''}<h2>${esc(msg)}</h2><p class="sub">${sub}</p>
+      ${window.HOUSE && O.lastEnd && O.lastEnd.gid === m.spec.gid ? HOUSE.won(O.lastEnd.star) : ''}
       ${isHost ? '' : '<p class="sub">방장이 한 판 더를 누르면 바로 시작해요.</p>'}
       <div class="btns" style="margin-top:14px"><button class="btn ghost" id="home">대기실</button>${isHost ? '<button class="btn" id="hostGo">한 판 더</button>' : '<button class="btn ghost" id="seeBoard">판 보기</button>'}</div></div></div>`);
     if (gwin) { HwFX.coins(m.spec.gid); HwFX.count(m.spec.gid); }
@@ -950,7 +1060,19 @@ function renderResultCast(pl, mySlot, resKind, winners) {
   }).join('');
   return `<div class="res-cast">${myHTML}${oppHTML}</div>`;
 }
+// 이기거나 깬 판마다 별 1개. 사람끼리 겨뤄 이겼는데 받은 돈이 없으면 상금도 준다 (윷놀이처럼 O.mg 로 하는 게임은 settleMini 가 준다)
+function rewardWin() {
+  const q = O && !O.mg && (O.quiz || O.trip || O.club || O.whack || O.bishi || O.land || O.spot), E = econ();
+  if (!q || !E || !(O.slot >= 0) || store.get('wonGid', '') === q.gid) return;
+  const ui = O.quiz ? QuizUI : O.trip ? TripUI : O.club ? ClubUI : O.whack ? WhackUI : O.bishi ? BishiUI : O.land ? LandUI : SpotUI, staked = ui.staked(q.spec.opt.m);
+  if (E.isBet(O.kind) && staked) return; // 내기를 하는 카드 게임에는 별이 없다
+  store.set('wonGid', q.gid);
+  if (staked && !(q.delta > 0)) { const n = E.winReward(O.kind); q.delta = (q.delta || 0) + n; E.applyDelta(E.me(), n); q.bonus.push(`🏆 이긴 상금 +${E.fmtWon(n)}`); }
+  if (window.HOUSE) { HOUSE.earn(1); q.bonus.push(`⭐ 집 고치는 별 1개 (모은 별 ${E.me().stars}개)`); }
+  pushPresence();
+}
 function playResultFX(kind, charIdx) {
+  if (kind === 'win') rewardWin();
   if (kind === 'win') { sfx()?.winFanfare(); voice()?.say('win', charIdx); }
   else if (kind === 'lose') { sfx()?.loseSound(); voice()?.say('lose', charIdx); }
   else { sfx()?.drawSound(); voice()?.say('draw', charIdx); }
@@ -1148,7 +1270,6 @@ app.addEventListener('click', e => {
   if (id === 'speedBtn') { sfx()?.btn(); S.speedModal = true; render(); return; }
   if (id === 'speedClose') { sfx()?.btn(); S.speedModal = false; render(); return; }
   if (t.dataset.speed != null && window.MG && MG.fx) { MG.fx.set(+t.dataset.speed); sfx()?.tick(); render(); return; }
-  if (id === 'openBank') { sfx()?.btn(); S.bankModal = true; S.bankPw = false; S.bankMsg = ''; render(); return; }
   if (id === 'bankClose') { sfx()?.btn(); S.bankModal = false; S.bankPw = false; render(); return; }
   if (id === 'bankResetAll') { sfx()?.btn(); S.bankPw = true; S.bankMsg = ''; render(); document.getElementById('bankPw')?.focus(); return; }
   if (id === 'bankPwCancel') { sfx()?.btn(); S.bankPw = false; render(); return; }
@@ -1161,7 +1282,7 @@ app.addEventListener('click', e => {
   if (t.dataset.resetOne != null && econ()) {
     const [kind, idx] = t.dataset.resetOne.split(':');
     const nm = kind === 'me' ? '내' : econ().cpus()[+idx].name + '님의';
-    if (!confirm(`${nm} 자산과 대출 상태를 초기화할까요?`)) return;
+    if (!confirm(`${nm} 돈, 별, 고친 집을 모두 처음으로 되돌릴까요?`)) return;
     const r = econ().resetOne(kind, +idx);
     S.bankMsg = r.msg;
     if (r.ok) { sfx()?.chip(); if (O) pushPresence(); } else sfx()?.wrong();
@@ -1193,44 +1314,22 @@ app.addEventListener('click', e => {
   if (id === 'friendClose') { sfx()?.btn(); S.friend = ''; render(); return; }
   if (id === 'openProfile') { sfx()?.btn(); S.profModal = true; S.profMsg = ''; render(); return; }
   if (id === 'profClose') { sfx()?.btn(); S.profModal = false; render(); return; }
-  if (t.dataset.returnBadge && econ()) {
-    const r = econ().returnBadge(econ().me());
-    S.profMsg = r.msg;
-    if (r.ok) { sfx()?.correct(); if (O) pushPresence(); } else sfx()?.wrong();
-    render(); return;
+  if (id === 'openHouse' || id === 'openStarShop') { sfx()?.btn(); if (!O) saveNick(); if (isGameActive()) return; S.profModal = false; render(); HOUSE.open(() => { if (O) pushPresence(); render(); }, id === 'openStarShop'); return; }
+  if (id === 'openReset') { sfx()?.btn(); S.profModal = false; S.bankModal = true; S.bankPw = false; S.bankMsg = ''; render(); return; }
+  if (id === 'takeFree' && econ()) {
+    const n = econ().takeFree(); S.profMsg = n ? `${econ().fmtWon(n)}을 채웠어요!` : '오늘은 이미 채웠어요.';
+    if (n) { sfx()?.chip(); if (O) pushPresence(); } render(); return;
   }
-  if (t.dataset.borrowBank && econ()) {
-    const r = econ().borrowBank(econ().me(), +t.dataset.borrowBank);
-    S.profMsg = r.msg;
-    if (r.ok && r.recv) toast(`🏦 대출 실행 ${wonStr(r.recv)} (선이자 ${wonStr(-r.fee)})`, 'plus');
-    if (r.bankrupt) sfx()?.loseSound(); else sfx()?.chip();
-    if (O) pushPresence();
-    render(); return;
+  if (id === 'resignBtn') { sfx()?.btn(); S.resignModal = true; render(); return; }
+  if (id === 'resignCancel') { sfx()?.btn(); S.resignModal = false; render(); return; }
+  if (id === 'resignOk') {
+    sfx()?.btn(); S.resignModal = false;
+    const side = O && O.mg ? O.mg.spec.pl.indexOf(O.slot) : -1;
+    if (side >= 0) commitMiniMove(900 + side); render(); return;
   }
-  if (t.dataset.repayBank && econ()) {
-    const r = econ().repayBank(econ().me(), econ().me().bankDebt);
-    S.profMsg = r.msg;
-    if (r.ok) toast(`🏦 대출 상환 ${wonStr(-r.paid)}`, 'minus');
-    if (r.ok) { sfx()?.chip(); if (O) pushPresence(); } else sfx()?.wrong();
-    render(); return;
-  }
-  if (t.dataset.borrowPeer && econ()) {
-    const who = document.getElementById('peerLoanWho')?.value || '상대 유저';
-    const r = econ().borrowPeer(econ().me(), who, +t.dataset.borrowPeer);
-    S.profMsg = r.msg;
-    if (r.ok && r.recv) toast(`🤝 대출 실행 ${wonStr(r.recv)} (선이자 ${wonStr(-r.fee)})`, 'plus');
-    if (r.bankrupt) sfx()?.loseSound(); else sfx()?.chip();
-    if (O) pushPresence();
-    render(); return;
-  }
-  if (t.dataset.repayPeer && econ()) {
-    const who = t.dataset.repayPeer;
-    const r = econ().repayPeer(econ().me(), who, (econ().me().peerDebts && econ().me().peerDebts[who]) || 0);
-    S.profMsg = r.msg;
-    if (r.ok) toast(`🤝 대출 상환 ${wonStr(-r.paid)}`, 'minus');
-    if (r.ok) { sfx()?.chip(); if (O) pushPresence(); } else sfx()?.wrong();
-    render(); return;
-  }
+  if (t.dataset.racelv) { sfx()?.btn(); S.raceLv = +t.dataset.racelv; store.set('raceLv', S.raceLv); pushPresence(); render(); return; }
+  if (t.dataset.mgui != null && O && O.mg) { const G = MG.games[O.mg.spec.kind]; if (G.ui) { sfx()?.tick(); G.ui(O.mg, t.dataset.mgui); render(); } return; }
+  if (t.dataset.confirm != null && O && O.mg) { if (O.mg.pending >= 0) commitMiniMove(O.mg.pending); return; }
   if (t.dataset.cpuAdd != null && O && O.host) {
     sfx()?.btn();
     const G = MG.games[O.kind], ps = players().length;
@@ -1328,8 +1427,6 @@ function boot(data) {
   if (window.NP_LOBBY) watchList();
   else S.roomsErr = '접속한 친구를 볼 수 없어요. 친구의 초대 링크로 들어가 주세요.';
   render();
-  // 지난번 접속 뒤 붙은 은행 이자 알림
-  try { const it = econ() && econ().takeInterest ? econ().takeInterest() : 0; if (it > 0) setTimeout(() => toast(`🏦 은행 이자 발생 ${wonStr(-it)} (빚에 더해짐)`, 'minus'), 600); } catch {}
   window.claude?.hot?.snapshot?.(() => S);
   const use = window.claude?.use;
   if (!use) { roomState = 'none'; render(); return; }
