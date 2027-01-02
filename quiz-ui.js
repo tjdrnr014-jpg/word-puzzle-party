@@ -724,7 +724,7 @@
     const gm = c && MODES[c.m];
     return `<section class="card qz-opt">${host ? `<button class="qz-mode" data-q="sheet:mode"><b>${m.i}</b><span><strong>${m.n}</strong><small>${m.d}</small></span><em>바꾸기</em></button>
       ${m.tp ? `<button class="qz-topic" data-q="sheet:topic"><span>주제</span><b>${q.topic ? Z.ICON[q.topic] + ' ' + q.topic : '🎲 판마다 랜덤'}</b><em>바꾸기</em></button>` : ''}
-      ${m.nolv ? '' : `<div class="qz-seg">${[1, 2, 3, 4].map(v => `<button class="${v === q.lv ? 'on' : ''}" data-q="lv:${v}">${Z.LEVELS[v].name}</button>`).join('')}</div>`}` : `<p class="qz-wait"><b>방장을 기다리는 중</b>${gm ? `${gm.i} ${gm.n}${gm.nolv ? '' : ' · ' + (Z.LEVELS[int(c.lv, 1, 4)].name)}${gm.tp ? ' · ' + (Z.ALL_TOPICS.includes(c.t) ? c.t : '주제 랜덤') : ''}${gm.coop ? '' : ' · 판돈 ' + M.won(int(h.presence.c.stake, 1000, 10000))}` : '방장이 시작하면 바로 열려요.'}</p>`}
+      ${m.nolv ? '' : `<div class="qz-seg">${[1, 2, 3, 4].map(v => `<button class="${v === q.lv ? 'on' : ''}" data-q="lv:${v}">${Z.LEVELS[v].name}</button>`).join('')}</div>`}` : `<p class="qz-wait"><b>방장을 기다리는 중</b>${gm ? `${gm.i} ${gm.n}${gm.nolv ? '' : ' · ' + (Z.LEVELS[int(c.lv, 1, 4)].name)}${gm.tp ? ' · ' + (Z.ALL_TOPICS.includes(c.t) ? c.t : '주제 랜덤') : ''}${gm.coop || !(h.presence.c.stake > 0) ? '' : ' · 판돈 ' + M.won(int(h.presence.c.stake, 1000, 10000))}` : '방장이 시작하면 바로 열려요.'}</p>`}
       <div class="qz-menu">${menu.map(([k, i, n]) => `<button data-q="sheet:${k}"><b>${i}</b>${n}${dot[k] ? '<i></i>' : ''}</button>`).join('')}</div></section>`;
   }
   const staked = (m = opt().m) => !MODES[m].coop;
