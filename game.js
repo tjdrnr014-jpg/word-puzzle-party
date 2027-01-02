@@ -807,7 +807,7 @@ function renderHome() {
 const shortName = k => MG.games[k].s || MG.games[k].name.replace(' 마스터', '').replace('퍼즐·', '');
 
 // 방 만들기: 게임 고르기. 친구 모두가 많이 한 1·2·3위를 크게, 나머지는 접어 둔다
-const NEWEST = ['yut', 'wall', 'cars', 'blocks', 'balls', 'slide', 'spot', 'numt', 'onec', 'dice2', 'bell', 'code', 'land', 'bishi', 'whack']; // 나중에 만든 게임부터. 새 게임은 맨 앞에 더한다
+const NEWEST = ['garden', 'mouse', 'golf', 'trail', 'rescue', 'paper', 'yut', 'wall', 'cars', 'blocks', 'balls', 'slide', 'spot', 'numt', 'onec', 'dice2', 'bell', 'code', 'land', 'bishi', 'whack']; // 나중에 만든 게임부터. 새 게임은 맨 앞에 더한다
 const TOP_DEF = ['land', 'gostop', 'quiz']; // 횟수가 같으면 이 순서, 그다음은 게임 목록 순서
 // 내가 자리에 앉아 시작한 판을 한 번씩 센다. plays 는 게임마다 내가 한 횟수, playGid 는 새로고침해도 같은 판을 또 세지 않으려고 둔다
 function tallyPlay() {

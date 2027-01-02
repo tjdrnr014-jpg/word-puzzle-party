@@ -39,7 +39,7 @@
     el.addEventListener('click', e => {
       const b = e.target.closest('[data-rc]'); if (!b || R.idle) return;
       if (b.dataset.rc === 'undo' && R.hist.length) { R.sfx('unplace'); R.s = JSON.parse(R.hist.pop()); view.draw('undo'); R.change(); }
-      if (b.dataset.rc === 'reset') { R.sfx('unplace'); R.mark(); R.s = D.start(P); view.draw('reset'); R.change(); }
+      if (b.dataset.rc === 'reset') { R.sfx('unplace'); R.mark(); R.s = D.restart ? D.restart(P, R.s) : D.start(P); view.draw('reset'); R.change(); }
     });
     el.addEventListener('contextmenu', e => e.preventDefault());
     const clock = () => { const t = el.querySelector('.rc-time'); if (t && !R.over) t.textContent = fmt(R.done || Date.now() - R.t0); };
